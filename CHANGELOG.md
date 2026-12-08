@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.0.6 (2026-12-08)
+
+- [b5f0f55](https://github.com/craigahobbs/picovox/commit/b5f0f55) - reading: "does" is the verb after a noun ("this project does not" - 2.0.5 read the plural of doe) and "read" naming a command is the present ('choose "read aloud"', 'click "Read aloud"' - 2.0.5 read the past; "She read aloud to the children" is still the past): the G2P's context network retrained with the books' verb tokens of "does" and 38 sentences of "read" as a menu item or button - the context regression set 55 of 56 (2.0.5: 51)
+
+- [b5f0f55](https://github.com/craigahobbs/picovox/commit/b5f0f55) - reading: SEC, IDE, ROI, NYSE, and ACLU are spelled (2.0.5 read "sec", "ide", "roi", "nice", and "ackloo") - the acronym regression set 47 of 47 (2.0.5: 42); the other measures of the G2P network as 2.0.5's
+
+- [b5f0f55](https://github.com/craigahobbs/picovox/commit/b5f0f55) - reading: a camel-cased word is its parts ("JavaScript" as "Java Script", "iPhone", "XMLHttpRequest"), "PhD" is its letters as "Ph.D." is, and an amount of money's scale may be a letter ("$135.0B" as one hundred thirty-five point zero billion dollars, "$5M", "$10k", "$3bn")
+
+- [b5f0f55](https://github.com/craigahobbs/picovox/commit/b5f0f55) - pauses: a hyphen with spaces around it ("the page - its text") and a double hyphen ("waited--then") pause as a dash does (2.0.5 dropped them), and a comma's pause is at most 0.3 seconds - the default voice paused about 0.43 seconds at a comma, about as long as between sentences (the other voices pause less, and are unchanged)
+
 ## 2.0.5 (2026-11-12)
 
 - [81ca51e](https://github.com/craigahobbs/picovox/commit/81ca51e) - speed without a JIT (Safari over plain http, or in Lockdown Mode): playback is 28% faster and a word not yet pronounced takes half the time, the audio and the pronunciations identical, bit for bit - the networks' and the renderer's kernels read their arrays less (an interpreter pays several times more for an array read than for arithmetic on locals). On an M3 Max in JavaScriptCore without its JIT: 2.8 times real time in one thread (was 2.2), a 23-word sentence's new words 0.70 s (was 1.29 s; 2.0.3's 0.74 s); in Node without its JIT, 2.5 times (was 2.2)
