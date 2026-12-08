@@ -189,7 +189,9 @@ file - a `Uint8Array` of the file's bytes.
 The text is split into sentences (and paragraphs, at blank lines); each sentence starts with a short pause - 0.24
 seconds, or 0.4 before a paragraph (so the text's first sentence starts with one). Numbers (four-digit numbers as years,
 1972 as "nineteen seventy-two"; ordinals, 1st; decades, 1970s; percentages; money, $1.50, $5 million, and $135.0B;
-times, 10:30 a.m.), units after a number (5 km as "five kilometers", 93,000 sq mi, 90 km/h, 240,000 km2, −5 °C), common symbols (&,
+times, 10:30 a.m.; simple fractions, 3/4 as "three quarters"), units after a number (5 km as "five kilometers", 93,000 sq mi, 90 km/h,
+240,000 km2, −5 °C, 996 KB, 2 Tbsp; "3 in" as "three inches" where "in" can't be the word - "3 in the morning" - and
+"1/4 in." as "one quarter of an inch", its period not ending the sentence), common symbols (&,
 +, =, ×), common abbreviations, ellipses, and Roman numerals (Chapter IV, World War II) are spoken as words, and
 a dash (an em or en dash, a hyphen with spaces around it, or a double hyphen) and an aside's parentheses pause as a
 comma does - a comma's pause at most 0.3 seconds. A camel-cased word is its parts (JavaScript as "Java Script", iPhone, XMLHttp). An initial (Dr. A. B. Jones) or a
@@ -645,12 +647,14 @@ PYTHONPATH=train/src build/venv-train/bin/python -B -m picovox_train.g2p evaluat
 The network is an autoregressive encoder-decoder (embedding 32, a bidirectional GRU of 128 over the letters, a GRU
 decoder of 256 with attention; 631,207 parameters). It trains on every word of the CMU Pronouncing Dictionary (its
 first pronunciation) but a 2,000-word monitoring set, sampled half uniformly and half by the square root of the word's
-count in the texts listeners hear - 128 Project Gutenberg books, the listeners' books, and 784 Wikipedia articles
-(`train/data/g2p-books.json`: a book's counts join the weights, times its `weight` - Wikipedia's 2.7, so its 5.9
-million tokens weigh as the books' 16 million do; `python -m picovox_train.g2p book` counts a text) - plus - 30% of the samples - 100,812 words the dictionary lacks, labeled by
+count in the texts listeners hear - 128 Project Gutenberg books, the listeners' books, 784 Wikipedia articles, and the
+author's documentation, which MarkdownUp reads aloud (`train/data/g2p-books.json`: a book's counts join the weights,
+times its `weight` - Wikipedia's 2.7, so its 5.9 million tokens weigh as the books' 16 million do, and the
+documentation's 5; `python -m picovox_train.g2p book` counts a text) - plus - 30% of the samples - 100,812 words the dictionary lacks, labeled by
 the spelling and `-s` rules where they apply, else by Wiktionary where it has the word (9,332), else by a large teacher
 ensemble (`train/data/g2p-words.json`); Wiktionary also labels 7,499 of the articles' words outside the dictionary, and
-911 of the most frequent of the rest are labeled by hand - names and terms (Quran, Mughal, eukaryotes)
+911 of the most frequent of the rest are labeled by hand - names and terms (Quran, Mughal, eukaryotes) - and 136 of
+the documentation's most frequent unlabeled words (Pythonic, README, JSON, npm, gzip)
 (`train/data/g2p-books.json`'s labels - dictionary words in training). A base stage
 (20,000 steps of 512 at learning rate 3e-3) is polished twice with more of the samples on the most frequent words
 (5,000 steps at 1e-3 over the top 20,000 words, then 5,000 at 5e-4 over the top 12,000). The last stage (focus, 13,000
@@ -675,7 +679,9 @@ monitoring WER 42.1% (41.1% - a seed's draw: four seeds of the recipe ended at 4
 is 1.5 points), and Wikipedia 0.090% (0.286% before the hand labels, whose words the measure counts; before them
 0.078%, against 2.0.3's 1.87%) - at 596 KB gzipped (360 KB), and 1.7 ms for a word it hasn't yet pronounced (1.6 ms; in
 Node without a JIT, a 23-word sentence's words 0.70 s, 0.74 s - once a word; as 2.0.4 shipped, before its kernels read
-their arrays less, 2.9 ms and 1.29 s).
+their arrays less, 2.9 ms and 1.29 s). With the author's documentation in its weights and labels (2026-12-08): the
+documentation's labeled tokens 0.01% wrong (0.99%), the books 0.007%, Wikipedia 0.084%, monitoring WER 42.6%, and
+held-out WER 58.6% (four float seeds of the recipe ended at 57.6% to 58.8% - 55.4% was a lucky draw).
 
 `picovox_train/heteronyms.py` chooses the relabeled words from the training speech's measured readings
 (`picovox_train/measure.py` - below): for each word with several dictionary readings, the reading the voices used; a

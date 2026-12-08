@@ -140,9 +140,21 @@ UNITS = {
     'MW': ['megawatt', 'megawatts'], 'GW': ['gigawatt', 'gigawatts'], 'Hz': ['hertz', 'hertz'], 'kHz': ['kilohertz', 'kilohertz'],
     'MHz': ['megahertz', 'megahertz'], 'GHz': ['gigahertz', 'gigahertz'], 'kPa': ['kilopascal', 'kilopascals'],
     'ppm': ['part per million', 'parts per million'], 'psi': ['pound per square inch', 'pounds per square inch'],
-    'AU': ['astronomical unit', 'astronomical units']
+    'AU': ['astronomical unit', 'astronomical units'], 'KB': ['kilobyte', 'kilobytes'], 'kB': ['kilobyte', 'kilobytes'],
+    'MB': ['megabyte', 'megabytes'], 'GB': ['gigabyte', 'gigabytes'], 'TB': ['terabyte', 'terabytes'],
+    'tbsp': ['tablespoon', 'tablespoons'], 'Tbsp': ['tablespoon', 'tablespoons'], 'tsp': ['teaspoon', 'teaspoons']
 }
 UNIT_PREFIXES = {'sq': 'square', 'cu': 'cubic'}
+
+# "in" after a number is inches where it can't be the preposition - with its period, last in its phrase, or before a
+# dimension (lib/lexicon.js's inchWords and inchesNext)
+INCH_WORDS = ['inch', 'inches']
+INCHES_NEXT_REGEX = re.compile(r'^(?:[.;:!?)×]|x|wide|long|tall|thick|deep)?$')
+
+# A simple fraction's denominators - their words, the singular's (lib/lexicon.js's fractionDenominators)
+FRACTION_DENOMINATORS = {
+    '2': 'half', '3': 'third', '4': 'quarter', '8': 'eighth', '16': 'sixteenth', '32': 'thirty second', '64': 'sixty fourth'
+}
 
 # The units written with a slash or a power, anywhere (km/h, m2) - the lengths, the times, and the powers
 UNIT_LENGTHS = {'km': 'kilometer', 'm': 'meter', 'cm': 'centimeter', 'mm': 'millimeter', 'mi': 'mile', 'ft': 'foot'}
@@ -175,13 +187,15 @@ TOKEN_REGEX = re.compile('|'.join([
     r"[a-z][a-z']*\.?",
     rf'\d{{1,2}}(?::\d{{2}}(?!\d)(?:[ \t]*{MERIDIEM_PATTERN})?|[ \t]*{MERIDIEM_PATTERN})',
     rf'[$£€]{DIGITS_PATTERN}(?:\.\d+)?(?:(?:[ \t\r\n]+(?:thousand|million|billion|trillion)|bn|[kmbt])(?![a-z]))?',
+    r'(?<![\d/.])\d{1,2}/(?:2|3|4|8|16|32|64)(?![\d/])',
     rf"{DIGITS_PATTERN}(?:\.\d+%?|%|(?:st|nd|rd|th|'?s)(?![a-z]))?",
     r'[&+=×±≈]|[<>~](?=[ \t]?\d)|−(?=\d)|(?<![^ \t\r\n(])-(?=\d)',
     '[.,;:!?()]'
 ]), re.ASCII | re.IGNORECASE)
 COMPOUND_UNIT_REGEX = re.compile(r'^([a-z]+)(?:/([a-z]+)|(.))$')
 COMPOUND_TOKEN_REGEX = re.compile(r'^[a-z]+[/23²³]')
-PLAIN_NUMBER_REGEX = re.compile(r'^[\d,]+(?:\.\d+)?$', re.ASCII)
+PLAIN_NUMBER_REGEX = re.compile(r'^\d[\d,]*(?:\.\d+)?$', re.ASCII)
+FRACTION_REGEX = re.compile(r'^\d+/\d+$', re.ASCII)
 INITIAL_START_REGEX = re.compile(r'^[A-Z]\.')
 DOTTED_REGEX = re.compile(r'^(?:(?:[a-z]\.)+[a-z]|ph\.?d)\.?$')
 INITIAL_REGEX = re.compile(r'^[A-Z]\.$')
@@ -251,6 +265,18 @@ def integer_words(digits):
 # A decimal's fraction in words - digit by digit after the point (fractionWords)
 def fraction_words(fraction):
     return ['point'] + digit_words(fraction)
+
+
+# A simple fraction's words - 1/2 as one half, 3/4 as three quarters; a fraction not under 1 its numbers
+# (simpleFractionWords)
+def simple_fraction_words(token):
+    numerator, denominator = (int(part) for part in token.split('/'))
+    if numerator >= denominator:
+        return number_words(numerator) + number_words(denominator)
+    words = number_words(numerator) + FRACTION_DENOMINATORS[str(denominator)].split(' ')
+    if numerator != 1:
+        words[-1] += 's'
+    return words
 
 
 # A number token's words - its digits (commas grouping its thousands) in words (integer_words), a four-digit number as
@@ -390,18 +416,38 @@ def capital_items(text):
               for word, start in camel_words(match.group(0))]
 
     # A token as written, without a last period ('' beyond the text); whether the token at index is a number - a
-    # unit's ("5 km"; with "sq" or "cu" between, "5 sq mi")
+    # unit's ("5 km", "1 1/2 in"; with "sq" or "cu" between, "5 sq mi") - and whether it is 1; and whether a unit's
+    # number is a fraction under 1 alone ("1/4 in." as one quarter of an inch)
     def bare_token(index):
         return tokens[index][0].rstrip('.') if 0 <= index < len(tokens) else ''
 
+    def token_at(index):
+        return tokens[index][0] if 0 <= index < len(tokens) else ''
+
+    def is_fraction(index):
+        return bool(FRACTION_REGEX.match(token_at(index)))
+
     def is_number(index):
-        return bool(PLAIN_NUMBER_REGEX.match(tokens[index][0])) if 0 <= index < len(tokens) else False
+        return bool(PLAIN_NUMBER_REGEX.match(token_at(index))) or is_fraction(index)
+
+    def number_index(index):
+        return index - 2 if token_at(index - 1) in UNIT_PREFIXES else index - 1
+
+    def is_part(index):
+        if not is_fraction(index) or is_number(index - 1):
+            return False
+        numerator, denominator = (int(part) for part in token_at(index).split('/'))
+        return numerator < denominator
 
     for index, (cased, offset) in enumerate(tokens):
         token = cased.lower()
-        is_one = index > 0 and tokens[index - 1][0] == '1'
+        is_one = token_at(number_index(index)) == '1'
         if TIME_REGEX.match(token):
             items.extend((word, offset) for word in time_words(token))
+        elif is_fraction(index):
+            if is_number(index - 1):
+                items.append(('and', offset))
+            items.extend((word, offset) for word in simple_fraction_words(token))
         elif '0' <= token[0] <= '9':
             items.extend((word, offset) for word in number_token_words(token))
         elif token[0] in CURRENCIES:
@@ -427,11 +473,19 @@ def capital_items(text):
         elif 'a' <= token[0] <= 'z':
             bare = token[:-1] if token.endswith('.') else token
             cased_bare = bare_token(index)
-            if cased_bare in UNITS and (is_number(index - 1) or (bare_token(index - 1) in UNIT_PREFIXES and is_number(index - 2))):
-                items.extend((word, offset) for word in UNITS[cased_bare][0 if is_one else 1].split(' '))
-                if token.endswith('.'):
+            inches = cased_bare == 'in' and (token == 'in.' or INCHES_NEXT_REGEX.match(token_at(index + 1).lower()))
+            if (cased_bare in UNITS or inches) and is_number(number_index(index)):
+                # (a fraction's unit - "1/4 in." as one quarter of an inch, "1/2 sq mi" as one half of a square mile)
+                unit, units = INCH_WORDS if inches else UNITS[cased_bare]
+                is_part_of = is_part(number_index(index))
+                if is_part_of and number_index(index) == index - 1:
+                    items.extend([('of', offset), ('an' if unit[0] in 'aeiou' else 'a', offset)])
+                items.extend((word, offset) for word in (unit if is_part_of or is_one else units).split(' '))
+                if token.endswith('.') and not 'a' <= token_at(index + 1)[:1] <= 'z':
                     end_phrase('period', offset)
             elif cased_bare in UNIT_PREFIXES and is_number(index - 1) and bare_token(index + 1) in UNITS:
+                if is_part(index - 1):
+                    items.extend([('of', offset), ('a', offset)])
                 items.append((UNIT_PREFIXES[cased_bare], offset))
             elif bare in ABBREVIATIONS:
                 items.append((ABBREVIATIONS[bare], offset))

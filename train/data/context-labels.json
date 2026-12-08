@@ -8,7 +8,7 @@
      "VBN"
     ],
     "R IY1 D": [
-     "VB<to|will|would|shall|should|can|could|may|might|must|do|does|did|not|let|please|cannot|don't|didn't|won't|can't|couldn't|wouldn't|shouldn't|^"
+     "VB<to|will|would|shall|should|can|could|may|might|must|do|does|did|not|let|please|cannot|don't|didn't|won't|can't|couldn't|wouldn't|shouldn't|me|him|them|us|^"
     ]
    }
   },
@@ -62,7 +62,7 @@
      "JJR"
     ],
     "K L OW1 Z": [
-     "VB<to|will|would|shall|should|can|could|may|might|must|do|does|did|not|let|please|cannot|don't|didn't|won't|can't|couldn't|wouldn't|shouldn't|^"
+     "VB<to|will|would|shall|should|can|could|may|might|must|do|does|did|not|let|please|cannot|don't|didn't|won't|can't|couldn't|wouldn't|shouldn't|me|him|them|us|^"
     ]
    }
   },
@@ -578,7 +578,25 @@
     "The button says read aloud in large letters.",
     "Activate read aloud if you prefer to listen.",
     "To listen, select \"Read aloud\" in the toolbar.",
-    "Turn on read aloud, then adjust the speed."
+    "Turn on read aloud, then adjust the speed.",
+    "Help me read this old map.",
+    "Watch him read the signs along the road.",
+    "She made us read every page twice.",
+    "I heard her read the poem at the funeral.",
+    "Let me read the letter again.",
+    "The light was enough to let us read the dial.",
+    "They had him read the names aloud.",
+    "His glasses helped him read the small print.",
+    "The lamp let me read until midnight.",
+    "Teach the boy to read, and let him read whatever he likes.",
+    "Have them read the instructions before they start.",
+    "We watched them read the notes in silence.",
+    "The new lamps helped them read at night.",
+    "The teacher heard them read one by one.",
+    "Glasses help them read the small print.",
+    "Ask the children to sit, then have them read aloud.",
+    "The guide had them read the inscription on the gate.",
+    "Large type helps them read without strain."
    ]
   },
   {
@@ -1515,7 +1533,23 @@
     "He landed a fine bass.",
     "The bass were biting in the pond.",
     "We hooked a bass near the dock.",
-    "The boy caught a small bass and let it go."
+    "The boy caught a small bass and let it go.",
+    "The bass hid in the weeds by the shore.",
+    "She reeled in a heavy bass.",
+    "Largemouth bass feed at dawn and dusk.",
+    "The pond was stocked with bass and bluegill.",
+    "He cleaned the bass on the dock.",
+    "A big bass broke the surface.",
+    "We grilled the bass over the fire.",
+    "The river holds trout and smallmouth bass.",
+    "The old man knew where the bass lay.",
+    "A bass struck at the lure.",
+    "They kept two bass and threw the rest back.",
+    "The bass spawn in shallow water in spring.",
+    "Bass and pike lurk under the lily pads.",
+    "He netted the bass before it could get away.",
+    "The bass fought hard on the line.",
+    "The cook baked the bass with lemon."
    ]
   },
   {

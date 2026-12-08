@@ -72,6 +72,12 @@ test('splitSentences, not sentence ends', () => {
     // An abbreviation is case-insensitive; a lone lowercase letter ends a sentence
     assert.deepEqual(sentenceTexts('See VOL. 2. Plan a. Then b.'), [['See VOL. 2.', true], ['Plan a.', false], ['Then b.', false]]);
 
+    // A unit's period after a number ends a sentence only before a word that isn't lowercase
+    assert.deepEqual(sentenceTexts('It is 5 ft. tall and 1/4 in. wide. It is 5 ft. Then 3 in. No 3 in. or so. In. it'), [
+        ['It is 5 ft. tall and 1/4 in. wide.', true], ['It is 5 ft.', false], ['Then 3 in.', false], ['No 3 in. or so.', false],
+        ['In.', false], ['it', false]
+    ]);
+
     // a.m. and p.m. end a sentence only before a word that isn't lowercase
     assert.deepEqual(sentenceTexts('At 5 p.m. on Monday we met. At 9 a.m. Then 6 P.M. sharp. Go.'), [
         ['At 5 p.m. on Monday we met.', true], ['At 9 a.m.', false], ['Then 6 P.M. sharp.', false], ['Go.', false]

@@ -2,7 +2,8 @@
 // https://github.com/craigahobbs/picovox/blob/main/LICENSE
 
 import {
-    moneyWords, numberTokenWords, numberWords, setPronouncer, textToPhrases, timeWords, whWords, yearWords
+    isUnit, moneyWords, numberTokenWords, numberWords, setPronouncer, simpleFractionWords, textToPhrases, timeWords, whWords,
+    yearWords
 } from '../lib/lexicon.js';
 import {strict as assert} from 'node:assert';
 import {g2pModel} from '../lib/models/g2pModel.js';
@@ -178,6 +179,27 @@ test('lexicon.textToPhrases, initials', () => {
 
 test('lexicon.textToPhrases, units', () => {
     // A unit after a number is its words - the plural, but after 1; "sq" and "cu" before one are square and cubic
+    assert.deepEqual(textToPhrases('996 KB, 1 kB, 1.5 MB, 10 GB, and 2 TB').map(wordTexts), [
+        ['nine', 'hundred', 'ninety', 'six', 'kilobytes'], ['one', 'kilobyte'], ['one', 'point', 'five', 'megabytes'],
+        ['ten', 'gigabytes'], ['and', 'two', 'terabytes']
+    ]);
+
+    // "in" after a number is inches where it can't be the preposition - with its period, last in its phrase, or before a
+    // dimension; a simple fraction's unit ("1/4 in." as one quarter of an inch); spoons
+    assert.deepEqual(textToPhrases('Its diameter: 3 in').map(wordTexts), [['its', 'diameter'], ['three', 'inches']]);
+    assert.deepEqual(textToPhrases('At least 1/4 in. below, 1/2 cm (2 in) and 1 1/2 in wide, 3 in x 4 in').map(wordTexts), [
+        ['at', 'least', 'one', 'quarter', 'of', 'an', 'inch', 'below'], ['one', 'half', 'of', 'a', 'centimeter'],
+        ['two', 'inches'], ['and', 'one', 'and', 'one', 'half', 'inches', 'wide'], ['three', 'inches', 'x', 'four', 'inches']
+    ]);
+    assert.deepEqual(textToPhrases('3 in the morning, 1 in 10, 1 in.').map(wordTexts), [
+        ['three', 'in', 'the', 'morning'], ['one', 'in', 'ten'], ['one', 'inch']
+    ]);
+    assert.deepEqual(textToPhrases('1 sq mi, 1/2 sq mi, 2 Tbsp, 1 tsp, and 5 ft. tall').map(wordTexts), [
+        ['one', 'square', 'mile'], ['one', 'half', 'of', 'a', 'square', 'mile'], ['two', 'tablespoons'], ['one', 'teaspoon'],
+        ['and', 'five', 'feet', 'tall']
+    ]);
+    assert.deepEqual(textToPhrases('5 ft.').map((phrase) => phrase.end), ['period']);
+    assert.deepEqual(textToPhrases(', km and , 5 km').map(wordTexts), [['km', 'and'], ['five', 'kilometers']]);
     assert.deepEqual(textToPhrases('It is 40,075 km around, 5 mi or 1 km wide, 660 ft. It weighs 1.5 kg').map(wordTexts), [
         ['it', 'is', 'forty', 'thousand', 'seventy', 'five', 'kilometers', 'around'], ['five', 'miles', 'or', 'one', 'kilometer', 'wide'],
         ['six', 'hundred', 'sixty', 'feet'], ['it', 'weighs', 'one', 'point', 'five', 'kilograms']
@@ -473,6 +495,30 @@ test('lexicon.timeWords', () => {
     assert.deepEqual(timeWords('10:30am'), ['ten', 'thirty', 'ay', 'em']);
     assert.deepEqual(timeWords('6pm'), ['six', 'pee', 'em']);
     assert.deepEqual(timeWords('7 a.m'), ['seven', 'ay', 'em']);
+});
+
+
+test('lexicon.simpleFractionWords', () => {
+    // A fraction under 1 - plural past one; a fraction not under 1 its numbers
+    assert.deepEqual(simpleFractionWords('1/2'), ['one', 'half']);
+    assert.deepEqual(simpleFractionWords('1/3'), ['one', 'third']);
+    assert.deepEqual(simpleFractionWords('2/3'), ['two', 'thirds']);
+    assert.deepEqual(simpleFractionWords('3/4'), ['three', 'quarters']);
+    assert.deepEqual(simpleFractionWords('3/8'), ['three', 'eighths']);
+    assert.deepEqual(simpleFractionWords('7/16'), ['seven', 'sixteenths']);
+    assert.deepEqual(simpleFractionWords('3/32'), ['three', 'thirty', 'seconds']);
+    assert.deepEqual(simpleFractionWords('1/64'), ['one', 'sixty', 'fourth']);
+    assert.deepEqual(simpleFractionWords('3/2'), ['three', 'two']);
+    assert.deepEqual(simpleFractionWords('4/4'), ['four', 'four']);
+});
+
+
+test('lexicon.isUnit', () => {
+    assert.equal(isUnit('ft'), true);
+    assert.equal(isUnit('in'), true);
+    assert.equal(isUnit('Tbsp'), true);
+    assert.equal(isUnit('the'), false);
+    assert.equal(isUnit(undefined), false);
 });
 
 

@@ -33,7 +33,8 @@ TEXTS = [
     'He has a Ph.D., i.e. a doctorate, e.g. from the U.S.A. or the U.K, a.k.a. Britain. The CEOs met IBM\'s board and NASA\'s.',
     'It is 40,075 km around (24,901 mi), 240,000 km2 or 93,000 sq mi, at 90 km/h and −5 °C (23 °F): 2 + 2 = 4, 3 × 5 & ~10% of 1 kg.',
     'The AI read the TOC, the FBI\'s HTML, and NASA. I did NOT say STOP, US! IT IS A TEST OF THE BBC.',
-    'JavaScript\'s XMLHttpRequest on an iPhone, McDonald\'s PhD at 5 kHz: $135.0B, $5M, $10k, $3bn, and $5million.'
+    'JavaScript\'s XMLHttpRequest on an iPhone, McDonald\'s PhD at 5 kHz: $135.0B, $5M, $10k, $3bn, and $5million.',
+    'A glass 3 in wide (7.5 cm), at least 1/4 in. below and 1 1/2 in tall, 1/2 sq mi, 2 Tbsp, 3 in the morning, 1 in 10, 996 KB.'
 ]
 
 
@@ -229,6 +230,21 @@ class TestFrontend(unittest.TestCase):
                          'ninety three thousand square miles <comma> five hundred thirty cubic miles <comma> twenty seven gigawatts '
                          '<comma> fifty five miles per hour <comma> five milliliters and five sq of it <period>')
         self.assertEqual(words('A km away, 4G and 5 Ma ago'), 'a km away <comma> four g and five ma ago <period>')
+        self.assertEqual(words('Its diameter: 3 in'), 'its diameter <comma> three inches <period>')
+        self.assertEqual(words('At least 1/4 in. below, 1/2 cm (2 in) and 1 1/2 in wide, 3 in x 4 in'),
+                         'at least one quarter of an inch below <comma> one half of a centimeter <comma> two inches <comma> '
+                         'and one and one half inches wide <comma> three inches x four inches <period>')
+        self.assertEqual(words('3 in the morning, 1 in 10, 1 in.'), 'three in the morning <comma> one in ten <comma> one inch <period>')
+        self.assertEqual(words('1 sq mi, 1/2 sq mi, 2 Tbsp, 1 tsp, and 5 ft. tall'),
+                         'one square mile <comma> one half of a square mile <comma> two tablespoons <comma> one teaspoon <comma> '
+                         'and five feet tall <period>')
+        self.assertEqual(words(', km and , 5 km'), 'km and <comma> five kilometers <period>')
+        self.assertEqual(words('3/8, 7/16, 3/32, 1/64, 4/4, 9/11'),
+                         'three eighths <comma> seven sixteenths <comma> three thirty seconds <comma> one sixty fourth <comma> '
+                         'four four <comma> nine eleven <period>')
+        self.assertEqual(words('996 KB, 1 kB, 1.5 MB, 10 GB, and 2 TB'),
+                         'nine hundred ninety six kilobytes <comma> one kilobyte <comma> one point five megabytes <comma> ten gigabytes '
+                         '<comma> and two terabytes <period>')
         self.assertEqual(words('km away at 10 ft/s over 5 sq'), 'km away at ten feet per second over five sq <period>')
         self.assertEqual(words('At 90 km/h, 1 m/s, 240,000 km2, 3 m³ and 1 ft2 at 0 °C (32 °F), a 350° view, 1° off'),
                          'at ninety kilometers per hour <comma> one meter per second <comma> two hundred forty thousand square '

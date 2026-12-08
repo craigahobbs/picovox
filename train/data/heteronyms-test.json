@@ -9,6 +9,8 @@
     {"word": "read", "text": "I will read it tomorrow.", "occurrence": 1, "kind": "context", "accept": ["R IY1 D"], "reject": ["R EH1 D"]},
     {"word": "read", "text": "He liked to read by the fire.", "occurrence": 1, "kind": "context", "accept": ["R IY1 D"], "reject": ["R EH1 D"]},
     {"word": "read", "text": "Choose \"read aloud\" from the menu.", "occurrence": 1, "kind": "context", "accept": ["R IY1 D"], "reject": ["R EH1 D"]},
+    {"word": "read", "text": "Then, in 2005, a team scanned the fragments with a high-resolution X-ray scanner, which let them read letters and count gear teeth inside the metal.", "occurrence": 1, "kind": "context", "accept": ["R IY1 D"], "reject": ["R EH1 D"]},
+    {"word": "read", "text": "The teacher made them read the chapter twice.", "occurrence": 1, "kind": "context", "accept": ["R IY1 D"], "reject": ["R EH1 D"]},
     {"word": "read", "text": "To read the page aloud, click \"Read aloud\" in the menu.", "occurrence": 2, "kind": "context", "accept": ["R IY1 D"], "reject": ["R EH1 D"]},
     {"word": "lead", "text": "Lead the way.", "occurrence": 1, "kind": "default", "accept": ["L IY1 D"], "reject": ["L EH1 D"]},
     {"word": "lead", "text": "She will lead them home.", "occurrence": 1, "kind": "default", "accept": ["L IY1 D"], "reject": ["L EH1 D"]},
