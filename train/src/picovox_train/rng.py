@@ -35,8 +35,8 @@ def uniform(seed, indices):
         state = (numpy.uint64(seed) + (indices.astype(numpy.uint64) + numpy.uint64(1)) * numpy.uint64(0x6D2B79F5)) & \
             numpy.uint64(0xFFFFFFFF)
         mixed = state.astype(numpy.uint32)
-        mixed = (mixed ^ (mixed >> numpy.uint32(15))) * (mixed | numpy.uint32(1))
-        mixed ^= mixed + (mixed ^ (mixed >> numpy.uint32(7))) * (mixed | numpy.uint32(61))
+        mixed = (mixed ^ (mixed >> numpy.uint32(15))) * (mixed | numpy.uint32(1))  # pylint: disable=unsupported-binary-operation
+        mixed ^= mixed + (mixed ^ (mixed >> numpy.uint32(7))) * (mixed | numpy.uint32(61))  # pylint: disable=unsupported-binary-operation
         mixed = mixed ^ (mixed >> numpy.uint32(14))
     return mixed.astype(numpy.float64) / 4294967296.0
 

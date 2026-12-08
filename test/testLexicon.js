@@ -234,6 +234,22 @@ test('lexicon.textToPhrases, dotted abbreviations', () => {
 
     // a.m. and p.m. are their own
     assert.deepEqual(textToPhrases('At 5 p.m. or a.m.').map(wordTexts), [['at', 'five', 'pee', 'em', 'or', 'ay', 'em']]);
+
+    // "PhD" is "Ph.D."
+    assert.deepEqual(textToPhrases('A PhD. A phd').map(wordTexts), [['a', 'p', 'h', 'd', 'a', 'p', 'h', 'd']]);
+});
+
+
+test('lexicon.textToPhrases, camel-cased words', () => {
+    // A camel-cased word is its parts - at a capital after a lowercase letter, and at a capitalized part after capitals
+    assert.deepEqual(textToPhrases('JavaScript and BareScript\'s iPhone, XMLHttpRequest.').map(wordTexts), [
+        ['java', 'script', 'and', 'bare', 'script\'s', 'i', 'phone'], ['xml', 'http', 'request']
+    ]);
+
+    // Not a unit, PhD, a name with "Mc", or an acronym's -s
+    assert.deepEqual(textToPhrases('At 5 kHz, McDonald and MacArthur, the CEOs and PhDs').map(wordTexts), [
+        ['at', 'five', 'kilohertz'], ['mcdonald', 'and', 'mac', 'arthur'], ['the', 'ceos', 'and', 'phds']
+    ]);
 });
 
 
@@ -398,6 +414,10 @@ test('lexicon.textToPhrases, numbers', () => {
     // Percentages, money (with its scale), and times (the colon isn't a phrase break)
     assert.deepEqual(wordTexts(textToPhrases('50% of $5 million')[0]), ['fifty', 'percent', 'of', 'five', 'million', 'dollars']);
     assert.deepEqual(wordTexts(textToPhrases('$5 millions')[0]), ['five', 'dollars', 'millions']);
+    assert.deepEqual(textToPhrases('$135.0B, $5M. $2bn or $5million and $5 m').map(wordTexts), [
+        ['one', 'hundred', 'thirty', 'five', 'point', 'zero', 'billion', 'dollars'], ['five', 'million', 'dollars'],
+        ['two', 'billion', 'dollars', 'or', 'five', 'dollars', 'million', 'and', 'five', 'dollars', 'm']
+    ]);
     assert.deepEqual(wordTexts(textToPhrases('At 10:30 or 6pm')[0]), ['at', 'ten', 'thirty', 'or', 'six', 'pee', 'em']);
     assert.deepEqual(textToPhrases('Psalm 119:105').map(wordTexts), [['psalm', 'one', 'hundred', 'nineteen'], ['one', 'hundred', 'five']]);
 
@@ -426,6 +446,13 @@ test('lexicon.moneyWords', () => {
     assert.deepEqual(moneyWords('$1.5'), ['one', 'point', 'five', 'dollars']);
     assert.deepEqual(moneyWords('$1 million'), ['one', 'million', 'dollars']);
     assert.deepEqual(moneyWords('$2.75\nbillion'), ['two', 'point', 'seven', 'five', 'billion', 'dollars']);
+
+    // Scales as a letter
+    assert.deepEqual(moneyWords('$135.0b'), ['one', 'hundred', 'thirty', 'five', 'point', 'zero', 'billion', 'dollars']);
+    assert.deepEqual(moneyWords('$1m'), ['one', 'million', 'dollars']);
+    assert.deepEqual(moneyWords('$10k'), ['ten', 'thousand', 'dollars']);
+    assert.deepEqual(moneyWords('$3bn'), ['three', 'billion', 'dollars']);
+    assert.deepEqual(moneyWords('$1.25t'), ['one', 'point', 'two', 'five', 'trillion', 'dollars']);
 
     // Pounds and euros
     assert.deepEqual(moneyWords('£1.50'), ['one', 'pound', 'and', 'fifty', 'pence']);

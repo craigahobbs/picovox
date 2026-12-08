@@ -172,6 +172,10 @@ test('speechText', () => {
     // Dashes are pauses (an en dash between numbers is "to"), ellipses are periods
     assert.equal(speechText('It was \u2014 so to speak \u2014 late\u2013ish'), 'It was, so to speak, late, ish');
     assert.equal(speechText('In 1812\u201315, pages 3 \u2013 7; 1990\u20142000'), 'In 1812 to 15, pages 3 to 7; 1990, 2000');
+
+    // A hyphen with spaces around it and a double hyphen are dashes - not a word's hyphen, or a minus sign
+    assert.equal(speechText('The page - its text -- and more--all of it'), 'The page, its text, and more, all of it');
+    assert.equal(speechText('A well-known -5 degrees, x -1 and - 2'), 'A well-known -5 degrees, x -1 and, 2');
     assert.equal(speechText('Wait\u2026 what?'), 'Wait... what?');
 
     // Roman-numeral headings are numbers

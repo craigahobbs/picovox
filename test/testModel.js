@@ -119,6 +119,22 @@ test('speakFrames, rate and pauses', () => {
 });
 
 
+test('speakFrames, maxCommaPause', async () => {
+    // A model whose every phone is 1 frame and every boundary pauses 60 frames - a comma's pause capped, the others not
+    const model = await loadPackagedModel(voiceModule);
+    model.tensors['duration_out.weight'].data.fill(0);
+    model.tensors['duration_out.bias'].data.set([Math.log(2), 20, Math.log(61)]);
+    const pauses = (options) => {
+        const {sentences: [sentence]} = speakFrames(model, 'Call me, Ishmael.', options);
+        return sentence.ids.flatMap((id, index) => (id >= 3 && id < 9 ? [[model.manifest.vocab[id], sentence.durations[index]]] : []));
+    };
+    assert.deepEqual(pauses({}), [['_', 60], ['<comma>', 60], ['<period>', 60]]);
+    assert.deepEqual(pauses({'maxCommaPause': 0.3}), [['_', 60], ['<comma>', 30], ['<period>', 60]]);
+    assert.deepEqual(pauses({'maxCommaPause': 0.3, 'rate': 0.5}), [['_', 30], ['<comma>', 15], ['<period>', 30]]);
+    assert.deepEqual(pauses({'maxCommaPause': 1}), [['_', 60], ['<comma>', 60], ['<period>', 60]]);
+});
+
+
 test('speakFrames, durations round half to even', async () => {
     // A model whose every phone is 1 frame and no pause - at half rate, each 0.5: the running totals 0.5, 1, 1.5, 2, ...
     // round half to even (0, 1, 2, 2, 2, 3, 4, 4, ...)

@@ -160,21 +160,21 @@ ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 
         'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen']
 TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety']
 
-# The text's tokens - a.m. or p.m., a dotted abbreviation (letters with their periods, and "Ph.D."), a unit with a slash or
-# a power (km/h, m2), degrees (°, °C, °F), a word, a time (10:30, 10:30 a.m., 10pm), an amount of money (with its scale -
-# $5 million), a number (its thousands grouped by commas or not; with a decimal fraction, a percent sign, or an ordinal or
-# plural suffix), a symbol read as a word (a minus sign before a number too), or a punctuation mark (a parenthesis too -
-# lib/lexicon.js's tokenPattern), matched without case
+# The text's tokens - a.m. or p.m., a dotted abbreviation (letters with their periods, and "Ph.D." or "PhD"), a unit with a
+# slash or a power (km/h, m2), degrees (°, °C, °F), a word, a time (10:30, 10:30 a.m., 10pm), an amount of money (with its
+# scale - $5 million, $5M), a number (its thousands grouped by commas or not; with a decimal fraction, a percent sign, or
+# an ordinal or plural suffix), a symbol read as a word (a minus sign before a number too), or a punctuation mark (a
+# parenthesis too - lib/lexicon.js's tokenPattern), matched without case
 DIGITS_PATTERN = r'(?:\d{1,3}(?:,\d{3})+(?!\d)|\d+)'
 MERIDIEM_PATTERN = r'[ap]\.?m\.?(?![a-z])'
 TOKEN_REGEX = re.compile('|'.join([
     r'[ap]\.m\.?(?![a-z])',
-    r'(?:(?:[a-z]\.)+[a-z]|ph\.d)\.?(?![a-z])',
+    r'(?:(?:[a-z]\.)+[a-z]|ph\.?d)\.?(?![a-z])',
     r'(?:km|mi|cm|mm|ft|m)(?:/(?:hr|h|s|min)|[23²³])(?![a-z0-9])',
     r'°(?:[ \t]?[cf](?![a-z]))?',
     r"[a-z][a-z']*\.?",
     rf'\d{{1,2}}(?::\d{{2}}(?!\d)(?:[ \t]*{MERIDIEM_PATTERN})?|[ \t]*{MERIDIEM_PATTERN})',
-    rf'[$£€]{DIGITS_PATTERN}(?:\.\d+)?(?:[ \t\r\n]+(?:thousand|million|billion|trillion)(?![a-z]))?',
+    rf'[$£€]{DIGITS_PATTERN}(?:\.\d+)?(?:(?:[ \t\r\n]+(?:thousand|million|billion|trillion)|bn|[kmbt])(?![a-z]))?',
     rf"{DIGITS_PATTERN}(?:\.\d+%?|%|(?:st|nd|rd|th|'?s)(?![a-z]))?",
     r'[&+=×±≈]|[<>~](?=[ \t]?\d)|−(?=\d)|(?<![^ \t\r\n(])-(?=\d)',
     '[.,;:!?()]'
@@ -183,12 +183,14 @@ COMPOUND_UNIT_REGEX = re.compile(r'^([a-z]+)(?:/([a-z]+)|(.))$')
 COMPOUND_TOKEN_REGEX = re.compile(r'^[a-z]+[/23²³]')
 PLAIN_NUMBER_REGEX = re.compile(r'^[\d,]+(?:\.\d+)?$', re.ASCII)
 INITIAL_START_REGEX = re.compile(r'^[A-Z]\.')
-DOTTED_REGEX = re.compile(r'^(?:(?:[a-z]\.)+[a-z]|ph\.d)\.?$')
+DOTTED_REGEX = re.compile(r'^(?:(?:[a-z]\.)+[a-z]|ph\.?d)\.?$')
 INITIAL_REGEX = re.compile(r'^[A-Z]\.$')
 CAPITALS_REGEX = re.compile(r"^([A-Z]{2,})(?:'?s)?\.?$")
 CAPITAL_LETTER_REGEX = re.compile(r'^[A-Z]\.?$')
 NUMBER_REGEX = re.compile(r'^([\d,]+)(?:\.(\d+))?(\D*)$', re.ASCII)
-MONEY_REGEX = re.compile(r'^(\D)([\d,]+)(?:\.(\d+))?(?:\s+([a-z]+))?$', re.ASCII)
+MONEY_REGEX = re.compile(r'^(\D)([\d,]+)(?:\.(\d+))?(?:\s+([a-z]+)|([a-z]+))?$', re.ASCII)
+CAMEL_REGEX = re.compile(r'(?<=[a-z])(?<!^Mc)(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z]{2})')
+PHD_REGEX = re.compile(r'^ph\.?d', re.IGNORECASE)
 YEAR_REGEX = re.compile(r'^[1-9]\d{3}$', re.ASCII)
 TIME_REGEX = re.compile(r'^\d+(?::|[ \t]*[ap])', re.ASCII)
 TIME_WORDS_REGEX = re.compile(r'^(\d+)(?::(\d+))?[ \t]*(?:([ap])\.?m\.?)?$', re.ASCII)
@@ -274,11 +276,15 @@ CURRENCIES = {
     '$': ('dollar', 'dollars', 'cent', 'cents'), '£': ('pound', 'pounds', 'penny', 'pence'), '€': ('euro', 'euros', 'cent', 'cents')
 }
 
+# The scales written as a letter after an amount of money ($5M, $135.0B, $10k, $3bn - scaleLetters)
+SCALE_LETTERS = {'k': 'thousand', 'm': 'million', 'b': 'billion', 'bn': 'billion', 't': 'trillion'}
+
 
 # An amount of money's words - $1,234.56 as one thousand two hundred thirty-four dollars and fifty-six cents, $0.50 as
-# fifty cents, $1.5 as one point five dollars, and $5 million as five million dollars (moneyWords)
+# fifty cents, $1.5 as one point five dollars, and $5 million (or $5M) as five million dollars (moneyWords)
 def money_words(token):
-    symbol, digits, fraction, scale = MONEY_REGEX.match(token).groups()
+    symbol, digits, fraction, scale_word, scale_letter = MONEY_REGEX.match(token).groups()
+    scale = scale_word or SCALE_LETTERS.get(scale_letter)
     unit, units, hundredth, hundredths = CURRENCIES[symbol]
     value = int(digits.replace(',', ''))
     if fraction is not None and len(fraction) == 2 and scale is None:
@@ -327,10 +333,20 @@ def plain_letters(text):
 
 
 # Whether the token "I." at index is the pronoun, not an initial - after a lowercase word and not before an initial
-# ("said I.", not "met I. M. Pei" - lib/lexicon.js's isPronoun)
-def is_pronoun(matches, index):
-    return index > 0 and 'a' <= matches[index - 1].group(0)[0] <= 'z' and \
-        not (index + 1 < len(matches) and INITIAL_START_REGEX.match(matches[index + 1].group(0)))
+# ("said I.", not "met I. M. Pei" - lib/lexicon.js's isPronoun); tokens are (token as written, offset)
+def is_pronoun(tokens, index):
+    return index > 0 and 'a' <= tokens[index - 1][0][0] <= 'z' and \
+        not (index + 1 < len(tokens) and INITIAL_START_REGEX.match(tokens[index + 1][0]))
+
+
+# A token's words, each with its offset in the token - a camel-cased word's parts ("JavaScript" as "Java" and "Script",
+# "XMLHttp" as "XML" and "Http"), but not a unit's ("kHz"), "PhD", or a name with "Mc" ("McDonald"), and an acronym's -s
+# ("CEOs") isn't a part (lib/lexicon.js's camelWords)
+def camel_words(token):
+    if token.rstrip('.') in UNITS or PHD_REGEX.match(token):
+        return [(token, 0)]
+    starts = [0] + [match.start() for match in CAMEL_REGEX.finditer(token)] + [len(token)]
+    return [(token[start:end], start) for start, end in zip(starts, starts[1:])]
 
 
 # The words of a unit with a slash or a power, as written - "km/h" as kilometers per hour, "m2" as square meters (the
@@ -369,20 +385,21 @@ def capital_items(text):
             items[-1] = ({'end': end}, offset)
             parenthesis_end = False
 
-    matches = list(TOKEN_REGEX.finditer(plain_letters(text).replace('‘', '\'').replace('’', '\'')))
+    tokens = [(word, match.start() + start)
+              for match in TOKEN_REGEX.finditer(plain_letters(text).replace('‘', '\'').replace('’', '\''))
+              for word, start in camel_words(match.group(0))]
 
     # A token as written, without a last period ('' beyond the text); whether the token at index is a number - a
     # unit's ("5 km"; with "sq" or "cu" between, "5 sq mi")
     def bare_token(index):
-        return matches[index].group(0).rstrip('.') if 0 <= index < len(matches) else ''
+        return tokens[index][0].rstrip('.') if 0 <= index < len(tokens) else ''
 
     def is_number(index):
-        return bool(PLAIN_NUMBER_REGEX.match(matches[index].group(0))) if 0 <= index < len(matches) else False
+        return bool(PLAIN_NUMBER_REGEX.match(tokens[index][0])) if 0 <= index < len(tokens) else False
 
-    for index, match in enumerate(matches):
-        cased, offset = match.group(0), match.start()
+    for index, (cased, offset) in enumerate(tokens):
         token = cased.lower()
-        is_one = index > 0 and matches[index - 1].group(0) == '1'
+        is_one = index > 0 and tokens[index - 1][0] == '1'
         if TIME_REGEX.match(token):
             items.extend((word, offset) for word in time_words(token))
         elif '0' <= token[0] <= '9':
@@ -420,9 +437,9 @@ def capital_items(text):
                 items.append((ABBREVIATIONS[bare], offset))
             elif token.endswith('.') and bare in PERIOD_ABBREVIATIONS:
                 items.append((PERIOD_ABBREVIATIONS[bare], offset))
-            elif token == 'no.' and index + 1 < len(matches) and '0' <= matches[index + 1].group(0)[0] <= '9':
+            elif token == 'no.' and index + 1 < len(tokens) and '0' <= tokens[index + 1][0][0] <= '9':
                 items.append(('number', offset))
-            elif INITIAL_REGEX.match(cased) and not (bare == 'i' and is_pronoun(matches, index)):
+            elif INITIAL_REGEX.match(cased) and not (bare == 'i' and is_pronoun(tokens, index)):
                 items.append((LETTER_WORDS.get(bare, bare), offset))
             else:
                 capital = CAPITALS_REGEX.match(cased)

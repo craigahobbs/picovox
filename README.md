@@ -188,11 +188,12 @@ file - a `Uint8Array` of the file's bytes.
 
 The text is split into sentences (and paragraphs, at blank lines); each sentence starts with a short pause - 0.24
 seconds, or 0.4 before a paragraph (so the text's first sentence starts with one). Numbers (four-digit numbers as years,
-1972 as "nineteen seventy-two"; ordinals, 1st; decades, 1970s; percentages; money, $1.50 and $5 million; times, 10:30
-a.m.), units after a number (5 km as "five kilometers", 93,000 sq mi, 90 km/h, 240,000 km2, −5 °C), common symbols (&,
-+, =, ×), common abbreviations, dashes, ellipses, and Roman numerals (Chapter IV, World War II) are spoken as words, and
-an aside's parentheses pause as a comma does. An initial (Dr. A. B. Jones) or a dotted abbreviation (the U.S., a Ph.D.,
-a.k.a.) is its letters' names - "i.e." is "that is", "e.g." "for example" - and ends a sentence only before a word
+1972 as "nineteen seventy-two"; ordinals, 1st; decades, 1970s; percentages; money, $1.50, $5 million, and $135.0B;
+times, 10:30 a.m.), units after a number (5 km as "five kilometers", 93,000 sq mi, 90 km/h, 240,000 km2, −5 °C), common symbols (&,
++, =, ×), common abbreviations, ellipses, and Roman numerals (Chapter IV, World War II) are spoken as words, and
+a dash (an em or en dash, a hyphen with spaces around it, or a double hyphen) and an aside's parentheses pause as a
+comma does - a comma's pause at most 0.3 seconds. A camel-cased word is its parts (JavaScript as "Java Script", iPhone, XMLHttp). An initial (Dr. A. B. Jones) or a
+dotted abbreviation (the U.S., a Ph.D. or PhD, a.k.a.) is its letters' names - "i.e." is "that is", "e.g." "for example" - and ends a sentence only before a word
 that starts one ("in the U.S. The law", not "the U.S. Army"); a word in capitals is spelled when the G2P network finds
 it an acronym (AI, TOC, FBI; with its -s - CEOs, IBM's) and read when it finds it a word (NOT, STOP, NASA). An invalid text or option throws a `TypeError` or a
 `RangeError` with a message saying what's wrong (`stream` and `speak` throw at once; `synthesize` rejects).
@@ -818,8 +819,9 @@ another of its pronunciations is and the word isn't in the books (NOAA), and oth
 strings of four or five consonants, spelled (the dictionary has only 57 longer spelled words). Those are the labels
 beside a word in capitals; alone, the same - but four common words that, alone in capitals, are acronyms (US, AD, UN,
 CO: `train/data/g2p-capitals.json` - in capitals with no neighbor in capitals in a twentieth of 999 Wikipedia articles
-or more, at 20 times their rate in the books) are spelled. The file's other evidence is Wiktionary's: its 96 words in
-capitals pronounced as their letters (UCLA) are spelled, but a common word of two or three letters (PIE). The labels'
+or more, at 20 times their rate in the books), and three by hand (SEC, IDE, ROI), are spelled. The file's other evidence is Wiktionary's: its 96 words in
+capitals pronounced as their letters (UCLA) are spelled, but a common word of two or three letters (PIE) - and eight
+the head read as words, by hand (COPD, ACLU, NYSE). The labels'
 word counts are the 128 books' alone: Wikipedia writes its acronyms in capitals, and by its lowercased counts "AI" and
 "GPS" are common words. The head trains in the
 G2P's reading stage on its own batches, and - the encoder frozen there, its gradient clipped alone - changes nothing

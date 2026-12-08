@@ -3,7 +3,7 @@
 
 import {concatBlocks, render} from '../lib/render.js';
 import {
-    createSentenceRenderer, defaultSampleRate, defaultVoice, modelLoader, outputGain, paragraphPause, sentenceBlocks,
+    createSentenceRenderer, defaultSampleRate, defaultVoice, maxCommaPause, modelLoader, outputGain, paragraphPause, sentenceBlocks,
     sentenceFrames, sentencePause, softLimit, sourceShelf, styleSettings, styleTable, textBlocks, voiceSettings,
     voiceSpeaker, voiceTable
 } from '../lib/synthesis.js';
@@ -123,10 +123,11 @@ test('voiceSpeaker', () => {
 
 
 test('voiceSettings', () => {
-    // A voice - its speaker and the source shelf correction
-    assert.deepEqual(voiceSettings(model, 'male'), {'speaker': 0, 'transforms': [{'shelf': sourceShelf}]});
-    assert.deepEqual(voiceSettings(model, 'helen'), {'speaker': 3, 'transforms': [{'shelf': -5}]});
+    // A voice - its speaker, the source shelf correction, and the comma's longest pause
+    assert.deepEqual(voiceSettings(model, 'male'), {'speaker': 0, 'transforms': [{'shelf': sourceShelf}], maxCommaPause});
+    assert.deepEqual(voiceSettings(model, 'helen'), {'speaker': 3, 'transforms': [{'shelf': -5}], 'maxCommaPause': 0.3});
     assert.equal(sourceShelf, -5);
+    assert.equal(maxCommaPause, 0.3);
     assert.throws(() => voiceSettings(model, 'nobody'), {'message': 'Unknown voice "nobody"'});
 });
 

@@ -82,5 +82,10 @@
     {"word": "nato", "text": "NATO met in Brussels.", "occurrence": 1, "kind": "shouted", "accept": ["N EY1 T OW0"], "reject": ["EH1 N EY1 T IY1 OW1"]},
     {"word": "unesco", "text": "UNESCO listed the site.", "occurrence": 1, "kind": "shouted", "accept": ["Y UW0 N EH1 S K OW2"], "reject": ["Y UW1 EH1 N IY1 EH1 S S IY1 OW1"]},
     {"word": "aids", "text": "The clinic treats AIDS patients.", "occurrence": 1, "kind": "shouted", "accept": ["EY1 D Z"], "reject": ["EY1 AY1 D IY1 EH1 S"]},
-    {"word": "scuba", "text": "They took a SCUBA course.", "occurrence": 1, "kind": "shouted", "accept": ["S K UW1 B AH0"], "reject": ["EH1 S S IY1 Y UW1 B IY1 EY1"]}
+    {"word": "scuba", "text": "They took a SCUBA course.", "occurrence": 1, "kind": "shouted", "accept": ["S K UW1 B AH0"], "reject": ["EH1 S S IY1 Y UW1 B IY1 EY1"]},
+    {"word": "sec", "text": "The SEC filed suit against the bank.", "occurrence": 1, "kind": "acronym", "accept": ["EH1 S IY1 S IY1"], "reject": ["S EH1 K"]},
+    {"word": "ide", "text": "Open the project in your IDE.", "occurrence": 1, "kind": "acronym", "accept": ["AY1 D IY1 IY1"], "reject": ["AY1 D"]},
+    {"word": "roi", "text": "The ROI on the campaign was poor.", "occurrence": 1, "kind": "acronym", "accept": ["AA1 R OW1 AY1"], "reject": ["R OY1"]},
+    {"word": "nyse", "text": "Shares fell on the NYSE today.", "occurrence": 1, "kind": "acronym", "accept": ["EH1 N W AY1 EH1 S IY1"], "reject": []},
+    {"word": "aclu", "text": "The ACLU filed a brief in the case.", "occurrence": 1, "kind": "acronym", "accept": ["EY1 S IY1 EH1 L Y UW1"], "reject": []}
 ]

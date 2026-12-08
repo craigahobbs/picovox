@@ -231,7 +231,12 @@
   "does": {
    "missing": [
     "D OW1 Z"
-   ]
+   ],
+   "tags": {
+    "D AH1 Z": [
+     "VBZ"
+    ]
+   }
   },
   "minute": {
    "tags": {
@@ -535,7 +540,45 @@
     "Read me the story before bed.",
     "Please read the notice on the door.",
     "Do read it to us.",
-    "Read it slowly and carefully."
+    "Read it slowly and carefully.",
+    "Tap \"Read aloud\" to hear the article.",
+    "The button labeled \"Read\" opens the book.",
+    "Select read aloud in the settings.",
+    "Press \"Read now\" and the story begins.",
+    "In the toolbar, pick \"Read aloud\".",
+    "The \"Read aloud\" option speaks the page for you.",
+    "Turn on read aloud under the view menu.",
+    "Click the read button once more.",
+    "Tap read aloud and the app speaks the text.",
+    "Press \"Read aloud\" to listen instead.",
+    "Select \"Read aloud\" and the voice begins.",
+    "Pick read aloud from the list of options.",
+    "Hit the \"Read aloud\" button at the top.",
+    "Use the read aloud feature on long articles.",
+    "The read aloud setting is off by default.",
+    "Open the menu and choose \"Read\" to begin.",
+    "Click \"Read\" to start listening.",
+    "Tap \"Read\" and the story plays.",
+    "The app has a read aloud mode for children.",
+    "Enable read aloud in the accessibility settings.",
+    "From the toolbar, start read aloud.",
+    "Select the text, then press read aloud.",
+    "Right-click the page and pick \"Read aloud\".",
+    "Under Tools, select \"Read aloud\".",
+    "You can also press read aloud on any page.",
+    "Then tap \"Read aloud\" once more to stop.",
+    "The \"Read\" command opens the file.",
+    "The menu offers \"Read aloud\" and \"Print\".",
+    "Choose \"Read\" or \"Edit\" for each document.",
+    "Start \"Read aloud\" to hear this chapter.",
+    "Select read mode to hide the sidebar.",
+    "Tap the read icon in the corner.",
+    "Press read and listen while you work.",
+    "Enable \"Read aloud\" to hear your messages.",
+    "The button says read aloud in large letters.",
+    "Activate read aloud if you prefer to listen.",
+    "To listen, select \"Read aloud\" in the toolbar.",
+    "Turn on read aloud, then adjust the speed."
    ]
   },
   {
@@ -915,7 +958,17 @@
     "The rain does not stop.",
     "So does everyone else.",
     "It does seem strange.",
-    "The dog does as it is told."
+    "The dog does as it is told.",
+    "The machine does not run on Sundays.",
+    "Our town does its best for the poor.",
+    "This method does work, though slowly.",
+    "The letter does not say when he left.",
+    "Nobody knows what the lever does.",
+    "That tool does the job well enough.",
+    "The code does nothing at all.",
+    "Tell me what this switch does.",
+    "The engine does the same thing every winter.",
+    "Each chapter does a little more."
    ]
   },
   {

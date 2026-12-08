@@ -32,7 +32,8 @@ TEXTS = [
     'Dr. A. B. Jones met I. M. Pei in the U.S. capital. It was Dr. X, said I. So was I.',
     'He has a Ph.D., i.e. a doctorate, e.g. from the U.S.A. or the U.K, a.k.a. Britain. The CEOs met IBM\'s board and NASA\'s.',
     'It is 40,075 km around (24,901 mi), 240,000 km2 or 93,000 sq mi, at 90 km/h and −5 °C (23 °F): 2 + 2 = 4, 3 × 5 & ~10% of 1 kg.',
-    'The AI read the TOC, the FBI\'s HTML, and NASA. I did NOT say STOP, US! IT IS A TEST OF THE BBC.'
+    'The AI read the TOC, the FBI\'s HTML, and NASA. I did NOT say STOP, US! IT IS A TEST OF THE BBC.',
+    'JavaScript\'s XMLHttpRequest on an iPhone, McDonald\'s PhD at 5 kHz: $135.0B, $5M, $10k, $3bn, and $5million.'
 ]
 
 
@@ -155,6 +156,13 @@ class TestFrontend(unittest.TestCase):
         self.assertEqual(frontend.money_words('$1 million'), ['one', 'million', 'dollars'])
         self.assertEqual(frontend.money_words('$2.75\nbillion'), ['two', 'point', 'seven', 'five', 'billion', 'dollars'])
 
+        # Scales as a letter
+        self.assertEqual(frontend.money_words('$135.0b'), ['one', 'hundred', 'thirty', 'five', 'point', 'zero', 'billion', 'dollars'])
+        self.assertEqual(frontend.money_words('$1m'), ['one', 'million', 'dollars'])
+        self.assertEqual(frontend.money_words('$10k'), ['ten', 'thousand', 'dollars'])
+        self.assertEqual(frontend.money_words('$3bn'), ['three', 'billion', 'dollars'])
+        self.assertEqual(frontend.money_words('$1.25t'), ['one', 'point', 'two', 'five', 'trillion', 'dollars'])
+
         # Pounds and euros
         self.assertEqual(frontend.money_words('£1.50'), ['one', 'pound', 'and', 'fifty', 'pence'])
         self.assertEqual(frontend.money_words('£0.01'), ['one', 'penny'])
@@ -248,6 +256,16 @@ class TestFrontend(unittest.TestCase):
             ('k', 38), ('ay', 38), ('it', 45), ({'end': 'period'}, 45), ('at', 49), ('five', 52), ('pee', 52), ('em', 52),
             ({'end': 'period'}, 58)
         ])
+
+    def test_text_items_camel(self):
+        # A camel-cased word is its parts, each at its offset - but not a unit, PhD, a name with "Mc", or an acronym's -s
+        self.assertEqual(frontend.text_items('JavaScript, iPhone XMLHttp'), [
+            ('java', 0), ('script', 4), ({'end': 'comma'}, 10), ('i', 12), ('phone', 13), ('xml', 19), ('http', 22),
+            ({'end': 'period'}, 26)
+        ])
+        self.assertEqual([item for item, _ in frontend.text_items('5 kHz, McDonald, CEOs, a PhD, PhDs, $135.0B') if isinstance(item, str)],
+                         ['five', 'kilohertz', 'mcdonald', 'ceos', 'a', 'p', 'h', 'd', 'phds',
+                          'one', 'hundred', 'thirty', 'five', 'point', 'zero', 'billion', 'dollars'])
 
     def test_capital_items(self):
         # The words in capitals - two letters or more, with a period or not
