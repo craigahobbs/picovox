@@ -187,15 +187,15 @@ def speaker_list(state, data):
     return out
 
 
-# A checkpoint's training arguments as the manifest records them - every absolute path relative to the repository root
-# (a published model never records the training machine's paths)
+# A checkpoint's training arguments as the manifest records them - every absolute path relative to the repository root,
+# '/'-separated (a published model never records the training machine's paths, nor its platform's separator)
 def relative_paths(value):
     if isinstance(value, dict):
         return {key: relative_paths(item) for key, item in value.items()}
     if isinstance(value, list):
         return [relative_paths(item) for item in value]
     if isinstance(value, str) and os.path.isabs(value):
-        return os.path.relpath(value, ROOT)
+        return os.path.relpath(value, ROOT).replace(os.sep, '/')
     return value
 
 

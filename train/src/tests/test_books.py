@@ -147,7 +147,7 @@ class TestPinnedPath(BooksCase):
         with self.assertRaises(books.PinError) as raised:
             books.pinned_paths(self.books, ['pg7'], self.pins_path)
         message = str(raised.exception)
-        self.assertTrue(message.startswith(f'book pg7 (Project Gutenberg #7): the copy {self.books}/pg7.txt has sha256 '
+        self.assertTrue(message.startswith(f'book pg7 (Project Gutenberg #7): the copy {os.path.join(self.books, 'pg7.txt')} has sha256 '
                                            f'{hashlib.sha256(REVISED).hexdigest()}, not the pinned sha256 '
                                            f'{hashlib.sha256(PINNED).hexdigest()} ({len(PINNED)} bytes, pinned 2026-10-15).'))
         self.assertIn('Remove it to fetch the pinned text. To proceed, either restore the pinned text', message)
@@ -186,7 +186,7 @@ class TestPinnedPath(BooksCase):
                          f'({len(PINNED)} bytes, pinned 2026-10-15):\n'
                          f'  {pin["url"]}: sha256 {hashlib.sha256(REVISED).hexdigest()} ({len(REVISED)} bytes)\n'
                          f'  {pin["archive"]}: timed out\n'
-                         f'  (the first of those texts is saved as {self.books}/pg7.txt.unpinned)')
+                         f'  (the first of those texts is saved as {os.path.join(self.books, 'pg7.txt')}.unpinned)')
         self.assertIn('To proceed, either restore the pinned text', str(raised.exception))
         self.assertEqual(self.read_book('pg7', '.txt.unpinned'), REVISED)
         self.assertFalse(os.path.exists(os.path.join(self.books, 'pg7.txt')))
@@ -209,7 +209,8 @@ class TestPinnedPath(BooksCase):
     def test_not_pinned(self):
         with self.assertRaises(books.PinError) as raised:
             books.pinned_path(self.books, 'pg8', {})
-        self.assertEqual(str(raised.exception), f'book pg8: not pinned in train/data/books.json - fetch it to {self.books}/pg8.txt '
+        pins, book = os.path.join('train', 'data', 'books.json'), os.path.join(self.books, 'pg8.txt')
+        self.assertEqual(str(raised.exception), f'book pg8: not pinned in {pins} - fetch it to {book} '
                                                 'and pin it (python -m picovox_train.books pin pg8)')
 
 
@@ -394,7 +395,8 @@ class TestBundle(BooksCase):
             self.assertEqual(books.main(['--pins', self.pins_path, '--books', self.books, 'publish', site]), 0)
             self.assertEqual(books.main(['--pins', self.pins_path, '--books', self.books, 'publish', site]), 0)
         self.assertEqual(urls.requests, [self.URL])
-        self.assertEqual(stdout.getvalue(), f'books: published books-v1.tar.xz in {site}/books\n' * 2)
+        site_books = os.path.join(site, 'books')
+        self.assertEqual(stdout.getvalue(), f'books: published books-v1.tar.xz in {site_books}\n' * 2)
         with open(os.path.join(site, 'books', 'books-v1.tar.xz'), 'rb') as file:
             self.assertEqual(file.read(), data)
 

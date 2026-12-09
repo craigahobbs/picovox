@@ -130,7 +130,7 @@ def provenance(recipe=None, data_dirs=(), scores=None):
               'dirty': bool(subprocess.run(git + ['status', '--porcelain', '--untracked-files=no'], capture_output=True, text=True,
                                            check=True).stdout.strip())}
     if recipe:
-        result['recipe'] = {'path': os.path.relpath(os.path.abspath(recipe), root), 'sha256': file_sha256(recipe)}
+        result['recipe'] = {'path': os.path.relpath(os.path.abspath(recipe), root).replace(os.sep, '/'), 'sha256': file_sha256(recipe)}
     if data_dirs:
         result['data'] = {os.path.basename(os.path.normpath(directory)): file_sha256(os.path.join(directory, 'index.json'))
                           for directory in data_dirs}

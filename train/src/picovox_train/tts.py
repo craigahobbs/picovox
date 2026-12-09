@@ -471,7 +471,7 @@ def file_key(path):
 # A cache key - a hash of a basis and of files' contents (file_key's - a module's code; by their paths from the root; a missing
 # file aside)
 def inputs_key(basis, files):
-    basis = dict(basis, files={os.path.relpath(path, ROOT): file_key(path) for path in files if os.path.isfile(path)})
+    basis = dict(basis, files={os.path.relpath(path, ROOT).replace(os.sep, '/'): file_key(path) for path in files if os.path.isfile(path)})
     return hashlib.sha256(json.dumps(basis, sort_keys=True).encode('utf-8')).hexdigest()[:12]
 
 
