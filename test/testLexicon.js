@@ -95,6 +95,12 @@ test('lexicon.setPronouncer, readings from context', async () => {
     assert.deepEqual(phrases.map((phrase) => phrase.end), ['comma', 'period', 'exclamation']);
     const items = ['i', 'will', 'read', ',', 'i', 'read', 'it', '.', 'read', '!'];
     assert.deepEqual(choices, [[items, 2], [items, 5], [items, 8]]);
+
+    // A capitalized word not first in its sentence is marked in the items
+    choices.length = 0;
+    lexicon.textToPhrases('Read it. I Read, Read; Read and JavaScript');
+    const marked = ['read', 'it', '.', 'i', 'read*', ',', 'read*', ',', 'read*', 'and', 'java*', 'script*', '.'];
+    assert.deepEqual(choices, [[marked, 0], [marked, 4], [marked, 6], [marked, 8]]);
 });
 
 
@@ -194,6 +200,10 @@ test('lexicon.textToPhrases, units', () => {
     assert.deepEqual(textToPhrases('3 in the morning, 1 in 10, 1 in.').map(wordTexts), [
         ['three', 'in', 'the', 'morning'], ['one', 'in', 'ten'], ['one', 'inch']
     ]);
+    assert.deepEqual(textToPhrases('3 in, 4 in, 1 in, one out').map(wordTexts), [
+        ['three', 'inches'], ['four', 'inches'], ['one', 'in'], ['one', 'out']
+    ]);
+    assert.deepEqual(textToPhrases('Let 3 in,').map(wordTexts), [['let', 'three', 'in']]);
     assert.deepEqual(textToPhrases('1 sq mi, 1/2 sq mi, 2 Tbsp, 1 tsp, and 5 ft. tall').map(wordTexts), [
         ['one', 'square', 'mile'], ['one', 'half', 'of', 'a', 'square', 'mile'], ['two', 'tablespoons'], ['one', 'teaspoon'],
         ['and', 'five', 'feet', 'tall']

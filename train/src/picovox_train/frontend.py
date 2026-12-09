@@ -201,6 +201,7 @@ DOTTED_REGEX = re.compile(r'^(?:(?:[a-z]\.)+[a-z]|ph\.?d)\.?$')
 INITIAL_REGEX = re.compile(r'^[A-Z]\.$')
 CAPITALS_REGEX = re.compile(r"^([A-Z]{2,})(?:'?s)?\.?$")
 CAPITAL_LETTER_REGEX = re.compile(r'^[A-Z]\.?$')
+TITLED_REGEX = re.compile(r'^[A-Z][a-z]')
 NUMBER_REGEX = re.compile(r'^([\d,]+)(?:\.(\d+))?(\D*)$', re.ASCII)
 MONEY_REGEX = re.compile(r'^(\D)([\d,]+)(?:\.(\d+))?(?:\s+([a-z]+)|([a-z]+))?$', re.ASCII)
 CAMEL_REGEX = re.compile(r'(?<=[a-z])(?<!^Mc)(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z]{2})')
@@ -346,6 +347,7 @@ def time_words(token):
 
 # The context marks of the phrase ends - a phrase end's item in the context sequence (the context network's input)
 PHRASE_MARKS = {'comma': ',', 'period': '.', 'question': '?', 'exclamation': '!'}
+TITLED_MARK = '*'
 
 
 # A text's accented Latin letters without their accents - á as a, Ñ as N, and the ligatures as English says them
@@ -395,11 +397,12 @@ def text_items(text):
     return capital_items(text)[0]
 
 
-# A text's items (text_items) and its items that are words in capitals - (items, capitals: {index: the word's capitals -
-# the word without its -s; '' for a capital letter alone})
+# A text's items (text_items), its items that are words in capitals, and its capitalized words - (items, capitals:
+# {index: the word's capitals - the word without its -s; '' for a capital letter alone}, titled: {index} - "Polish")
 def capital_items(text):
     items = []
     capitals = {}
+    titled = set()
     parenthesis_end = False
 
     def end_phrase(end, offset, parenthesis=False):
@@ -473,7 +476,8 @@ def capital_items(text):
         elif 'a' <= token[0] <= 'z':
             bare = token[:-1] if token.endswith('.') else token
             cased_bare = bare_token(index)
-            inches = cased_bare == 'in' and (token == 'in.' or INCHES_NEXT_REGEX.match(token_at(index + 1).lower()))
+            inches = cased_bare == 'in' and (token == 'in.' or INCHES_NEXT_REGEX.match(token_at(index + 1).lower()) or
+                                             (token_at(index + 1) == ',' and '0' <= token_at(index + 2)[:1] <= '9'))
             if (cased_bare in UNITS or inches) and is_number(number_index(index)):
                 # (a fraction's unit - "1/4 in." as one quarter of an inch, "1/2 sq mi" as one half of a square mile)
                 unit, units = INCH_WORDS if inches else UNITS[cased_bare]
@@ -501,6 +505,8 @@ def capital_items(text):
                     capitals[len(items)] = capital.group(1).lower()
                 elif CAPITAL_LETTER_REGEX.match(cased):
                     capitals[len(items)] = ''
+                elif TITLED_REGEX.match(cased):
+                    titled.add(len(items))
                 items.append((bare.strip('\''), offset))
                 if token.endswith('.'):
                     end_phrase('period', offset)
@@ -515,12 +521,17 @@ def capital_items(text):
         else:
             end_phrase('comma', offset)
     end_phrase('period', len(text))
-    return items, capitals
+    return items, capitals, titled
 
 
-# The context sequence of a text's items - the words, and the phrase ends as their marks
-def context_sequence(items):
-    return [item if isinstance(item, str) else PHRASE_MARKS[item['end']] for item, _ in items]
+# The context sequence of a text's items - the words, and the phrase ends as their marks; a capitalized word not first
+# in its sentence (titled - not first, nor after a sentence's end) is marked ("He spoke Polish" - "polish*"; lib/lexicon.js
+# textToPhrases' context)
+def context_sequence(items, titled=frozenset()):
+    def marked(index):
+        return index in titled and index > 0 and (isinstance(items[index - 1][0], str) or items[index - 1][0]['end'] == 'comma')
+    return [(item + TITLED_MARK if marked(index) else item) if isinstance(item, str) else PHRASE_MARKS[item['end']]
+            for index, (item, _) in enumerate(items)]
 
 
 # Tokenize text into phrases (textToPhrases) - [{words: [{text, phones: [{ph, stress}]}], end}];
@@ -531,11 +542,11 @@ def context_sequence(items):
 # phones}, a word's index in the text's words) replaces words' phones (the voice training data's aligned readings -
 # readings.py)
 def text_to_phrases(text, pronounce_word=None, readings=None):
-    items, capitals = capital_items(text)
+    items, capitals, titled = capital_items(text)
     spelled = set()
     if pronounce_word is None:
         g2p = get_g2p()
-        sequence = context_sequence(items)
+        sequence = context_sequence(items, titled)
         # The words in capitals that are spelled - each asked as a word alone among lowercase words, or as one beside
         # words in capitals that are read (its neighbors in its phrase - one, or both; a capital letter alone is neither)
         read_capitals = {index for index, stem in capitals.items() if stem and not g2p.spelled(stem, True)}

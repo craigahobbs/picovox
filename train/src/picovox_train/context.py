@@ -86,7 +86,7 @@ AMBIGUITY_HIDDEN = RECIPE['g2p']['ambiguityHidden']
 SPELLED = RECIPE['g2p']['spelled']
 
 # The context network's input - its characters (id 0 is padding), the characters of an item it reads, and the window
-CONTEXT_CHARS = '\'abcdefghijklmnopqrstuvwxyz,.?!'
+CONTEXT_CHARS = '\'abcdefghijklmnopqrstuvwxyz,.?!*'
 CONTEXT_CHAR_IDS = {char: index + 1 for index, char in enumerate(CONTEXT_CHARS)}
 MAX_CHARS = RECIPE['network']['maxChars']
 WINDOW = RECIPE['network']['window']

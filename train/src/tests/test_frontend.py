@@ -235,6 +235,7 @@ class TestFrontend(unittest.TestCase):
                          'at least one quarter of an inch below <comma> one half of a centimeter <comma> two inches <comma> '
                          'and one and one half inches wide <comma> three inches x four inches <period>')
         self.assertEqual(words('3 in the morning, 1 in 10, 1 in.'), 'three in the morning <comma> one in ten <comma> one inch <period>')
+        self.assertEqual(words('3 in, 4 in, 1 in, one out'), 'three inches <comma> four inches <comma> one in <comma> one out <period>')
         self.assertEqual(words('1 sq mi, 1/2 sq mi, 2 Tbsp, 1 tsp, and 5 ft. tall'),
                          'one square mile <comma> one half of a square mile <comma> two tablespoons <comma> one teaspoon <comma> '
                          'and five feet tall <period>')
@@ -285,15 +286,19 @@ class TestFrontend(unittest.TestCase):
 
     def test_capital_items(self):
         # The words in capitals - two letters or more, with a period or not
-        items, capitals = frontend.capital_items('The AI, I say, is NOT Ai or A.I. or OK\'d: US.')
+        items, capitals, _ = frontend.capital_items('The AI, I say, is NOT Ai or A.I. or OK\'d: US.')
         self.assertEqual([item for item, _ in items if isinstance(item, str)],
                          ['the', 'ai', 'i', 'say', 'is', 'not', 'ai', 'or', 'ay', 'eye', 'or', 'ok\'d', 'us'])
         self.assertEqual(capitals, {1: 'ai', 3: '', 7: 'not', 15: 'us'})
 
         # ... with their -s
-        items, capitals = frontend.capital_items('CEOs, IBM\'s US\'s As and KING\'S.')
+        items, capitals, _ = frontend.capital_items('CEOs, IBM\'s US\'s As and KING\'S.')
         self.assertEqual([item for item, _ in items if isinstance(item, str)], ['ceos', 'ibm\'s', 'us\'s', 'as', 'and', 'king\'s'])
         self.assertEqual(capitals, {0: 'ceo', 2: 'ibm', 3: 'us'})
+
+        # ... and the capitalized words
+        _, _, titled = frontend.capital_items('Polish it. He spoke Polish, Ok, and JavaScript; NOT A.')
+        self.assertEqual(titled, {0, 3, 5, 7, 10, 11})
 
     def test_text_items_parentheses(self):
         # An aside's parentheses are comma breaks, unless a punctuation mark right after one ends the phrase
@@ -322,6 +327,12 @@ class TestFrontend(unittest.TestCase):
     def test_context_sequence(self):
         self.assertEqual(frontend.context_sequence(frontend.text_items('Hi, there! Ok? Yes.')),
                          ['hi', ',', 'there', '!', 'ok', '?', 'yes', '.'])
+
+        # A capitalized word not first in its sentence is marked
+        items, _, titled = frontend.capital_items('Polish it. He spoke Polish, Ok, and JavaScript; NOT A.')
+        self.assertEqual(frontend.context_sequence(items, titled),
+                         ['polish', 'it', '.', 'he', 'spoke', 'polish*', ',', 'ok*', ',', 'and', 'java*', 'script*', ',', 'not', 'ay',
+                          '.'])
 
     def test_text_to_phrases(self):
         phones = {'who': ['HH', 'UW1'], 'is': ['IH1', 'Z'], 'it': ['IH1', 'T'], 'go': ['G', 'OW1']}

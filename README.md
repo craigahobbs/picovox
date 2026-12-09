@@ -231,7 +231,7 @@ that runs its own synthesis loop (PicoShelf's worker does):
 | --- | --- |
 | The package (`npm pack`) | 996 KB packed, 1.5 MB unpacked - the G2P network 788 KB and the voice network 421 KB of it, as base64 |
 | The voice network | 282,627 parameters, 7-bit weights (GPTQ) - 311 KB gzipped |
-| The G2P network | 660,714 parameters (with its spelled head's 24,866; and the heteronym context network's 47,779), 7-bit weights (GPTQ) - 596 KB gzipped |
+| The G2P network | 660,714 parameters (with its spelled head's 24,866; and the heteronym context network's 47,795), 7-bit weights (GPTQ) - 596 KB gzipped |
 | Speed, Apple M3 Max (Node) | The voice network about 127x real time, the renderer about 97x; synthesis end to end (24 kHz) about 55x |
 | Speed without a JIT, Apple M3 Max | About 2.8x real time in one thread in JavaScriptCore (`jsc --useJIT=false` - Safari's engine; 2.2x in picovox 2.0.4), 2.5x in Node (`--jitless`; 2.2x); a 23-word sentence's new words 0.7 s (1.3 s) |
 | Speed, iPhone without a JIT (Safari over plain http, or in Lockdown Mode; picovox 1.2.0) | About 2.6x real time in one worker; about 3.1-3.4x with the network and the renderer in two workers (`sentenceFrames` and `createSentenceRenderer`) |
@@ -753,8 +753,9 @@ Some words have readings their neighbors decide - "I read it yesterday" and "I w
 lives", "a lead pipe", the noun/verb stress pairs. The G2P module also holds two small pieces for them (no word list or
 rule at runtime): the G2P takes a reading index (a learned vector added to its decoder's first state; reading 0 is the
 default) and has an ambiguity head (whether the word's reading depends on its context); for an ambiguous word, a context
-network (`picovox_train/context.py`: a character GRU over the three words and phrase-end marks each side, a
-bidirectional GRU, and a layer gated by the word itself - 47,779 parameters at 7 bits) chooses the reading. The G2P
+network (`picovox_train/context.py`: a character GRU over the three words and phrase-end marks each side - a
+capitalized word not first in its sentence marked, so "He spoke Polish" is the nationality - a bidirectional GRU, and
+a layer gated by the word itself - 47,795 parameters at 7 bits) chooses the reading. The G2P
 learns the reading input and the ambiguity head in a last stage (`picovox_train.context train-g2p`, from the trained
 G2P).
 

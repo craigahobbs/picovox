@@ -51,7 +51,7 @@ import os
 import re
 import sys
 
-from .frontend import context_sequence, text_items
+from .frontend import TITLED_MARK, capital_items, context_sequence, text_items
 from . import RECIPE_PATH, ROOT, books, read_json
 from . import readings as readings_module
 from .readings import candidate_words, load_spec, primary_vowel, variant_vowels
@@ -165,17 +165,17 @@ def tag_reading(entry, tag, surface=None, previous=''):
 
 # A text's front-end items and their context sequence - (items, sequence), each text tokenized once
 def context_items(text):
-    items = text_items(text)
-    return items, context_sequence(items)
+    items, _, titled = capital_items(text)
+    return items, context_sequence(items, titled)
 
 
 # The previous context item of each word item of a text (its context_items) - {offset: item} (the first word item at an
-# offset)
+# offset; a word without its capital's mark)
 def previous_items(items, sequence):
     previous = {}
     for index, (item, offset) in enumerate(items):
         if isinstance(item, str) and offset not in previous:
-            previous[offset] = sequence[index - 1] if index > 0 else ''
+            previous[offset] = sequence[index - 1].removesuffix(TITLED_MARK) if index > 0 else ''
     return previous
 
 
@@ -324,8 +324,8 @@ def regression_windows():
     items = read_json(TEST_PATH)
     windows = set()
     for item in items:
-        sequence = context_sequence(text_items(item['text']))
-        positions = [index for index, entry in enumerate(sequence) if entry == item['word']]
+        items, sequence = context_items(item['text'])
+        positions = [index for index, (entry, _) in enumerate(items) if entry == item['word']]
         windows.add(tuple(context_window(sequence, positions[item.get('occurrence', 1) - 1])))
     return windows
 
@@ -337,7 +337,7 @@ def text_examples(items, sequence, labeled):
     examples = []
     for offset, word, reading in labeled:
         index = by_offset.get(offset)
-        if index is not None and sequence[index] == word:
+        if index is not None and items[index][0] == word:
             examples.append({'window': context_window(sequence, index), 'word': word, 'reading': reading})
     return examples
 
@@ -449,7 +449,7 @@ def labels_command(args):
             split = 'heldout' if record['book'] in HELD_OUT_BOOKS else 'train'
             items, sequence = context_items(record['text'])
             if split == 'train' and MAX_TRANSFER:
-                for index, item in enumerate(sequence):
+                for index, (item, _) in enumerate(items):
                     if isinstance(item, str) and item in words:
                         window = context_window(sequence, index)
                         transfer[item][hashlib.sha1(json.dumps(window).encode('utf-8')).hexdigest()] = window

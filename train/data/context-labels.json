@@ -597,6 +597,38 @@
     "Ask the children to sit, then have them read aloud.",
     "The guide had them read the inscription on the gate.",
     "Large type helps them read without strain."
+,
+    "Turn read aloud off when the page ends.",
+    "Use read aloud to hear the article.",
+    "Pick read aloud in the settings menu.",
+    "The read aloud button is at the top.",
+    "Tap read aloud and lean back.",
+    "Open the menu and press read aloud.",
+    "With read aloud on, the app speaks each line.",
+    "Try read aloud on a long chapter.",
+    "Start read aloud from any paragraph.",
+    "The read aloud option speaks the text.",
+    "Hit read aloud again to stop.",
+    "Enable read aloud in the toolbar.",
+    "Find read aloud under the view menu.",
+    "Stop read aloud with the pause key.",
+    "Run read aloud on the whole book."
+   ]
+  },
+  {
+   "word": "read",
+   "phones": "R EH1 D",
+   "texts": [
+    "The story was read aloud by the author.",
+    "Every letter read aloud by the clerk was recorded.",
+    "Poems read aloud at the funeral moved us all.",
+    "A chapter read aloud each night became a habit.",
+    "The verdict, read aloud in court, surprised everyone.",
+    "The names were read aloud one by one.",
+    "Books read aloud by actors sell well.",
+    "The will had been read aloud to the family.",
+    "Sermons read aloud in the hall drew crowds.",
+    "His speech, read aloud by an aide, was brief."
    ]
   },
   {
@@ -1653,7 +1685,19 @@
     "The bass made the windows rattle.",
     "She plays bass in the school orchestra.",
     "The bass was too loud for the small room.",
-    "He tuned his bass before the show."
+    "He tuned his bass before the show.",
+    "The song needs more bass.",
+    "The speakers thumped with heavy bass.",
+    "She practiced bass scales every evening.",
+    "He sold his old bass to a music shop.",
+    "The bass and drums kept a steady beat.",
+    "Without the bass, the band sounded thin.",
+    "He learned bass from his uncle.",
+    "The bass line carried the whole song.",
+    "She switched from violin to bass.",
+    "The radio had too much bass.",
+    "Cut the bass and raise the treble.",
+    "The bass hummed through the floorboards."
    ]
   },
   {
@@ -1671,7 +1715,21 @@
     "The springs contract under the weight.",
     "Its walls contract slowly.",
     "Damp wool will shrink and contract.",
-    "The ice let the joints contract."
+    "The ice let the joints contract.",
+    "Winter makes the wire contract.",
+    "Frost makes the stones contract and split.",
+    "The veins contract during a chill.",
+    "The irises contract under a bright lamp.",
+    "The vessels contract when the skin is cold.",
+    "The tendons contract and pull the finger.",
+    "The steel beams contract at night.",
+    "Copper pipes contract when the water cools.",
+    "The bladder walls contract and empty it.",
+    "Its muscles contract to push the food along.",
+    "The clouds seemed to contract into a single storm.",
+    "The coils contract as the current falls.",
+    "Wooden wheels contract during a dry summer.",
+    "The tissues contract after the injury."
    ]
   },
   {
@@ -1689,7 +1747,22 @@
     "Each grain is minute.",
     "The flaws in the gem looked minute.",
     "She recorded each minute variation.",
-    "The print on the label was minute."
+    "The print on the label was minute.",
+    "A minute crack ran across the glass.",
+    "She found a minute flaw in the stone.",
+    "A minute speck of soot fell on the page.",
+    "He made a minute adjustment to the dial.",
+    "A minute quantity of salt was enough.",
+    "There is a minute hole in the sail.",
+    "A minute insect crawled along the leaf.",
+    "Even a minute error can spoil the result.",
+    "A minute fragment of bone was found.",
+    "She noticed a minute stain on the collar.",
+    "A minute drop of oil kept it running.",
+    "He saw a minute spot of blood on the cuff.",
+    "A minute portion of the ore was gold.",
+    "The lens revealed a minute thread of silk.",
+    "A minute rise in temperature followed."
    ]
   }
  ]
