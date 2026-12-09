@@ -135,6 +135,10 @@ def raw_to_npy(raw_path, npy_path, dtype, shape):
 # Loading (for the trainer)
 #
 
+# The loaded arrays' memory mapping (np.load's mmap_mode) - read-only maps; the tests read them instead (None - tests/__init__.py)
+MMAP_MODE = 'r'
+
+
 class CorpusData:
     """The memory-mapped data of a corpus directory (build/nn/data/<corpus>/)"""
 
@@ -142,10 +146,10 @@ class CorpusData:
         self.directory = directory
         with open(os.path.join(directory, 'index.json'), encoding='utf-8') as file:
             self.index = json.load(file)
-        self.tokens = np.load(os.path.join(directory, 'tokens.npy'), mmap_mode='r')
-        self.durations = np.load(os.path.join(directory, 'durations.npy'), mmap_mode='r')
-        self.audio = np.load(os.path.join(directory, 'audio.npy'), mmap_mode='r')
-        self.frames = np.load(os.path.join(directory, 'frames.npy'), mmap_mode='r')
+        self.tokens = np.load(os.path.join(directory, 'tokens.npy'), mmap_mode=MMAP_MODE)
+        self.durations = np.load(os.path.join(directory, 'durations.npy'), mmap_mode=MMAP_MODE)
+        self.audio = np.load(os.path.join(directory, 'audio.npy'), mmap_mode=MMAP_MODE)
+        self.frames = np.load(os.path.join(directory, 'frames.npy'), mmap_mode=MMAP_MODE)
 
     # The included utterance entries of a split ('train', 'val', 'test', or None for all)
     def entries(self, split=None):

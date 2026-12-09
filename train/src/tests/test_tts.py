@@ -816,8 +816,8 @@ class TestBuild(unittest.TestCase):
             self.assertNotEqual(keys['indent'], keys['base'])
             self.assertEqual(tts.code_tokens(os.path.join(directory, 'indent.py'))[-6:], [',', "'x'", ')', 'NEWLINE', 'DEDENT', 'DEDENT'])
             path = os.path.join(directory, 'data.json')
-            with open(path, 'w', encoding='utf-8') as file:
-                file.write('{}\n')
+            with open(path, 'wb') as file:
+                file.write(b'{}\n')
             self.assertEqual(tts.file_key(path), hashlib.sha256(b'{}\n').hexdigest())
 
     def test_module_closure(self):

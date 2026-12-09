@@ -103,6 +103,15 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
 # make train's recipe - the training settings of every stage
 RECIPE_PATH = os.path.join(ROOT, 'train', 'data', 'train.json')
 
+# A path relative to the repository root, '/'-separated - as the training's files and keys record a path, the same on
+# every platform; a path the root can't reach (on Windows, another drive's) is itself
+def root_relative(path):
+    try:
+        return os.path.relpath(path, ROOT).replace(os.sep, '/')
+    except ValueError:
+        return path
+
+
 # Read a JSON file - the training's data and settings (the tests give objects for some - tests/helpers.py json_files)
 def read_json(path):
     with open(path, encoding='utf-8') as file:

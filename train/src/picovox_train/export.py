@@ -39,7 +39,7 @@ import sys
 import numpy
 import torch
 
-from . import ROOT, params, quant
+from . import ROOT, params, quant, root_relative
 from .data import DATA_DIR, CorpusData
 from .model import MultiModel, core_parameter_count, parameter_count
 
@@ -195,7 +195,7 @@ def relative_paths(value):
     if isinstance(value, list):
         return [relative_paths(item) for item in value]
     if isinstance(value, str) and os.path.isabs(value):
-        return os.path.relpath(value, ROOT).replace(os.sep, '/')
+        return root_relative(value)
     return value
 
 

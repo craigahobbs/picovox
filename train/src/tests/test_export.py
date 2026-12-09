@@ -13,7 +13,7 @@ import unittest.mock
 import numpy
 import torch
 
-from picovox_train import ROOT, export, params, quant
+from picovox_train import ROOT, export, params, quant, root_relative
 from tests import helpers, model_fixtures, parity
 from tests.synthesize import Voice
 
@@ -151,7 +151,7 @@ class TestExport(unittest.TestCase):
         self.assertEqual(training['step'], 3)
         self.assertEqual(training['args']['recipe_file'], 'train/data/train.json')
         self.assertEqual(training['args']['init'], 'build/train/runs/a/best.pt')
-        self.assertEqual(training['args']['init_critic'], os.path.relpath(os.path.join(self.root, 'critic.pt'), ROOT).replace(os.sep, '/'))
+        self.assertEqual(training['args']['init_critic'], root_relative(os.path.join(self.root, 'critic.pt')))
         self.assertFalse(os.path.isabs(training['args']['files'][0]))
         self.assertNotIn(ROOT, json.dumps(manifest))
 

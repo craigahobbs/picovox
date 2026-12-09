@@ -66,7 +66,10 @@ class PinError(Exception):
 
 # A path relative to the repository root, for messages
 def display_path(path):
-    relative = os.path.relpath(path, ROOT)
+    try:
+        relative = os.path.relpath(path, ROOT)
+    except ValueError:
+        return path
     return path if relative.startswith('..') else relative
 
 

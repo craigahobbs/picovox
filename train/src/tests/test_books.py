@@ -120,6 +120,8 @@ class TestPins(BooksCase):
     def test_display_path(self):
         self.assertEqual(books.display_path(os.path.join(ROOT, 'build', 'x.txt')), os.path.join('build', 'x.txt'))
         self.assertEqual(books.display_path('/elsewhere/x.txt'), '/elsewhere/x.txt')
+        with unittest.mock.patch('os.path.relpath', side_effect=ValueError('path is on mount')):
+            self.assertEqual(books.display_path('D:\\x.txt'), 'D:\\x.txt')
 
     def test_updated_date(self):
         self.assertEqual(books.updated_date(PINNED), 'January 10, 2026')
