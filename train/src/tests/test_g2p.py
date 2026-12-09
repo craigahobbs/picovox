@@ -91,7 +91,7 @@ class TestG2p(unittest.TestCase):
             g2p.FIXES_PATH: {'fixes': {}},
             g2p.BOOKS_PATH: {'labels': {}, 'books': {}},
             self.relabel_path: {'relabel': {'lead': 'L EH1 D', 'cat': 'K AA1 T', 'unknownword': 'Y UW1'}},
-            g2p.RECIPE_PATH: {'g2p': json.loads(json.dumps(CONFIG).replace('RELABEL', self.relabel_path))}
+            g2p.RECIPE_PATH: {'g2p': json.loads(json.dumps(CONFIG).replace('"RELABEL"', json.dumps(self.relabel_path)))}
         }
         self.patches = [helpers.json_files(g2p, self.files),
                         unittest.mock.patch.object(corpora, 'read_dictionary', lambda: self.dictionary)]
