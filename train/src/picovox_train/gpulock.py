@@ -9,13 +9,20 @@ the voice's stages A and B) one at a time, while its CPU stages run beside them 
 
 The lock is an exclusive flock on the file; waiting for it is logged to stderr. The command then runs in this process
 (exec), holding the lock until it exits - a signal to this process (make train's stage stopped) is the command's, so the
-lock is never released while the command runs.
+lock is never released while the command runs. On Windows - where exec would end this process, releasing the lock with
+the command running on - the command runs as a child process, holding the lock until it exits.
 """
 
-import fcntl
 import os
+import subprocess
 import sys
 import time
+
+from . import filelock
+
+
+# Windows - the command runs as a child process (exec would release the lock)
+WINDOWS = sys.platform == 'win32'
 
 
 def main(argv=None):
@@ -26,15 +33,15 @@ def main(argv=None):
     path, command = argv[0], argv[2:]
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     with open(path, 'a', encoding='utf-8') as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
+        if not filelock.lock(lock, wait=False):
             start = time.time()
             print(f'gpulock: waiting for {path} ({" ".join(command)})', file=sys.stderr, flush=True)
-            fcntl.flock(lock, fcntl.LOCK_EX)
+            filelock.lock(lock)
             print(f'gpulock: acquired {path} after {time.time() - start:.0f} s', file=sys.stderr, flush=True)
-        os.set_inheritable(lock.fileno(), True)
         try:
+            if WINDOWS:
+                return subprocess.run(command, check=False).returncode
+            os.set_inheritable(lock.fileno(), True)
             os.execvp(command[0], command)
         except OSError as error:
             print(f'gpulock: {error}', file=sys.stderr)

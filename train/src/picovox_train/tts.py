@@ -38,7 +38,6 @@ one clipped at full scale or with a phone of no frames.
 import argparse
 import collections
 import concurrent.futures
-import fcntl
 import hashlib
 import json
 import os
@@ -51,7 +50,7 @@ import tokenize as python_tokenize
 import urllib.error
 import urllib.request
 
-from . import RECIPE_PATH, ROOT, SOURCE_DIR, read_json
+from . import RECIPE_PATH, ROOT, SOURCE_DIR, filelock, read_json
 from .corpora import file_sha256
 
 
@@ -699,7 +698,7 @@ def build_command(args):
     if args.limit:
         return build_data(args, settings, directory, args.out)
     with open(os.path.join(directory, 'build.lock'), 'w', encoding='utf-8') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+        filelock.lock(lock)
         cached = os.path.join(directory, f'build-{build_key(settings, directory, args.recipe)}')
         # (index.json, written last, marks a finished build)
         if os.path.exists(os.path.join(cached, 'index.json')):

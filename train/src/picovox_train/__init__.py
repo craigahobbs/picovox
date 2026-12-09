@@ -82,6 +82,7 @@ The pipeline's tools:
   quality measure, and the gate's)
 - stepcheck.py - the trainer's step-0 losses on fixed batches, exactly, to check a change leaves training unchanged
 - gpulock.py - a command run holding the GPU lock (make train's GPU stages one at a time)
+- filelock.py - a file's exclusive lock, on POSIX and Windows (the GPU lock, the training speech's build lock)
 - trained.py - make train's trained models: its report (each model's size and scores, and whether it differs from the
   committed module) and make train-install (the trained modules that differ into lib/models/)
 
