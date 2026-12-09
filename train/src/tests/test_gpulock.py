@@ -4,6 +4,7 @@
 # pylint: disable=missing-class-docstring, missing-function-docstring, missing-module-docstring
 
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -75,7 +76,7 @@ class TestGpulock(unittest.TestCase):
         execvp.assert_called_once_with('true', ['true'])
         lines = stderr.getvalue().splitlines()
         self.assertEqual(lines[0], f'gpulock: waiting for {path} (true)')
-        self.assertRegex(lines[1], f'^gpulock: acquired {path} after [0-9]+ s$')
+        self.assertRegex(lines[1], f'^gpulock: acquired {re.escape(path)} after [0-9]+ s$')
 
     def test_windows(self):
         # On Windows - the command runs as a child process, holding the lock until it exits: its exit status; a command

@@ -373,7 +373,7 @@ class TestContextLabels(unittest.TestCase):
         self.assertEqual(defaults['lives'], 1)
         self.assertIsNone(defaults['lead'])
         self.assertEqual(defaults['bass'], 0)
-        self.assertTrue(calls[0].endswith(os.path.join('train', 'data', 'g2p-relabel.json')))
+        self.assertTrue(os.path.normpath(calls[0]).endswith(os.path.join('train', 'data', 'g2p-relabel.json')))
         self.assertIsNone(calls[1])
 
     def test_labels_unmeasured(self):

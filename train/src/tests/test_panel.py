@@ -183,7 +183,8 @@ class TestEvaluation(unittest.TestCase):
         self.assertEqual(panel.load_config(self.config), SETTINGS)
         self.assertEqual(panel.load_config()['speakers'][:2], ['male', 'female'])
         self.assertEqual(set(panel.load_config()), {'rate', 'gap', 'tolerance', 'speakers'})
-        self.assertEqual(panel.root_path('/a/b'), '/a/b')
+        absolute = os.path.abspath(os.path.join(os.sep, 'a', 'b'))
+        self.assertEqual(panel.root_path(absolute), absolute)
         self.assertEqual(panel.root_path('train/data'), os.path.join(ROOT, 'train/data'))
         with captured() as (_, stderr):
             panel.log_line('hello')
