@@ -697,7 +697,7 @@ def build_command(args):
     directory = corpus_dir(settings)
     if args.limit:
         return build_data(args, settings, directory, args.out)
-    with open(os.path.join(directory, 'build.lock'), 'w', encoding='utf-8') as lock:
+    with open(os.path.join(directory, 'build.lock'), 'a', encoding='utf-8') as lock:
         filelock.lock(lock)
         cached = os.path.join(directory, f'build-{build_key(settings, directory, args.recipe)}')
         # (index.json, written last, marks a finished build)

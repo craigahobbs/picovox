@@ -40,7 +40,8 @@ PicoShelf (a separate repository). (The first, rule-based formant synthesizer an
   `discriminator.py`, `quant.py`, `optim.py` - the training step's options), export (`export.py`, `package.py`),
   the listener panel and make train's gate (`panel.py` - Whisper's word error rate, and the gap - `quality.py`: each
   voice's distance from its TTS source clips in the recognizer's features, fdL12), and the pipeline's tools
-  (`gpulock.py`, `filelock.py` - a file's exclusive lock on POSIX and Windows, `smoke.py`, `stepcheck.py`, `trained.py` - make train's report and make train-install).
+  (`gpulock.py`, `filelock.py` - a file's exclusive lock on POSIX and Windows, `smoke.py`, `stepcheck.py`,
+  `trained.py` - make train's report and make train-install).
   `picovox_train/__init__.py` documents each module. `make train` runs it from its source (`PYTHONPATH=train/src`) in
   its environment (`build/venv-train` - `train/requirements.txt`: PyTorch, numpy, Praat, and spaCy). Its
   data, `train/data/`: the recipe `train.json` (its `tts` section - the TTS engine and its voices), the stage graph
@@ -123,6 +124,12 @@ the python-build skill before running its tests, lint, or coverage, or changing 
   (`test/parity-inputs.json`), which each check compares with its own - after a change to a check's inputs (or the
   export format, the export checks' models), rewrite them (`PARITY_WRITE=1 make -C train test`). `# pragma: no cover`
   marks only the Apple GPU's (MPS, Metal) paths.
+- The tests pass on Windows too (python-build's Windows support; `make train`'s Makefile isn't ported - its
+  `build/venv-train/bin` paths): a path the training records is `/`-separated on every platform
+  (`picovox_train.root_relative` - the manifest, the package's provenance, the build key), a path in a message is the
+  platform's (a test builds its expected path with `os.path.join`), the file locks are `filelock.py`'s (`fcntl` doesn't
+  exist there - both platforms' branches are tested on each, by the modules' `WINDOWS`), and there the tests' corpora
+  are read, not memory-mapped (`data.MMAP_MODE`, set in `tests/__init__.py` - a mapped file can't be removed).
 - The test environment (`train/build/venv/`) installs `train/pyproject.toml`'s dependencies - pinned as
   `train/requirements.txt` pins them (`tests/test_package.py` checks); `make train` uses `build/venv-train` and
   `PYTHONPATH=train/src`.

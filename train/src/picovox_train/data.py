@@ -135,7 +135,8 @@ def raw_to_npy(raw_path, npy_path, dtype, shape):
 # Loading (for the trainer)
 #
 
-# The loaded arrays' memory mapping (np.load's mmap_mode) - read-only maps; the tests read them instead (None - tests/__init__.py)
+# The loaded arrays' memory mapping (np.load's mmap_mode) - read-only maps; on Windows the tests read them instead (None
+# - tests/__init__.py)
 MMAP_MODE = 'r'
 
 

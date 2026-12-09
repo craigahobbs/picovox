@@ -7,7 +7,7 @@ the voice's stages A and B) one at a time, while its CPU stages run beside them 
 
     PYTHONPATH=train/src build/venv-train/bin/python -B -m picovox_train.gpulock build/gpu.lock -- python -m picovox_train.trainmulti ...
 
-The lock is an exclusive flock on the file; waiting for it is logged to stderr. The command then runs in this process
+The lock is the file's exclusive lock (filelock.py); waiting for it is logged to stderr. The command then runs in this process
 (exec), holding the lock until it exits - a signal to this process (make train's stage stopped) is the command's, so the
 lock is never released while the command runs. On Windows - where exec would end this process, releasing the lock with
 the command running on - the command runs as a child process, holding the lock until it exits.

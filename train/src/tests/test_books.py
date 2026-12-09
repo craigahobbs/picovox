@@ -149,7 +149,7 @@ class TestPinnedPath(BooksCase):
         with self.assertRaises(books.PinError) as raised:
             books.pinned_paths(self.books, ['pg7'], self.pins_path)
         message = str(raised.exception)
-        self.assertTrue(message.startswith(f'book pg7 (Project Gutenberg #7): the copy {os.path.join(self.books, 'pg7.txt')} has sha256 '
+        self.assertTrue(message.startswith(f'book pg7 (Project Gutenberg #7): the copy {os.path.join(self.books, "pg7.txt")} has sha256 '
                                            f'{hashlib.sha256(REVISED).hexdigest()}, not the pinned sha256 '
                                            f'{hashlib.sha256(PINNED).hexdigest()} ({len(PINNED)} bytes, pinned 2026-10-15).'))
         self.assertIn('Remove it to fetch the pinned text. To proceed, either restore the pinned text', message)
@@ -188,7 +188,7 @@ class TestPinnedPath(BooksCase):
                          f'({len(PINNED)} bytes, pinned 2026-10-15):\n'
                          f'  {pin["url"]}: sha256 {hashlib.sha256(REVISED).hexdigest()} ({len(REVISED)} bytes)\n'
                          f'  {pin["archive"]}: timed out\n'
-                         f'  (the first of those texts is saved as {os.path.join(self.books, 'pg7.txt')}.unpinned)')
+                         f'  (the first of those texts is saved as {os.path.join(self.books, "pg7.txt")}.unpinned)')
         self.assertIn('To proceed, either restore the pinned text', str(raised.exception))
         self.assertEqual(self.read_book('pg7', '.txt.unpinned'), REVISED)
         self.assertFalse(os.path.exists(os.path.join(self.books, 'pg7.txt')))

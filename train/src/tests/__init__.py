@@ -3,9 +3,11 @@
 
 # pylint: disable=missing-module-docstring
 
+import sys
+
 from picovox_train import data
 
 
-# The tests' corpora are read, not memory-mapped - on Windows a mapped file can't be removed, so a test's temporary
-# directory couldn't be cleaned up while one of its corpora is loaded
-data.MMAP_MODE = None
+# On Windows the tests' corpora are read, not memory-mapped - a mapped file can't be removed there, so a test's
+# temporary directory couldn't be cleaned up while one of its corpora is loaded (elsewhere they're mapped, as trained)
+data.MMAP_MODE = None if sys.platform == 'win32' else data.MMAP_MODE

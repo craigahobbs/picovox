@@ -124,8 +124,7 @@ def module_text(manifest, weights):
 
 # The provenance of a packaged model - {commit, dirty, recipe, data, scores}
 def provenance(recipe=None, data_dirs=(), scores=None):
-    root = ROOT
-    git = ['git', '-C', root]
+    git = ['git', '-C', ROOT]
     result = {'commit': subprocess.run(git + ['rev-parse', 'HEAD'], capture_output=True, text=True, check=True).stdout.strip(),
               'dirty': bool(subprocess.run(git + ['status', '--porcelain', '--untracked-files=no'], capture_output=True, text=True,
                                            check=True).stdout.strip())}

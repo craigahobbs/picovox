@@ -27,7 +27,8 @@ def lock(file, wait=True):
             try:
                 msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
                 return True
-            except OSError:
+            # (another's lock is a permission error - any other error is raised, not polled)
+            except PermissionError:
                 if not wait:
                     return False
                 time.sleep(POLL_SECONDS)
