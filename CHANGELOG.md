@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.0.7 (2026-12-08)
+
+- [2769b16](https://github.com/craigahobbs/picovox/commit/2769b16) - pronunciation: the G2P network is retrained with the author's documentation in its weights - the READMEs, docs, and papers MarkdownUp reads aloud - and hand labels of its most frequent unlabeled words: "Pythonic" (2.0.6 read pih-THON-ic), "README" (2.0.6: "redm"), "JSON", "npm", "gzip", "eslint", "picovox", and lowercase "javascript" among them; of the documentation's labeled words 0.01% are mispronounced (2.0.6: 0.99%), the books' 0.007% (0.008%) and Wikipedia's 0.084% (0.090%); words in no training text a little worse (the held-out words' error 58.6%, 2.0.6's 55.4% - the recipe's seeds range from 57.6% to 58.8%)
+
+- [2769b16](https://github.com/craigahobbs/picovox/commit/2769b16) - reading: "read" after "let them", "help me", or "made us" is the present ("let them read letters", "made them read the chapter" - 2.0.6 read the past)
+
+- [059c368](https://github.com/craigahobbs/picovox/commit/059c368) - reading: "Polish" capitalized within a sentence is the nationality and "polish" in lowercase the shine ("He spoke Polish at home", "The polish was still wet" - 2.0.6 read each as the other), the heteronyms' context network seeing a capital; and "The pupils contract in sunlight", "The mills produce cloth", and "The trail winds up the mountain" are the verbs - the regression sets' failures 10 (2.0.6: 14), the probes 34 of 38 (33); known misses: "a lead pencil", "every minute change", and "The vote was invalid" (2.0.6 read them right), "Cold makes the metal contract", and "The bass swam away"
+
+- [2769b16](https://github.com/craigahobbs/picovox/commit/2769b16) - reading: "in" after a number is inches where it can't be the word ("3 in", "1/4 in.", "3 in, 4 in", "3 in wide" - not "3 in the morning" or "1 in 10"), a simple fraction is its words ("3/4" as three quarters, "1 1/2 in" as one and one half inches, "1/4 in." as one quarter of an inch - 2.0.6 read "one four in"), a unit's period doesn't end the sentence before a lowercase word ("5 ft. tall", "1/4 in. below"), and KB, MB, GB, TB, Tbsp, and tsp are units ("996 KB" as nine hundred ninety-six kilobytes)
+
 ## 2.0.6 (2026-12-08)
 
 - [b5f0f55](https://github.com/craigahobbs/picovox/commit/b5f0f55) - reading: "does" is the verb after a noun ("this project does not" - 2.0.5 read the plural of doe) and "read" naming a command is the present ('choose "read aloud"', 'click "Read aloud"' - 2.0.5 read the past; "She read aloud to the children" is still the past): the G2P's context network retrained with the books' verb tokens of "does" and 38 sentences of "read" as a menu item or button - the context regression set 55 of 56 (2.0.5: 51)
