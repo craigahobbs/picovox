@@ -341,7 +341,9 @@ file - a <code>Uint8Array</code> of the file's bytes.</p>
 <p>The text is split into sentences (and paragraphs, at blank lines); each sentence starts with a short pause - 0.24
 seconds, or 0.4 before a paragraph (so the text's first sentence starts with one). Numbers (four-digit numbers as years,
 1972 as &quot;nineteen seventy-two&quot;; ordinals, 1st; decades, 1970s; percentages; money, $1.50, $5 million, and $135.0B;
-times, 10:30 a.m.), units after a number (5 km as &quot;five kilometers&quot;, 93,000 sq mi, 90 km/h, 240,000 km2, −5 °C), common symbols (&amp;,
+times, 10:30 a.m.; simple fractions, 3/4 as &quot;three quarters&quot;), units after a number (5 km as &quot;five kilometers&quot;, 93,000 sq mi, 90 km/h,
+240,000 km2, −5 °C, 996 KB, 2 Tbsp; &quot;3 in&quot; as &quot;three inches&quot; where &quot;in&quot; can't be the word - &quot;3 in the morning&quot; - and
+&quot;1/4 in.&quot; as &quot;one quarter of an inch&quot;, its period not ending the sentence), common symbols (&amp;,
 +, =, ×), common abbreviations, ellipses, and Roman numerals (Chapter IV, World War II) are spoken as words, and
 a dash (an em or en dash, a hyphen with spaces around it, or a double hyphen) and an aside's parentheses pause as a
 comma does - a comma's pause at most 0.3 seconds. A camel-cased word is its parts (JavaScript as &quot;Java Script&quot;, iPhone, XMLHttp). An initial (Dr. A. B. Jones) or a
@@ -438,7 +440,7 @@ that runs its own synthesis loop (PicoShelf's worker does):</p>
 </tr>
 <tr>
 <td>The G2P network</td>
-<td>660,714 parameters (with its spelled head's 24,866; and the heteronym context network's 47,779), 7-bit weights (GPTQ) - 596 KB gzipped</td>
+<td>660,714 parameters (with its spelled head's 24,866; and the heteronym context network's 47,795), 7-bit weights (GPTQ) - 596 KB gzipped</td>
 </tr>
 <tr>
 <td>Speed, Apple M3 Max (Node)</td>
@@ -1061,12 +1063,14 @@ PYTHONPATH=train/src build/venv-train/bin/python -B -m picovox_train.g2p evaluat
 <p>The network is an autoregressive encoder-decoder (embedding 32, a bidirectional GRU of 128 over the letters, a GRU
 decoder of 256 with attention; 631,207 parameters). It trains on every word of the CMU Pronouncing Dictionary (its
 first pronunciation) but a 2,000-word monitoring set, sampled half uniformly and half by the square root of the word's
-count in the texts listeners hear - 128 Project Gutenberg books, the listeners' books, and 784 Wikipedia articles
-(<code>train/data/g2p-books.json</code>: a book's counts join the weights, times its <code>weight</code> - Wikipedia's 2.7, so its 5.9
-million tokens weigh as the books' 16 million do; <code>python -m picovox_train.g2p book</code> counts a text) - plus - 30% of the samples - 100,812 words the dictionary lacks, labeled by
+count in the texts listeners hear - 128 Project Gutenberg books, the listeners' books, 784 Wikipedia articles, and the
+author's documentation, which MarkdownUp reads aloud (<code>train/data/g2p-books.json</code>: a book's counts join the weights,
+times its <code>weight</code> - Wikipedia's 2.7, so its 5.9 million tokens weigh as the books' 16 million do, and the
+documentation's 5; <code>python -m picovox_train.g2p book</code> counts a text) - plus - 30% of the samples - 100,812 words the dictionary lacks, labeled by
 the spelling and <code>-s</code> rules where they apply, else by Wiktionary where it has the word (9,332), else by a large teacher
 ensemble (<code>train/data/g2p-words.json</code>); Wiktionary also labels 7,499 of the articles' words outside the dictionary, and
-911 of the most frequent of the rest are labeled by hand - names and terms (Quran, Mughal, eukaryotes)
+911 of the most frequent of the rest are labeled by hand - names and terms (Quran, Mughal, eukaryotes) - and 136 of
+the documentation's most frequent unlabeled words (Pythonic, README, JSON, npm, gzip)
 (<code>train/data/g2p-books.json</code>'s labels - dictionary words in training). A base stage
 (20,000 steps of 512 at learning rate 3e-3) is polished twice with more of the samples on the most frequent words
 (5,000 steps at 1e-3 over the top 20,000 words, then 5,000 at 5e-4 over the top 12,000). The last stage (focus, 13,000
@@ -1090,7 +1094,9 @@ monitoring WER 42.1% (41.1% - a seed's draw: four seeds of the recipe ended at 4
 is 1.5 points), and Wikipedia 0.090% (0.286% before the hand labels, whose words the measure counts; before them
 0.078%, against 2.0.3's 1.87%) - at 596 KB gzipped (360 KB), and 1.7 ms for a word it hasn't yet pronounced (1.6 ms; in
 Node without a JIT, a 23-word sentence's words 0.70 s, 0.74 s - once a word; as 2.0.4 shipped, before its kernels read
-their arrays less, 2.9 ms and 1.29 s).</p>
+their arrays less, 2.9 ms and 1.29 s). With the author's documentation in its weights and labels (2026-12-08): the
+documentation's labeled tokens 0.01% wrong (0.99%), the books 0.007%, Wikipedia 0.084%, monitoring WER 42.6%, and
+held-out WER 58.6% (four float seeds of the recipe ended at 57.6% to 58.8% - 55.4% was a lucky draw).</p>
 <p><code>picovox_train/heteronyms.py</code> chooses the relabeled words from the training speech's measured readings
 (<code>picovox_train/measure.py</code> - below): for each word with several dictionary readings, the reading the voices used; a
 word is relabeled when the voices' majority isn't the first (significant - the Wilson 95% lower bound above one half,
@@ -1154,8 +1160,9 @@ in capitals that is spelled (AI, TOC, FBI, HTTPS - the letters' names) and 42 wi
 lives&quot;, &quot;a lead pipe&quot;, the noun/verb stress pairs. The G2P module also holds two small pieces for them (no word list or
 rule at runtime): the G2P takes a reading index (a learned vector added to its decoder's first state; reading 0 is the
 default) and has an ambiguity head (whether the word's reading depends on its context); for an ambiguous word, a context
-network (<code>picovox_train/context.py</code>: a character GRU over the three words and phrase-end marks each side, a
-bidirectional GRU, and a layer gated by the word itself - 47,779 parameters at 7 bits) chooses the reading. The G2P
+network (<code>picovox_train/context.py</code>: a character GRU over the three words and phrase-end marks each side - a
+capitalized word not first in its sentence marked, so &quot;He spoke Polish&quot; is the nationality - a bidirectional GRU, and
+a layer gated by the word itself - 47,795 parameters at 7 bits) chooses the reading. The G2P
 learns the reading input and the ambiguity head in a last stage (<code>picovox_train.context train-g2p</code>, from the trained
 G2P).</p>
 <p>The context network is distilled from an ensemble, for steadiness: one network's choices where its labels are thin
