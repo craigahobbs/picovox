@@ -113,6 +113,14 @@ WH_WORDS = set(['who', 'what', 'where', 'when', 'why', 'how', 'which', 'whose', 
 # letters (lib/lexicon.js's letterWords)
 LETTER_WORDS = {'a': 'ay', 'i': 'eye'}
 
+# A capital "A" within a sentence is the letter's name, not the article - after a word in its line, nothing but spaces
+# between: a note ("held A minor"), "vitamin A" - but after a word in capitals it is a shout's article, and before another
+# capitalized word a title's, unless that word is a note's (lib/lexicon.js's letterBefore, letterBeforeChars, and noteWords)
+LETTER_BEFORE_REGEX = re.compile(r'[A-Za-z0-9][ \t]+$')
+SHOUTED_REGEX = re.compile(r'^[A-Z]{2}')
+LETTER_BEFORE_CHARS = 8
+NOTE_WORDS_REGEX = re.compile(r'^(?:minor|major|sharp|flat|natural)\.?$', re.IGNORECASE)
+
 # The dotted abbreviations read as words - any other is its letters' names (lib/lexicon.js's dottedWords)
 DOTTED_WORDS = {'ie': ['that', 'is'], 'eg': ['for', 'example']}
 
@@ -150,6 +158,13 @@ UNIT_PREFIXES = {'sq': 'square', 'cu': 'cubic'}
 # dimension (lib/lexicon.js's inchWords and inchesNext)
 INCH_WORDS = ['inch', 'inches']
 INCHES_NEXT_REGEX = re.compile(r'^(?:[.;:!?)×]|x|wide|long|tall|thick|deep)?$')
+
+# "C" or "c" after a number is cups, a recipe's measure, where it can't be another's symbol - after a simple fraction, or
+# after a whole number to 12 before a word that isn't a function word; and the kitchen's measures - a fraction of one is
+# read plainly, not "of a" (lib/lexicon.js's cupWords, cupsNumber, and kitchenUnits)
+CUP_WORDS = ['cup', 'cups']
+CUPS_NUMBER_REGEX = re.compile(r'^(?:[1-9]|1[0-2])$')
+KITCHEN_UNITS = {'cup', 'tablespoon', 'teaspoon'}
 
 # A simple fraction's denominators - their words, the singular's (lib/lexicon.js's fractionDenominators)
 FRACTION_DENOMINATORS = {
@@ -414,9 +429,8 @@ def capital_items(text):
             items[-1] = ({'end': end}, offset)
             parenthesis_end = False
 
-    tokens = [(word, match.start() + start)
-              for match in TOKEN_REGEX.finditer(plain_letters(text).replace('‘', '\'').replace('’', '\''))
-              for word, start in camel_words(match.group(0))]
+    source = plain_letters(text).replace('‘', '\'').replace('’', '\'')
+    tokens = [(word, match.start() + start) for match in TOKEN_REGEX.finditer(source) for word, start in camel_words(match.group(0))]
 
     # A token as written, without a last period ('' beyond the text); whether the token at index is a number - a
     # unit's ("5 km", "1 1/2 in"; with "sq" or "cu" between, "5 sq mi") - and whether it is 1; and whether a unit's
@@ -478,11 +492,16 @@ def capital_items(text):
             cased_bare = bare_token(index)
             inches = cased_bare == 'in' and (token == 'in.' or INCHES_NEXT_REGEX.match(token_at(index + 1).lower()) or
                                              (token_at(index + 1) == ',' and '0' <= token_at(index + 2)[:1] <= '9'))
-            if (cased_bare in UNITS or inches) and is_number(number_index(index)):
-                # (a fraction's unit - "1/4 in." as one quarter of an inch, "1/2 sq mi" as one half of a square mile)
-                unit, units = INCH_WORDS if inches else UNITS[cased_bare]
+            following = token_at(index + 1).lower()
+            cups = cased_bare in ('C', 'c') and (is_fraction(index - 1) or bool(
+                CUPS_NUMBER_REGEX.match(token_at(index - 1)) and 'a' <= following[:1] <= 'z' and
+                following.removesuffix('.') not in FUNCTION_WORDS))
+            if ((cased_bare in UNITS or inches) and is_number(number_index(index))) or cups:
+                # (a fraction's unit - "1/4 in." as one quarter of an inch, "1/2 sq mi" as one half of a square mile; a
+                # kitchen measure's, plainly - "1/2 C" as one half cup)
+                unit, units = INCH_WORDS if inches else CUP_WORDS if cups else UNITS[cased_bare]
                 is_part_of = is_part(number_index(index))
-                if is_part_of and number_index(index) == index - 1:
+                if is_part_of and number_index(index) == index - 1 and unit not in KITCHEN_UNITS:
                     items.extend([('of', offset), ('an' if unit[0] in 'aeiou' else 'a', offset)])
                 items.extend((word, offset) for word in (unit if is_part_of or is_one else units).split(' '))
                 if token.endswith('.') and not 'a' <= token_at(index + 1)[:1] <= 'z':
@@ -499,6 +518,12 @@ def capital_items(text):
                 items.append(('number', offset))
             elif INITIAL_REGEX.match(cased) and not (bare == 'i' and is_pronoun(tokens, index)):
                 items.append((LETTER_WORDS.get(bare, bare), offset))
+            elif cased == 'A' and LETTER_BEFORE_REGEX.search(source[max(0, offset - LETTER_BEFORE_CHARS):offset]) and \
+                    not SHOUTED_REGEX.match(token_at(index - 1)) and \
+                    (NOTE_WORDS_REGEX.match(token_at(index + 1)) or not 'A' <= token_at(index + 1)[:1] <= 'Z'):
+                # (the letter - "held A minor", "vitamin A" - not a shout's or a title's article)
+                capitals[len(items)] = ''
+                items.append((LETTER_WORDS['a'], offset))
             else:
                 capital = CAPITALS_REGEX.match(cased)
                 if capital:

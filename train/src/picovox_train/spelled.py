@@ -13,7 +13,8 @@ ALONE"), and alone among lowercase words ("the US government"). The labels below
 read. The second's are the same, but for the words of train/data/g2p-capitals.json ("alone" - common words that, alone
 in capitals, are acronyms: "US", "AD", "UN" - by Wikipedia's articles against the books): spelled. The file's "spelled"
 words - Wiktionary's words in capitals pronounced as their letters ("UCLA") - are spelled in both places, but a common
-word of two or three letters ("PIE").
+word of two or three letters ("PIE"). And its "read" words - the acronyms said as words ("JSON", "GIF", "NASA", "SCSI":
+by their letters alone many look spelled - few vowels, no word's shape) - are read in both places.
 
 The labels, of the letter strings of two letters or more (g2p.py's data - the dictionary and the teacher-labeled words -
 and the 128 books' word counts, train/data/g2p-words.json's: not the listeners' texts' - their counts are of the
@@ -29,7 +30,9 @@ lowercased words, and Wikipedia writes its acronyms in capitals, so by its count
   measure on words it hasn't seen
 - "synthetic" strings of four or five consonants, spelled ("HTTP" - a longer acronym the dictionary lacks)
 
-The head's batches draw each group by BATCH_SHARES.
+The head's batches draw each group by BATCH_SHARES - the acronyms said as words a group of their own (a few hundred
+among the 230,000 long words, each drawn a few times in the whole training, the head never learned: it spelled "GIF",
+"JPEG", "NOAA", and "SCSI", and "JSON" alone).
 """
 
 import collections
@@ -61,9 +64,9 @@ SYNTHETIC_SEED = 20261110
 
 # A batch's share of each group: the spelled short strings (nearly the whole table) and the short words; the
 # dictionary's spelled words, short and long (few - so the head keeps them); the synthetic strings; and the long words,
-# by their frequency (count ** "alpha") and uniformly
-BATCH_SHARES = {'shortSpelled': 0.3125, 'shortDictionary': 0.0625, 'longSpelled': 0.0625, 'synthetic': 0.0625,
-                'shortWords': 0.1875, 'longWordsFrequent': 0.1875, 'longWords': 0.125}
+# by their frequency (count ** "alpha") and uniformly; and the acronyms said as words (few - so the head keeps them)
+BATCH_SHARES = {'shortSpelled': 0.25, 'shortDictionary': 0.0625, 'longSpelled': 0.0625, 'synthetic': 0.0625,
+                'shortWords': 0.1875, 'longWordsFrequent': 0.1875, 'longWords': 0.125, 'readAcronyms': 0.0625}
 
 
 # A pronunciation without its stress
@@ -83,9 +86,9 @@ def spelling(word, names):
 
 def spelled_labels(data, settings):
     """The spelled head's labels of g2p.py's data - {labels ({word: spelled} - beside a word in capitals), alone (the
-    words read there but spelled alone - train/data/g2p-capitals.json's), heldOut (the monitoring set's long words - read,
-    not trained), counts ({word: its count in the books}), groups ({group: words} - the batches'), alpha (the
-    settings')}"""
+    words read there but spelled alone - train/data/g2p-capitals.json's), read (the acronyms said as words - the file's,
+    read in both places), heldOut (the monitoring set's long words - read, not trained), counts ({word: its count in the
+    books}), groups ({group: words} - the batches'), alpha (the settings')}"""
     names = letter_names(data['first'])
     words_file = read_json(g2p.WORDS_PATH)
     counts = collections.Counter(words_file['weightCounts'])
@@ -134,6 +137,11 @@ def spelled_labels(data, settings):
     capitals = read_json(CAPITALS_PATH)
     labels.update((word, True) for word in capitals['spelled'] if len(word) > SHORT or labels[word])
 
+    # The acronyms said as words - read (a held-out word among them trains)
+    read = sorted(capitals['read'])
+    labels.update((word, False) for word in read)
+    held_out = [word for word in held_out if word not in labels]
+
     # The batches' groups
     dictionary_spelled = first_spelled | other_spelled
     groups = collections.defaultdict(list)
@@ -147,8 +155,9 @@ def spelled_labels(data, settings):
                 groups['shortDictionary'].append(word)
         else:
             groups['shortWords' if short else 'longWords'].append(word)
+    groups['readAcronyms'] = read
     alone = sorted(word for word in capitals['alone'] if labels.get(word) is False)
-    return {'labels': labels, 'alone': alone, 'heldOut': held_out, 'counts': dict(counts), 'groups': dict(groups),
+    return {'labels': labels, 'alone': alone, 'read': read, 'heldOut': held_out, 'counts': dict(counts), 'groups': dict(groups),
             'alpha': float(settings['alpha'])}
 
 
@@ -174,8 +183,8 @@ def spelled_errors(spelled, decisions):
     """The head's errors - decisions(words) gives whether each is spelled, [alone, beside a word in capitals]:
     {spelledMissed (the spelled strings found read), wordsSpelled (the words found spelled, the most frequent first),
     heldOutSpelled (the held-out words found spelled) - beside a word in capitals; aloneMissed (the words spelled alone
-    found read there), aloneDiffers (the other strings found another way alone); words, spelled, heldOut (their
-    counts)}"""
+    found read there), aloneDiffers (the other strings found another way alone); readSpelled (the acronyms said as words
+    found spelled, in either place); words, spelled, heldOut (their counts)}"""
     labels, counts, alone = spelled['labels'], spelled['counts'], set(spelled['alone'])
     words = sorted(labels)
     found = dict(zip(words, decisions(words)))
@@ -188,6 +197,7 @@ def spelled_errors(spelled, decisions):
         'heldOutSpelled': [word for word, (_, beside) in zip(held_out, held_out_found) if beside],
         'aloneMissed': [word for word in sorted(alone) if not found[word][0]],
         'aloneDiffers': [word for word in words if word not in alone and found[word][0] != labels[word]],
+        'readSpelled': [word for word in spelled['read'] if found[word][0] or found[word][1]],
         'words': sum(1 for word in words if not labels[word]), 'spelled': sum(1 for word in words if labels[word]),
         'heldOut': len(held_out)
     }

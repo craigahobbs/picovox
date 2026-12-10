@@ -183,6 +183,26 @@ test('lexicon.textToPhrases, initials', () => {
 });
 
 
+test('lexicon.textToPhrases, the letter A', () => {
+    // A capital "A" after a word in its line is the letter's name - a note, "vitamin A" - but before another capitalized
+    // word a title's article, unless that word is a note's
+    assert.deepEqual(textToPhrases('He held A minor, then an A sharp; vitamin A, from A to B, in A Major. Plan  A').map(wordTexts), [
+        ['he', 'held', 'ay', 'minor'], ['then', 'an', 'ay', 'sharp'], ['vitamin', 'ay'], ['from', 'ay', 'to', 'b'],
+        ['in', 'ay', 'major'], ['plan', 'ay']
+    ]);
+    assert.deepEqual(textToPhrases('A minor problem: A dog read A Tale of Two Cities, "A man," THIS IS A TEST\nA line').map(wordTexts), [
+        ['a', 'minor', 'problem'], ['a', 'dog', 'read', 'a', 'tale', 'of', 'two', 'cities'], ['a', 'man'],
+        ['this', 'is', 'a', 'test', 'a', 'line']
+    ]);
+
+    // (the letter is stressed - not a function word; after a word in capitals, a shout's article)
+    const [phrase] = textToPhrases('the Us A team, TELL US A story');
+    assert.deepEqual(phrase.words.map((word) => word.text), ['the', 'us', 'ay', 'team']);
+    assert.equal(phrase.words[2].phones.some((phone) => phone.stress === 1), true);
+    assert.deepEqual(wordTexts(textToPhrases('TELL US A story')[0]), ['tell', 'us', 'a', 'story']);
+});
+
+
 test('lexicon.textToPhrases, units', () => {
     // A unit after a number is its words - the plural, but after 1; "sq" and "cu" before one are square and cubic
     assert.deepEqual(textToPhrases('996 KB, 1 kB, 1.5 MB, 10 GB, and 2 TB').map(wordTexts), [
@@ -209,6 +229,20 @@ test('lexicon.textToPhrases, units', () => {
         ['and', 'five', 'feet', 'tall']
     ]);
     assert.deepEqual(textToPhrases('5 ft.').map((phrase) => phrase.end), ['period']);
+
+    // "C" or "c" after a number is cups where it can't be another's symbol - after a simple fraction, or after a whole
+    // number to 12 before a word that isn't a function word; a fraction of a kitchen measure is read plainly
+    assert.deepEqual(textToPhrases('1/2  C  butter, 1 1/2 c. sugar, 3/4 C. milk, 2 C flour, 1/4 tsp salt, 12 c broth').map(wordTexts), [
+        ['one', 'half', 'cup', 'butter'], ['one', 'and', 'one', 'half', 'cups', 'sugar'], ['three', 'quarters', 'cup', 'milk'],
+        ['two', 'cups', 'flour'], ['one', 'quarter', 'teaspoon', 'salt'], ['twelve', 'cups', 'broth']
+    ]);
+    const notCups = 'c is a letter, At 180 C until done, 20 C in the shade, 13 C flour, 1.5 C warmer, 2 C, vitamin C, 5 C';
+    assert.deepEqual(textToPhrases(notCups).map(wordTexts), [
+        ['c', 'is', 'a', 'letter'],
+        ['at', 'one', 'hundred', 'eighty', 'c', 'until', 'done'], ['twenty', 'c', 'in', 'the', 'shade'], ['thirteen', 'c', 'flour'],
+        ['one', 'point', 'five', 'c', 'warmer'], ['two', 'c'], ['vitamin', 'c'], ['five', 'c']
+    ]);
+    assert.deepEqual(textToPhrases('Add 1/2 C. Then stir').map((phrase) => phrase.end), ['period', 'period']);
     assert.deepEqual(textToPhrases(', km and , 5 km').map(wordTexts), [['km', 'and'], ['five', 'kilometers']]);
     assert.deepEqual(textToPhrases('It is 40,075 km around, 5 mi or 1 km wide, 660 ft. It weighs 1.5 kg').map(wordTexts), [
         ['it', 'is', 'forty', 'thousand', 'seventy', 'five', 'kilometers', 'around'], ['five', 'miles', 'or', 'one', 'kilometer', 'wide'],
@@ -527,6 +561,8 @@ test('lexicon.isUnit', () => {
     assert.equal(isUnit('ft'), true);
     assert.equal(isUnit('in'), true);
     assert.equal(isUnit('Tbsp'), true);
+    assert.equal(isUnit('C'), true);
+    assert.equal(isUnit('c'), true);
     assert.equal(isUnit('the'), false);
     assert.equal(isUnit(undefined), false);
 });

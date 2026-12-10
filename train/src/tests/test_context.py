@@ -69,9 +69,9 @@ def tiny_labels():
 def tiny_spelled():
     return {
         'labels': {'ai': True, 'toc': True, 'html': True, 'bcdf': True, 'cat': False, 'dog': False, 'read': False, 'lives': False},
-        'alone': ['dog'], 'heldOut': ['book'], 'counts': {'read': 5, 'lives': 2, 'cat': 3}, 'alpha': 0.5,
+        'alone': ['dog'], 'read': ['lives'], 'heldOut': ['book'], 'counts': {'read': 5, 'lives': 2, 'cat': 3}, 'alpha': 0.5,
         'groups': {'shortSpelled': ['ai', 'toc'], 'shortDictionary': ['ai'], 'longSpelled': ['html'], 'synthetic': ['bcdf'],
-                   'shortWords': ['cat', 'dog'], 'longWords': ['lives', 'read']}
+                   'shortWords': ['cat', 'dog'], 'longWords': ['lives', 'read'], 'readAcronyms': ['lives']}
     }
 
 
@@ -474,15 +474,15 @@ class TestContext(unittest.TestCase):
         # the spelled head's strings, drawn as its batches
         items, probabilities = self.tiny_items()
         labels = tiny_labels()
-        with unittest.mock.patch.dict(context.EXPORT, {'calibration': 5}):
+        with unittest.mock.patch.dict(context.EXPORT, {'calibration': 16}):
             calibration = context.g2p_calibration(items, probabilities, labels, tiny_spelled())
-        self.assertEqual(len(calibration['spelled']), 5)
+        self.assertEqual(len(calibration['spelled']), 16)
         self.assertTrue(set(calibration['spelled']) <= set(tiny_spelled()['labels']))
         targets = context.reading_targets(labels)
-        self.assertEqual(len(calibration['words']), 5 + len(targets))
-        self.assertEqual(calibration['readings'], [0] * 5 + [reading for _, _, reading in targets])
-        self.assertTrue(all(word in dict(items) for word in calibration['words'][:5]))
-        self.assertEqual(calibration['phones'][5:], [list(phones) for _, phones, _ in targets])
+        self.assertEqual(len(calibration['words']), 16 + len(targets))
+        self.assertEqual(calibration['readings'], [0] * 16 + [reading for _, _, reading in targets])
+        self.assertTrue(all(word in dict(items) for word in calibration['words'][:16]))
+        self.assertEqual(calibration['phones'][16:], [list(phones) for _, phones, _ in targets])
 
     def test_g2p_covariances(self):
         # Every matrix but the embedding tables - square, symmetric, its layer's input width

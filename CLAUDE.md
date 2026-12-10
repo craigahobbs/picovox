@@ -27,7 +27,8 @@ PicoShelf (a separate repository). (The first, rule-based formant synthesizer an
   package - its unit tests in `train/src/tests/`), trained on speech it generates (no human recordings): the front
   end's port (`frontend.py`, `g2pmodel.py`, `vocab.json`), the G2P and heteronym models (`g2p.py`,
   `heteronyms.py`, `context.py`, `contextlabels.py`, `readings.py`, `spelled.py` - the words in capitals: the G2P's
-  spelled head's labels (`train/data/g2p-capitals.json` - the common words that are acronyms alone), `measure.py` - the heteronym tokens' readings
+  spelled head's labels (`train/data/g2p-capitals.json` - the common words that are acronyms alone, and the acronyms said as words),
+  `measure.py` - the heteronym tokens' readings
   measured in the training speech, by the CTC vote, gated by its controls - the G2P's
   heteronym evidence), the data (`tts.py` - the training speech: book sentences, the heteronyms' coverage first,
   spoken by a local TTS model through Ollama - the recipe's `tts`, its model pinned by digest, a voice of it for each of
@@ -103,6 +104,10 @@ and recommendation), then `make train-install` (the trained modules that differ 
 train-install-voice` and `train-install-g2p`, one). The `train-*` targets just run their commands - none acts on
 another's results. `PYTHONPATH=train/src build/venv-train/bin/python -B -m picovox_train.smoke` runs every training
 entry point for a few steps on the CPU.
+
+[`train/RUNBOOK.md`](train/RUNBOOK.md) is the G2P training's runbook - running one, watching it, reading its gate
+against the seeds' spread, and a round of the engineered training (the labels' causes found, fixed, and proved over
+seeds before the long training). Follow it when asked to train or judge the G2P.
 
 ## python-build (train/)
 

@@ -34,7 +34,10 @@ TEXTS = [
     'It is 40,075 km around (24,901 mi), 240,000 km2 or 93,000 sq mi, at 90 km/h and −5 °C (23 °F): 2 + 2 = 4, 3 × 5 & ~10% of 1 kg.',
     'The AI read the TOC, the FBI\'s HTML, and NASA. I did NOT say STOP, US! IT IS A TEST OF THE BBC.',
     'JavaScript\'s XMLHttpRequest on an iPhone, McDonald\'s PhD at 5 kHz: $135.0B, $5M, $10k, $3bn, and $5million.',
-    'A glass 3 in wide (7.5 cm), at least 1/4 in. below and 1 1/2 in tall, 1/2 sq mi, 2 Tbsp, 3 in the morning, 1 in 10, 996 KB.'
+    'A glass 3 in wide (7.5 cm), at least 1/4 in. below and 1 1/2 in tall, 1/2 sq mi, 2 Tbsp, 3 in the morning, 1 in 10, 996 KB.',
+    'Mix 1/2  C  butter, 1 1/2 c. sugar, 3/4 tsp salt, and 2 C flour; bake at 180 C, not 20 C in the shade, 13 C or 2 C. Add 1/2 C. Stir.',
+    'He held A minor, then an A sharp; vitamin A, from A to B, in A Major. A minor problem: A dog read A Tale of Two Cities, '
+    '"A man," IT IS A TEST\nA line.'
 ]
 
 
@@ -239,6 +242,20 @@ class TestFrontend(unittest.TestCase):
         self.assertEqual(words('1 sq mi, 1/2 sq mi, 2 Tbsp, 1 tsp, and 5 ft. tall'),
                          'one square mile <comma> one half of a square mile <comma> two tablespoons <comma> one teaspoon <comma> '
                          'and five feet tall <period>')
+        self.assertEqual(words('1/2  C  butter, 1 1/2 c. sugar, 3/4 C. milk, 2 C flour, 1/4 tsp salt, 12 c broth'),
+                         'one half cup butter <comma> one and one half cups sugar <comma> three quarters cup milk <comma> '
+                         'two cups flour <comma> one quarter teaspoon salt <comma> twelve cups broth <period>')
+        self.assertEqual(words('At 180 C until done, 20 C in the shade, 13 C flour, 1.5 C warmer, 2 C, vitamin C, 5 C'),
+                         'at one hundred eighty c until done <comma> twenty c in the shade <comma> thirteen c flour <comma> '
+                         'one point five c warmer <comma> two c <comma> vitamin c <comma> five c <period>')
+        self.assertEqual(words('Add 1/2 C. Then stir'), 'add one half cup <period> then stir <period>')
+        self.assertEqual(words('He held A minor, then an A sharp; vitamin A, from A to B, in A Major. Plan  A'),
+                         'he held ay minor <comma> then an ay sharp <comma> vitamin ay <comma> from ay to b <comma> in ay major '
+                         '<period> plan ay <period>')
+        self.assertEqual(words('A minor problem: A dog read A Tale of Two Cities, "A man," THIS IS A TEST\nA line'),
+                         'a minor problem <comma> a dog read a tale of two cities <comma> a man <comma> this is a test a line <period>')
+        self.assertEqual(frontend.capital_items('the Us A team')[1], {2: ''})
+        self.assertEqual(words('the Us A team, TELL US A story'), 'the us ay team <comma> tell us a story <period>')
         self.assertEqual(words(', km and , 5 km'), 'km and <comma> five kilometers <period>')
         self.assertEqual(words('3/8, 7/16, 3/32, 1/64, 4/4, 9/11'),
                          'three eighths <comma> seven sixteenths <comma> three thirty seconds <comma> one sixty fourth <comma> '

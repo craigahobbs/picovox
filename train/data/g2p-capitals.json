@@ -1,5 +1,5 @@
 {
- "description": "The spelled head's evidence beyond the dictionary (picovox_train/spelled.py). alone - the words in capitals that are acronyms alone among lowercase words (the head's second logit): common words - read beside a word in capitals (a heading, a shout: LEAVE US ALONE) - that, alone in capitals, are spelled (the US government, 500 AD). Chosen by Wikipedia's articles against the books: a word of two letters in capitals with no neighbor in capitals in at least a twentieth of Wikipedia's 999 vital articles (level 3, fetched 2026-11-11 - articles, and its tokens of their 7,773,923), at 20 times its rate in the 134 pinned books or more (books - its tokens alone in capitals of their 16,921,835). Not chosen: a word in fewer articles (OH, SI, and SO - a subject's symbols), and the three-letter WHO (67 articles - the books' headings shout it). And by hand (byHand - a listener's report, 2026-12-08, and the head's misses among common acronyms then): SEC, IDE, and ROI (words of the books - 'sec.', the Ides, le roi - but acronyms in capitals). spelled - Wiktionary's words in capitals that are pronounced as their letters' names (its 96 with an American pronunciation - WikiPron's extract, 2026-11-11): spelled, but a common word of two or three letters (PIE, PAD) - and six of Wikipedia's most frequent words in capitals that the head read as words, by hand (ICRC, IAAF, IFRC, COPD, NADPH, NADH), and two common acronyms it read (NYSE, ACLU - 2026-12-08).",
+ "description": "The spelled head's evidence beyond the dictionary (picovox_train/spelled.py). alone - the words in capitals that are acronyms alone among lowercase words (the head's second logit): common words - read beside a word in capitals (a heading, a shout: LEAVE US ALONE) - that, alone in capitals, are spelled (the US government, 500 AD). Chosen by Wikipedia's articles against the books: a word of two letters in capitals with no neighbor in capitals in at least a twentieth of Wikipedia's 999 vital articles (level 3, fetched 2026-11-11 - articles, and its tokens of their 7,773,923), at 20 times its rate in the 134 pinned books or more (books - its tokens alone in capitals of their 16,921,835). Not chosen: a word in fewer articles (OH, SI, and SO - a subject's symbols), and the three-letter WHO (67 articles - the books' headings shout it). And by hand (byHand - a listener's report, 2026-12-08, and the head's misses among common acronyms then): SEC, IDE, and ROI (words of the books - 'sec.', the Ides, le roi - but acronyms in capitals). spelled - Wiktionary's words in capitals that are pronounced as their letters' names (its 96 with an American pronunciation - WikiPron's extract, 2026-11-11): spelled, but a common word of two or three letters (PIE, PAD) - and six of Wikipedia's most frequent words in capitals that the head read as words, by hand (ICRC, IAAF, IFRC, COPD, NADPH, NADH), and two common acronyms it read (NYSE, ACLU - 2026-12-08). read - the acronyms said as words, read in both places: by their letters alone many look spelled (JSON, GIF, JPEG, SCSI - a listener's report of JSON, 2026-12-10, when the head spelled 16 of these) - chosen by hand among Wiktionary's words in capitals with a word's pronunciation (WikiPron's extract, 2026-12-10: 539 - most of them rare) and the common ones it lacks (CMOS, GNU, GUI, NIST, POSIX's kin); a batch group of the head's own (their pronunciations are the dictionary's, or train/data/g2p-books.json's labels).",
  "alone": {
   "ad": {"articles": 248, "tokens": 1004, "books": 5},
   "co": {"articles": 89, "tokens": 519, "books": 6},
@@ -17,5 +17,20 @@
   "mcdf", "mmo", "nadh", "nadph", "nsa", "nyse", "od", "og", "omg", "pad", "pbgv", "pei", "pie", "qed", "rnzaf",
   "rnzn", "rsfsr", "sa", "scp", "smsa", "sos", "ssr", "suv", "tb", "tbdl", "tv", "ucla", "uk", "un", "us", "ussr",
   "uuv", "wcg", "wu", "xyz", "yccp", "zdf", "zna", "zra", "zrp"
+ ],
+ "read": [
+  "abba", "aids", "aipac", "ajax", "algol", "amoled", "ansi", "anzac", "arpa", "arpanet", "ascii", "asic", "awol",
+  "bash", "basic", "bios", "captcha", "cern", "cisc", "cmos", "cobol", "cors", "covid", "cpap", "crispr", "crud",
+  "cuda", "darpa", "defcon", "dom", "dos", "eeprom", "eniac", "epcot", "eula", "fafsa", "fema", "fica", "fico",
+  "fifa", "fifo", "flac", "flotus", "foia", "fomo", "fortran", "fubar", "gaap", "gif", "gimp", "glaad", "gmat",
+  "gnome", "gnu", "gui", "gulag", "hepa", "hiit", "hipaa", "humint", "icann", "ikea", "imax", "interpol", "isis",
+  "iupac", "jit", "jpeg", "json", "lan", "larp", "laser", "lasik", "ldap", "leed", "lidar", "lifo", "ligo",
+  "lisp", "lsat", "maga", "mers", "midi", "mime", "mips", "mooc", "nafta", "nasa", "nascar", "nasdaq", "nato",
+  "nimby", "niosh", "nist", "noaa", "norad", "nsaid", "olap", "oled", "opec", "osha", "pemdas", "perl", "peta",
+  "pin", "posix", "potus", "qled", "qwerty", "radar", "raid", "ram", "reit", "repl", "rest", "rico", "risc",
+  "rom", "saas", "sars", "sata", "scotus", "scsi", "scuba", "sigint", "sim", "simd", "snafu", "soap", "soho",
+  "sonar", "sparql", "stem", "swat", "tardis", "taser", "tefl", "tiff", "toefl", "toml", "uefa", "ukip", "unesco",
+  "unicef", "univac", "unix", "usaid", "vesa", "wan", "wasm", "wav", "wlan", "wysiwyg", "xor", "yaml", "yimby",
+  "yolo", "zip"
  ]
 }

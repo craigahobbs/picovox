@@ -915,7 +915,8 @@ def command_train_g2p(args):
                        f'{len(errors["wordsSpelled"])}/{errors["words"]} words found spelled ({" ".join(errors["wordsSpelled"][:20])}), '
                        f'{len(errors["heldOutSpelled"])}/{errors["heldOut"]} held-out words; alone - '
                        f'{len(errors["aloneMissed"])}/{len(spelled["alone"])} of its words found read, '
-                       f'{len(errors["aloneDiffers"])} other strings another way')
+                       f'{len(errors["aloneDiffers"])} other strings another way; the acronyms said as words - '
+                       f'{len(errors["readSpelled"])}/{len(spelled["read"])} found spelled ({" ".join(errors["readSpelled"][:20])})')
     return 0
 
 

@@ -77,6 +77,9 @@ test('splitSentences, not sentence ends', () => {
         ['It is 5 ft. tall and 1/4 in. wide.', true], ['It is 5 ft.', false], ['Then 3 in.', false], ['No 3 in. or so.', false],
         ['In.', false], ['it', false]
     ]);
+    assert.deepEqual(sentenceTexts('Cream 1/2 c. butter with 1 C. sugar. Add 2 C. Then stir.'), [
+        ['Cream 1/2 c. butter with 1 C. sugar.', true], ['Add 2 C.', false], ['Then stir.', false]
+    ]);
 
     // a.m. and p.m. end a sentence only before a word that isn't lowercase
     assert.deepEqual(sentenceTexts('At 5 p.m. on Monday we met. At 9 a.m. Then 6 P.M. sharp. Go.'), [

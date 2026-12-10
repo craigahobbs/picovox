@@ -32,20 +32,21 @@ def tiny_data():
         'tv': ['T IY1 V IY1', 'T EH1 L AH0 V IH2 ZH AH0 N'], 'us': ['AH1 S', 'Y UW2 EH1 S'], 'ai': ['AY1', 'EY1 AY1'], 'cat': ['K AE1 T'],
         'ads': ['AE1 D Z'], 'html': ['EY1 CH T IY1 EH1 M EH1 L'], 'noaa': ['N OW1 AH0', 'EH1 N OW1 EY1 EY1'],
         'asea': ['AH0 S IY1', 'EY1 EH1 S IY1 EY1'], 'nasa': ['N AE1 S AH0'], 'stop': ['S T AA1 P'], 'whip': ['W IH1 P'],
-        'isbn': ['AY1 EH1 S B IY1 EH1 N'], 'don\'t': ['D OW1 N T'], 'z' * 33: ['Z IY1']
+        'isbn': ['AY1 EH1 S B IY1 EH1 N'], 'don\'t': ['D OW1 N T'], 'z' * 33: ['Z IY1'], 'yelp': ['Y EH1 L P']
     }
     pronunciations = {word: [variant.split() for variant in variants] for word, variants in words.items()}
     return {
         'first': {word: variants[0] for word, variants in pronunciations.items()}, 'all': pronunciations,
-        'labels': {'frodo': ['F R OW1 D OW0']}, 'monitor': ['whip', 'isbn'],
+        'labels': {'frodo': ['F R OW1 D OW0']}, 'monitor': ['whip', 'isbn', 'yelp'],
         # (the listeners' texts' counts aren't the labels' - "ai" stays spelled)
         'weightCounts': {'ai': 500}, 'evalCounts': {}
     }
 
 
 # The words spelled alone (train/data/g2p-capitals.json) - a common word, a spelled string, and a string never labeled -
-# and the words Wiktionary spells - a word no dictionary has, and a common short word
-CAPITALS = {'alone': {'us': {}, 'tv': {}, 'whip': {}}, 'spelled': ['ucla', 'us']}
+# the words Wiktionary spells - a word no dictionary has, and a common short word - and the acronyms said as words - a
+# word no dictionary has, a short string, a held-out word, and one the dictionary's first pronunciation spells
+CAPITALS = {'alone': {'us': {}, 'tv': {}, 'yelp': {}}, 'spelled': ['ucla', 'us'], 'read': ['json', 'gif', 'whip', 'isbn']}
 
 # The books' word counts (train/data/g2p-words.json)
 WORDS = {'weightCounts': {'tv': 50, 'us': 100, 'ai': 5, 'cat': 3, 'asea': 9, 'gandalf': 2, 'stop': 40}, 'evalCounts': {'us': 20, 'nasa': 1}}
@@ -78,11 +79,10 @@ class TestSpelled(unittest.TestCase):
 
         # The long words - spelled by the dictionary's first pronunciation, or by another when the word isn't common; the
         # monitoring set's read words held out; the words that aren't letters, and the longest, not labeled
-        self.assertEqual({word: labels[word] for word in ('html', 'noaa', 'asea', 'nasa', 'stop', 'frodo', 'gandalf', 'isbn')},
-                         {'html': True, 'noaa': True, 'asea': False, 'nasa': False, 'stop': False, 'frodo': False, 'gandalf': False,
-                          'isbn': True})
-        self.assertEqual(result['heldOut'], ['whip'])
-        self.assertNotIn('whip', labels)
+        self.assertEqual({word: labels[word] for word in ('html', 'noaa', 'asea', 'nasa', 'stop', 'frodo', 'gandalf')},
+                         {'html': True, 'noaa': True, 'asea': False, 'nasa': False, 'stop': False, 'frodo': False, 'gandalf': False})
+        self.assertEqual(result['heldOut'], ['yelp'])
+        self.assertNotIn('yelp', labels)
         self.assertNotIn('don\'t', labels)
         self.assertNotIn('z' * 33, labels)
         self.assertEqual(result['counts']['us'], 120)
@@ -95,15 +95,20 @@ class TestSpelled(unittest.TestCase):
         self.assertTrue(labels['ucla'])
         self.assertFalse(labels['us'])
 
+        # The acronyms said as words - read (a held-out word among them trains)
+        self.assertEqual(result['read'], ['gif', 'isbn', 'json', 'whip'])
+        self.assertEqual([labels[word] for word in result['read']], [False] * 4)
+
         # The groups - the synthetic strings (consonants, unknown), spelled
         groups = result['groups']
         self.assertEqual(len(groups['synthetic']), 5)
         self.assertTrue(all(labels[word] and len(word) in (4, 5) and set(word) <= set(spelled.CONSONANTS) for word in groups['synthetic']))
-        self.assertEqual(groups['longSpelled'], ['html', 'isbn', 'noaa', 'ucla'])
-        self.assertEqual(groups['longWords'], ['asea', 'frodo', 'gandalf', 'nasa', 'stop'])
-        self.assertEqual(groups['shortWords'], ['cat', 'us'])
+        self.assertEqual(groups['longSpelled'], ['html', 'noaa', 'ucla'])
+        self.assertEqual(groups['longWords'], ['asea', 'frodo', 'gandalf', 'isbn', 'json', 'nasa', 'stop', 'whip'])
+        self.assertEqual(groups['shortWords'], ['cat', 'gif', 'us'])
         self.assertEqual(groups['shortDictionary'], ['ai', 'tv'])
-        self.assertEqual(len(groups['shortSpelled']), 26 ** 2 + 26 ** 3 - 2)
+        self.assertEqual(groups['readAcronyms'], result['read'])
+        self.assertEqual(len(groups['shortSpelled']), 26 ** 2 + 26 ** 3 - 3)
         self.assertEqual(sorted(word for group in ('shortSpelled', 'longSpelled', 'synthetic', 'shortWords', 'longWords')
                                 for word in groups[group]), sorted(labels))
 
@@ -121,28 +126,31 @@ class TestSpelled(unittest.TestCase):
         words, targets = sample(numpy.random.default_rng(1), 64)
         self.assertEqual(len(words), 64)
         self.assertEqual([beside for _, beside in targets], [1.0 if result['labels'][word] else 0.0 for word in words])
-        self.assertEqual(sum(beside for _, beside in targets), 32)
+        self.assertEqual(sum(beside for _, beside in targets), 28)
         self.assertEqual({word: alone for word, (alone, beside) in zip(words, targets) if alone != beside}, {'us': 1.0})
 
-        # The frequent long words by their counts - a word in no book never
-        frequent = words[44:56]
+        # The frequent long words by their counts - a word in no book never - and the acronyms said as words last
+        frequent = words[40:52]
         self.assertTrue(set(frequent) <= {'asea', 'gandalf', 'nasa', 'stop'}, frequent)
+        self.assertTrue(set(words[60:]) <= set(result['read']), words[60:])
         self.assertEqual(sample(numpy.random.default_rng(1), 64), (words, targets))
 
     def test_spelled_errors(self):
         result = spelled.spelled_labels(tiny_data(), SETTINGS)
 
-        # A head that finds three-letter strings and "stop" and "whip" spelled - alone too, but "us" and "tv"
+        # A head that finds three-letter strings and "stop", "whip", and "yelp" spelled - alone too, but "us" and "tv" - and
+        # "json" spelled alone
         def decisions(words):
-            return [[beside and word not in ('us', 'tv'), beside] for word in words
-                    for beside in [len(word) == 3 or word in ('stop', 'us', 'whip')]]
+            return [[(beside and word not in ('us', 'tv')) or word == 'json', beside] for word in words
+                    for beside in [len(word) == 3 or word in ('stop', 'us', 'whip', 'yelp')]]
         errors = spelled.spelled_errors(result, decisions)
         self.assertEqual(errors['aloneMissed'], ['us'])
-        self.assertEqual(len(errors['aloneDiffers']), 26 ** 2 - 1 + 5 + 4 + 2)
-        self.assertEqual(len(errors['spelledMissed']), 26 ** 2 - 1 + 5 + 4)
-        self.assertEqual(errors['wordsSpelled'], ['us', 'stop', 'cat'])
-        self.assertEqual(errors['heldOutSpelled'], ['whip'])
-        self.assertEqual((errors['words'], errors['spelled'], errors['heldOut']), (7, 26 ** 2 + 26 ** 3 - 2 + 4 + 5, 1))
+        self.assertEqual(len(errors['aloneDiffers']), 26 ** 2 - 1 + 5 + 3 + 5)
+        self.assertEqual(len(errors['spelledMissed']), 26 ** 2 - 1 + 5 + 3)
+        self.assertEqual(errors['wordsSpelled'], ['us', 'stop', 'cat', 'gif', 'whip'])
+        self.assertEqual(errors['readSpelled'], ['gif', 'json', 'whip'])
+        self.assertEqual(errors['heldOutSpelled'], ['yelp'])
+        self.assertEqual((errors['words'], errors['spelled'], errors['heldOut']), (11, 26 ** 2 + 26 ** 3 - 3 + 3 + 5, 1))
 
         # No held-out words
         result['heldOut'] = []

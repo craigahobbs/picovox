@@ -159,22 +159,33 @@ class TestReadings(unittest.TestCase):
     def test_measure_key(self):
         settings = ctc_fixtures.tts_settings()
         clips = [{'id': 'a'}, {'id': 'b'}]
+        words = {'read': DICTIONARY['read'], 'use': DICTIONARY['use']}
+        patch = unittest.mock.patch.object(measure, 'measured_words', side_effect=lambda: (dict(words), {}))
+        patch.start()
+        self.addCleanup(patch.stop)
         key = measure.measure_key(settings, clips)
         self.assertEqual(len(key), 12)
         self.assertEqual(measure.measure_key(settings, clips), key)
-        # The settings, the clips (a bigger corpus), the aligner, the checks, and the front end, the dictionary, and the spec
+        # The settings, the clips (a bigger corpus), the aligner, the checks, the measured words, and the front end and
+        # the dictionary
         with unittest.mock.patch.object(measure, 'NEIGHBOR_SECONDS', 0.5):
             self.assertNotEqual(measure.measure_key(settings, clips), key)
         self.assertNotEqual(measure.measure_key(settings, clips + [{'id': 'c'}]), key)
         with unittest.mock.patch.object(tts, 'aligner_key', return_value='new'):
             self.assertNotEqual(measure.measure_key(settings, clips), key)
         self.assertNotEqual(measure.measure_key(dict(settings, checks={}), clips), key)
+        with unittest.mock.patch.dict(words, {'wound': [['W UW1 N D'], ['W AW1 N D']]}):
+            self.assertNotEqual(measure.measure_key(settings, clips), key)
         self.assertIn(corpora.CMUDICT_PATH, tts.code_files('readings'))
-        for name in ('g2pModel.js', 'context-labels.json', 'readings.py', 'frontend.py'):
-            with unittest.mock.patch.object(tts, 'file_key', side_effect=lambda path, end=name: 'z' if path.endswith(end) else 'y'):
-                changed = measure.measure_key(settings, clips)
-            with unittest.mock.patch.object(tts, 'file_key', return_value='y'):
-                self.assertNotEqual(changed, measure.measure_key(settings, clips), name)
+        self.assertIn(readings.SPEC_PATH, tts.code_files('readings'))
+
+        def file_keys(name):
+            with unittest.mock.patch.object(tts, 'file_key', side_effect=lambda path: 'z' if path.endswith(name) else 'y'):
+                return measure.measure_key(settings, clips)
+        for name in ('g2pModel.js', 'readings.py', 'frontend.py'):
+            self.assertNotEqual(file_keys(name), file_keys('none'), name)
+        # (the spec's other parts - its seeds, collocations, and tag mappings - measure nothing again)
+        self.assertEqual(file_keys('context-labels.json'), file_keys('none'))
 
     def test_word_times(self):
         record = record_of(['<bos>', 'R', 'EH1', 'D', '_', '<comma>', 'L', 'IY1', 'D', '<period>'])
@@ -321,7 +332,7 @@ class TestReadings(unittest.TestCase):
         self.assertEqual([(record['text'], [(token['word'], token['frontEnd'], token['vote'], token['reading'])
                                             for token in record['tokens']])
                           for record in measured], [
-            ('I read the lead, we went home.', [('read', 1, 0, 0), ('lead', 0, 0, 0)]),
+            ('I read the lead, we went home.', [('read', 1, 0, 0), ('lead', 1, 0, 0)]),
             ('The cats use a record, the best went home.', [('use', 1, 0, 0)]),
             ('I read the use.', [('read', 1, 0, 0), ('use', 0, 0, 0)])
         ])
@@ -329,7 +340,7 @@ class TestReadings(unittest.TestCase):
         self.assertEqual(measured[2]['voice'], 'Harper')
 
         # The voice's tokens take the CTC readings that differ from the front end's
-        self.assertEqual(overrides, {measured[0]['id']: {'1': 'R IY1 D'}, measured[1]['id']: {'2': 'Y UW1 S'},
+        self.assertEqual(overrides, {measured[0]['id']: {'1': 'R IY1 D', '3': 'L EH1 D'}, measured[1]['id']: {'2': 'Y UW1 S'},
                                      measured[2]['id']: {'1': 'R IY1 D'}})
 
     def test_main_module(self):

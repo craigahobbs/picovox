@@ -8,7 +8,7 @@
      "VBN"
     ],
     "R IY1 D": [
-     "VB<to|will|would|shall|should|can|could|may|might|must|do|does|did|not|let|please|cannot|don't|didn't|won't|can't|couldn't|wouldn't|shouldn't|me|him|them|us|^"
+     "VB<!i|we|you|they|he|she|it|who|ever"
     ]
    }
   },
@@ -304,12 +304,7 @@
    }
   },
   "invalid": {
-   "family": "stress",
-   "tags": {
-    "IH2 N V AE1 L AH0 D": [
-     "JJ"
-    ]
-   }
+   "family": "stress"
   },
   "upset": {
    "family": "stress",
@@ -612,7 +607,39 @@
     "Enable read aloud in the toolbar.",
     "Find read aloud under the view menu.",
     "Stop read aloud with the pause key.",
-    "Run read aloud on the whole book."
+    "Run read aloud on the whole book.",
+    "Always read the label before you take a pill.",
+    "Always read the instructions from start to finish.",
+    "Always read your contract before you sign.",
+    "Always read a question twice before you answer.",
+    "Never read in poor light.",
+    "Never read the last chapter first.",
+    "Never read another person's mail.",
+    "First read the whole chapter, then take notes.",
+    "Now read the second line again.",
+    "Then read it back to me slowly.",
+    "Just read the first page for now.",
+    "Carefully read every clause of the lease.",
+    "Please always read the safety notes.",
+    "Remember to always read the fine print.",
+    "You should always read the manual first.",
+    "Also read the footnotes on each page.",
+    "Simply read the numbers off the dial.",
+    "Before you begin, always read all the steps.",
+    "Kids, never read with the lamp off.",
+    "Do always read the warnings on the box.",
+    "Never read a letter that is not yours.",
+    "Never read your own reviews.",
+    "Never read a map while you drive.",
+    "Never read an email in anger.",
+    "Never read on the stairs.",
+    "Always read a lease twice.",
+    "Always read your notes again at night.",
+    "Always read an offer in full.",
+    "Always read both sides of the page.",
+    "Always read aloud what you have written.",
+    "Children, always read the question first.",
+    "Above all, never read ahead of the class."
    ]
   },
   {
@@ -628,7 +655,31 @@
     "Books read aloud by actors sell well.",
     "The will had been read aloud to the family.",
     "Sermons read aloud in the hall drew crowds.",
-    "His speech, read aloud by an aide, was brief."
+    "His speech, read aloud by an aide, was brief.",
+    "He always read the paper before he left for work.",
+    "She never read the letters he sent.",
+    "My father always read aloud after supper.",
+    "The old man never read anything but the almanac.",
+    "She had always read the ending first.",
+    "He had never read a line of it.",
+    "It was the first book she ever read.",
+    "Tom just read it and shrugged.",
+    "She then read the telegram aloud.",
+    "He first read the note, then burned it.",
+    "The clerk carefully read each name.",
+    "Nobody ever read the notices on the door.",
+    "Grandfather always read the paper at breakfast.",
+    "The teacher always read the last line twice.",
+    "Mary always read with a pencil in her hand.",
+    "The captain never read his orders twice.",
+    "Her sister never read novels.",
+    "Our neighbor always read on the porch.",
+    "His wife always read the letters first.",
+    "The old priest never read a newspaper.",
+    "Aunt Jane always read us a chapter after tea.",
+    "The doctor never read the reports himself.",
+    "Father always read to us on Sundays.",
+    "The boy never read a word of it."
    ]
   },
   {
@@ -1384,7 +1435,23 @@
     "His argument is invalid.",
     "The court found the contract invalid.",
     "The old passport was now invalid.",
-    "Such a promise is invalid in law."
+    "Such a promise is invalid in law.",
+    "An invalid passcode locks the account.",
+    "The form rejects an invalid date.",
+    "The server returned an invalid response.",
+    "An invalid address will bounce the mail.",
+    "That is an invalid argument.",
+    "The invalid ballot was set aside.",
+    "He was fined for an invalid license.",
+    "The clerk refused the invalid coupon.",
+    "An invalid entry turns the box red.",
+    "The judge threw out the invalid claim.",
+    "An invalid signature voids the check.",
+    "Invalid input, please try again.",
+    "The file has an invalid format.",
+    "The invalid ballots were not counted.",
+    "They rejected the invalid request.",
+    "The program stops on an invalid command."
    ]
   },
   {

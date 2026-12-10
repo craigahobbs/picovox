@@ -32,7 +32,7 @@ import time
 
 from . import RECIPE_PATH, read_json, tts
 from .tts import log
-from .readings import CLOSED_CLASS, base, measured_words, read_variants, reading_of, token_words, word_class
+from .readings import CLOSED_CLASS, SPEC_PATH, base, measured_words, read_variants, reading_of, token_words, word_class
 
 
 # The context of a word - its neighbors' phones when at most NEIGHBOR_SECONDS long, else PAD seconds of the audio; the
@@ -54,14 +54,17 @@ CTC_PARTNERS = {'IY': 'EH', 'EH': 'IY', 'IH': 'AY', 'AY': 'IH', 'AE': 'EY', 'EY'
 
 # The measurement's key (another key measures again) - a hash of what the readings depend on: the method's settings,
 # the clips (the selection's with audio) and their alignment (the aligner and the checks, and the front end), and the
-# measured words (the dictionary, the context labels' spec, and readings.py) - code_files('readings') is the front end
-# with the G2P module, the dictionary, and the spec. (Not the alignments themselves: the clips realigned with the
-# measured readings their tokens take are the measurement's own outcome.)
+# measured words with their readings (the dictionary's and the context labels' spec's, by readings.py) -
+# code_files('readings') is the front end with the G2P module, and the dictionary. Of the spec, the measured words
+# alone: its seed sentences, collocations, and tag mappings label the context network's examples - an edit of one
+# measures nothing again. (Not the alignments themselves: the clips realigned with the measured readings their tokens
+# take are the measurement's own outcome.)
 def measure_key(settings, clips):
     from . import ctc  # pylint: disable=import-outside-toplevel
     basis = {'settings': [ctc.VOTE_MARGIN, NEIGHBOR_SECONDS, PAD, CONTROL_WORDS, CONTROL_TOKENS, CTC_PARTNERS, METHODS],
-             'aligner': tts.aligner_key(), 'checks': settings['checks'], 'clips': [clip['id'] for clip in clips]}
-    return tts.inputs_key(basis, tts.code_files('readings'))
+             'aligner': tts.aligner_key(), 'checks': settings['checks'], 'clips': [clip['id'] for clip in clips],
+             'words': measured_words()[0]}
+    return tts.inputs_key(basis, [path for path in tts.code_files('readings') if path != SPEC_PATH])
 
 
 # A clip's words with their times - [(phones, start, end, labels)] from its alignment record (its phones' labels in
