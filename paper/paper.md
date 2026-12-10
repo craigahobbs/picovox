@@ -1014,6 +1014,118 @@ more word in 1,500), and 96 units, 2.0.3's size, quadruples it. Six bits are the
 cheapest cut - 12% of the module for a quarter more of Wikipedia's error (one more word in 4,300) - and five are too
 few. The recipe stays at 128 units and 7 bits.
 
+### 9.14 A listener's reports: JSON, "Always READ", a cup, and A minor
+
+A listener reported four readings: "JSON" spelled out, "Always READ THE RECIPE COMPLETELY" with the past tense's
+"red", "1/2 C butter" with a letter for the cup, and "held A minor" with the article. Two were the front end's and two
+the networks', and looking for each one's cause turned into a review of the pronunciation training.
+
+**The front end.** A recipe's "C" or "c" after a number is cups where it can't be degrees: after a simple fraction
+("1/2 C butter", "1 1/2 c. sugar"), or after a whole number to 12 before a word that isn't a function word ("2 C
+flour" - not "180 C until done", "20 C in the shade", "2 C."). A fraction of a kitchen measure is read plainly - "one
+half cup butter", "one quarter teaspoon salt" - not "one half of a cup". A capital "A" after a word of its line is the
+letter's name ("held A minor", "vitamin A", "from A to B") where it isn't the article: not first in a sentence or
+after punctuation, not among words in capitals ("TELL US A STORY"), and not before a capitalized word (a title's
+article - "read A Tale of Two Cities") other than a note's ("in A Major"). Both are `lib/lexicon.js`'s, ported to the
+training's front end; no clip of the training speech changed its phones.
+
+**Acronyms said as words.** The spelled head (Section 9.12) spelled "JSON" alone among lowercase words. It wasn't the
+only one: of 158 acronyms said as words - chosen by hand among Wiktionary's words in capitals with a word's
+pronunciation and the common ones it lacks - the shipped head spelled 16 (CMOS, FLAC, FOIA, GIF, GNU, GUI, JIT, JPEG,
+LDAP, NOAA, QLED, SCSI, UEFA, WAV, XOR; JSON alone). Their labels were right - read, as every known word that isn't
+spelled - but they were a few among the 216,000 long words, each drawn two or three times in the reading stage, and
+by their letters they look like the 6,000 synthetic consonant strings that are spelled. They are now a list of their
+own (`train/data/g2p-capitals.json`'s `read`) and a sixteenth of each of the head's batches, and the 66 whose
+pronunciation the dictionary lacks or the network read another way have hand labels (JSON JH EY1 S AA2 N, SCSI S K
+AH1 Z IY0, GUI G UW1 IY0, YAML, POSIX). Retrained, the head spells none of the 158, with no spelled string read and
+180 of the 215,701 other words spelled (the first head: 182 of 210,037); the capitals regression set gained
+12 sentences of them (the shipped module read 2 of the 12).
+
+**"Always read".** The context network read every imperative after an adverb as the past tense - "Always read the
+label", "Never read in poor light", "First read the chapter" - in lowercase too. The cause was the labels' register:
+the tag mapping labeled a base-form "read" only after a listed word (to, will, can, please, a phrase's start), the
+books are novels - "he always read the paper" - and no seed sentence had an adverb. The measured readings decided the
+mapping: of the training speech's 139 tokens tagged a base form, 133 are "reed", and in the contexts the list left
+out, 23 of 26 (23 of 24 but after "I", a past tense the tagger calls a base form). The mapping is now every base form
+but after a subject pronoun or "ever", with 32 seed sentences of the imperative after an adverb and 24 of the past
+tense after one ("Her sister never read novels"). Over six seeds of the context network on the same labels, the
+report's sentence and "Never read a contract in a hurry", each wrong in all six before, are right in all six, and the
+context sentences rose from 57.7 of 61 to 59.5; the past tense after an adverb ("Her mother always read to her at
+bedtime") is wrong in two of six before and after.
+
+**Whose evidence to believe.** Looking at "read" token by token showed two of the labels' sources wrong in ways the
+pipeline didn't see. The training speech says the past tense "reed" after a noun subject - "The burgomaster read the
+note", "The countess read it", "The young man read Valentine's letter" - in 12 of 16 such tokens, while after "he" and
+"she" it is right in 19 of 20: for that word, grammar is the better witness. And scoring each word's tag mapping on its
+own hand-labeled seed sentences (871 sentences) separates the words: sow, use, excuse, desert, separate, and insult
+have none wrong (the part of speech decides them, and the tagger finds it); bass and row have none mapped (meaning
+decides them - only sentences teach them); and three have a mapping that is wrong on their hard cases - read (24 of
+145), invalid (7 of 18), and contract (26 of 40: the tagger calls the verb a noun after a plural - "the muscles
+contract", "metals contract in the cold"). "Invalid" was worse than its seeds showed: the books' 86 tokens tagged an
+adjective are the sick person nearly every time ("the invalid, who continued", "an invalid lady" - all 24 of a sample),
+and the mapping labeled 81 of them "not valid". That mapping is gone, with 16 seed sentences of the modern sense
+before a noun ("an invalid date", "the invalid ballot") in its place - right by its evidence, and not yet a gain that
+can be measured: over six seeds "her invalid mother" is wrong in two (one before), and of 24 fresh sentences of both
+senses the retrained module has 17 right, as the shipped one. Meaning decides the word ("an invalid aunt", "an invalid
+address"), and it has 34 sentences to learn it from. Contract's mapping is left: its wrong tokens are few among the
+books' 159 nouns, and a mapping can't yet ask for the tag before. The network's window isn't the limit:
+identical windows with different labels are 14 of read's 3,430 examples.
+
+**What moves between trainings.** The repository was trained from nothing - `downloads/` and `build/` empty, the
+training speech generated again (61 minutes) - with the recipe unchanged. The G2P network reproduced: every measure
+that doesn't involve the context network is the committed module's to the last digit, and the heteronym stage
+reproduced all 102 relabeled words. Over the corpus's 549,517 word tokens the retrained module differs from the
+committed one on 67 (0.012%), every one a heteronym's reading (read 10, row 7, bass 7, bows 6, use 4). The measurement
+is reproducible: measured a second time, all 8,815 clips' tokens had the same readings and votes. So what differs
+between two trainings is the new speech's readings and the context network's seed, and the seed is the larger part:
+
+| Context network, six seeds (the baseline's labels) | Context (of 61) | Probes (of 38) | Disagreement, held-out examples | Regression sentences |
+| --- | --- | --- | --- | --- |
+| Its own 4 teachers each (the recipe) | 57.8 (56-59) | 34.0 (32-37) | 2.3% | 4.4% |
+| The same 4 teachers, the network's seed alone | 57.8 (57-59) | 33.2 (30-35) | 2.4% | 4.3% |
+| The same 24 teachers | 58.2 (57-59) | 34.0 (31-36) | 2.0% | 4.1% |
+| 12 teachers, two sets | 57.7 (57-59) | 34.2 (33-36) | 2.1% | 4.2% |
+| The new labels, 12 teachers | 59.5 (58-61) | 33.7 (31-35) | 2.1% | 4.1% |
+
+(Disagreement is per pair of networks.) The spread is the network's own training, not its teachers': with the teachers
+held fixed it is as wide as with each network's own, and six times the teachers buy a tenth less - as Section 9.9
+found of eight. On the transfer windows themselves, where the network is trained toward the teachers, two networks of
+the same teachers disagree on 2.5% and of different teachers on 8.3%: what it was taught, it repeats. Two more
+settings, with the 24 teachers, moved nothing beyond that spread: the teachers' probabilities as the whole loss
+(57.7 and 33.7 of the two sets, 2.5% and 4.3% disagreement), and twice the steps (58.0 and 34.2, 2.0% and 3.5%). The
+remedy that follows is more to be taught - labels where trainings disagree on common text - not more teachers. And
+an unrelated label moves the thin words: the new labels with and without "invalid"'s change, the same seeds, differ
+on "The road winds through the hills" in three of six.
+
+**The G2P network's regularization.** Dropout (0.1 and 0.2), label smoothing (0.1), and a moving average of the weights
+were each tried on the full recipe. None is kept. After the first stage, dropout's held-out error was within the two
+seeds' spread (53.5-55.8% against 54.5% and 57.6%) at 12 and 27 times the book-token error; the moving average changed
+nothing. Label smoothing was the one effect - the monitoring WER 39.8% against 41.5% and 43.4% - and it cost the words
+the network must hold: book-token error 0.116% against 0.006%, 51 of the 10,000 most frequent words wrong against
+none. The network memorizes its dictionary, and a regularizer that stops it trades frequent words for rare ones.
+
+**Retrained.** One change besides the labels: the measured readings' key is now the measured words and their readings,
+not the labels' whole file, so an edit of a seed sentence or a mapping no longer measures the corpus again (ten
+minutes on the GPU).
+
+| | 2.0.7's module | Retrained |
+| --- | --- | --- |
+| Default sentences | 55 of 55 | 54 ("her invalid mother") |
+| Context sentences (3 added) | 58 of 61 | 61 |
+| Probes | 34 of 38 | 32 |
+| Names | 81 of 86 | 81 |
+| Acronyms spelled, words in capitals read (12 added) | 47 of 47, 44 of 54 | 47, 54 |
+| Acronyms said as words found spelled | 16 of 158 | 0 |
+| Book-token error, top-10K words wrong | 0.007%, 0 | 0.007%, 1 |
+| Wikipedia-token error (distinct words) | 0.085% (634) | 0.105% (712) |
+| Monitoring and held-out WER | 42.62%, 58.53% | 42.62%, 58.13% |
+| Held-out measured readings, 10 folds (read and lives) | 87.7% (the baseline retrain) | 88.3% |
+| Module | 787,624 bytes (595,724 gzipped) | 787,814 (595,901) |
+
+The 66 pronunciations cost what Section 9.11 measured of one: the network is full, and the retrained one has 78 more
+of Wikipedia's rare words wrong (contraceptives, altepetl, tlatoani - a reduced vowel or a stress) and one of the
+10,000 most frequent (remembrances, R IY0 for R IH0), within the gate's tolerances.
+
 ## 10. Reproducible training: `make train`
 
 ### 10.1 One recipe, one command

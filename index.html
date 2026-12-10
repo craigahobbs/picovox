@@ -343,7 +343,9 @@ seconds, or 0.4 before a paragraph (so the text's first sentence starts with one
 1972 as &quot;nineteen seventy-two&quot;; ordinals, 1st; decades, 1970s; percentages; money, $1.50, $5 million, and $135.0B;
 times, 10:30 a.m.; simple fractions, 3/4 as &quot;three quarters&quot;), units after a number (5 km as &quot;five kilometers&quot;, 93,000 sq mi, 90 km/h,
 240,000 km2, −5 °C, 996 KB, 2 Tbsp; &quot;3 in&quot; as &quot;three inches&quot; where &quot;in&quot; can't be the word - &quot;3 in the morning&quot; - and
-&quot;1/4 in.&quot; as &quot;one quarter of an inch&quot;, its period not ending the sentence), common symbols (&amp;,
+&quot;1/4 in.&quot; as &quot;one quarter of an inch&quot;, its period not ending the sentence; a recipe's &quot;C&quot; or &quot;c&quot; as cups where it can't
+be degrees - after a fraction, &quot;1/2 C butter&quot; as &quot;one half cup butter&quot;, or after a whole number to 12 before an
+ingredient, &quot;2 C flour&quot; - not &quot;180 C&quot; or &quot;20 C in the shade&quot;), common symbols (&amp;,
 +, =, ×), common abbreviations, ellipses, and Roman numerals (Chapter IV, World War II) are spoken as words, and
 a dash (an em or en dash, a hyphen with spaces around it, or a double hyphen) and an aside's parentheses pause as a
 comma does - a comma's pause at most 0.3 seconds. A camel-cased word is its parts (JavaScript as &quot;Java Script&quot;, iPhone, XMLHttp). An initial (Dr. A. B. Jones) or a
@@ -1143,16 +1145,17 @@ the shipped module's score when it was added (63/73), so it can only go up.</p>
 <p>The probes (kind <code>probe</code> in <code>train/data/heteronyms-test.json</code>): both readings of the context network's thin words -
 polish, contract, winds, bass, minute, and invalid - in 38 sentences written apart from the labels' seeds and
 collocations, so the context set's few sentences aren't the only measure of how the network generalizes (the regression
-set's sentences, the probes too, are never training examples). 1.6.8's module scores 26 of 38, 2.0's 34, 2.0.1's 32, 2.0.3's 29, 2.0.4's 33; the minimum is
+set's sentences, the probes too, are never training examples). 1.6.8's module scores 26 of 38, 2.0's 34, 2.0.1's 32, 2.0.3's 29, 2.0.4's 33, 2.0.7's 34, 2.0.8's 32; the minimum is
 0.7, a guard against a collapse below the seeds' spread (the context network's seed alone moves the thin words' readings - four
 seeds on the same labels scored 29 to 34), and make train's check doesn't compare the probes with the committed module's (the
 recipe's <code>heteronymKindDrop</code> has no drop for them - two draws of that spread differ by more than the other kinds' 2).
 Nor the context set (2026-11-11): its draws on one recipe in two days, the labels a few examples apart, were 52, 51, 54,
-51, and 50 of 54 - against a committed 54, a drop of 2 failed half of them; its minimum (0.85, 46 of 54) is its guard.</p>
-<p>The capitals regression set (<code>train/data/capitals-test.json</code>, kinds <code>acronym</code> and <code>shouted</code>): 42 sentences with a word
-in capitals that is spelled (AI, TOC, FBI, HTTPS - the letters' names) and 42 with one that is read (an emphasized word</p>
+51, and 50 of 54 - against a committed 54, a drop of 2 failed half of them; its minimum (0.85, 46 of 54) is its guard.
+On 2026-12-10's labels and 61 sentences, six seeds scored 58 to 61 (the paper's Section 9.14).</p>
+<p>The capitals regression set (<code>train/data/capitals-test.json</code>, kinds <code>acronym</code> and <code>shouted</code>): 47 sentences with a word
+in capitals that is spelled (AI, TOC, FBI, HTTPS - the letters' names) and 54 with one that is read (an emphasized word</p>
 <ul>
-<li>NOT, NEVER; a heading - THE END; an acronym said as a word - NASA, UNESCO). Their minimums are 0.9 and 0.95 (see
+<li>NOT, NEVER; a heading - THE END; an acronym said as a word - NASA, UNESCO, JSON, GIF). Their minimums are 0.9 and 0.95 (see
 <a href="#words-in-capitals">Words in capitals</a>).</li>
 </ul>
 <h3>Heteronyms</h3>
@@ -1198,7 +1201,8 @@ voicing vote measured - the voice's reading, heard in the audio); part-of-speech
 (spaCy, training time only - <code>train/requirements.txt</code>), mapped to readings only for words whose mapping agrees with the
 measured readings on 95% of 10 or more tokens (a stress-pair or other family word of too few, by its family's mapping
 on 200 or more); and hand-written seed sentences and reviewed collocations for the readings the tags can't separate
-(lead the metal, bass, bow, row, does the deer, house the verb) and the pairs the audio doesn't validate - a
+(lead the metal, bass, bow, row, does the deer, house the verb; &quot;read&quot; after an adverb - the imperative &quot;Always read
+the label&quot;, the past &quot;He always read the paper&quot;) and the pairs the audio doesn't validate - a
 collocation's token is its example, not a measured one, and the corpus's disagreements with the collocations (the TTS
 model's own reading errors) are reported. Two books and the regression set's sentences are held out - every source's
 examples of them, the book the independent unit - and the held-out accuracy gate (<code>picovox_train.context folds</code>)
@@ -1215,7 +1219,10 @@ lowercase or capitalized word is never asked, and a word in capitals with an -s 
 capitals - spelled, its last letter takes the -s (the network's &quot;o's&quot;, &quot;m's&quot;). An initial - a capital letter with its
 period (&quot;Dr. A. B. Jones&quot;) - is its letter's name too, as a dotted abbreviation's letters are (&quot;the U.S.&quot;, &quot;a Ph.D.&quot;),
 and their periods don't end a phrase; the sentence splitter (<code>lib/sentences.js</code>) ends a sentence at one only before a
-word that starts a sentence, or after the pronoun (&quot;said I.&quot;).</p>
+word that starts a sentence, or after the pronoun (&quot;said I.&quot;). A capital &quot;A&quot; after a word of its line is its letter's
+name as well - a note, a grade, a label: &quot;held A minor&quot;, &quot;vitamin A&quot;, &quot;from A to B&quot; - where it isn't the article: not
+first in a sentence or after punctuation, not in a shout (&quot;TELL US A STORY&quot;), and not before a capitalized word (a
+title's article - &quot;read A Tale of Two Cities&quot;) other than a note's (&quot;in A Major&quot;).</p>
 <p>The head's labels (<code>picovox_train/spelled.py</code>, the recipe's <code>context.g2p.spelled</code>) are of letter strings, from the
 G2P's own data: every string of two or three letters (18,252) - read when it is a common word (in the books 20 times
 for two letters, once for three), unless the dictionary's first pronunciation spells it (TV), and otherwise spelled;
@@ -1226,7 +1233,11 @@ beside a word in capitals; alone, the same - but four common words that, alone i
 CO: <code>train/data/g2p-capitals.json</code> - in capitals with no neighbor in capitals in a twentieth of 999 Wikipedia articles
 or more, at 20 times their rate in the books), and three by hand (SEC, IDE, ROI), are spelled. The file's other evidence is Wiktionary's: its 96 words in
 capitals pronounced as their letters (UCLA) are spelled, but a common word of two or three letters (PIE) - and eight
-the head read as words, by hand (COPD, ACLU, NYSE). The labels'
+the head read as words, by hand (COPD, ACLU, NYSE). And its <code>read</code> list is the other side: 158 acronyms said as words
+(JSON, GIF, JPEG, NASA, SCSI, POSIX, YAML), read in both places - by their letters alone many look spelled, and among
+the 230,000 long words the head saw each a few times in a training, so they are a batch group of their own (a
+sixteenth of each batch); those the dictionary lacks, or pronounces another way, have hand pronunciations in
+<code>train/data/g2p-books.json</code> (66 - JSON &quot;JAY-sawn&quot;, SCSI &quot;scuzzy&quot;, GUI &quot;gooey&quot;). The labels'
 word counts are the 128 books' alone: Wikipedia writes its acronyms in capitals, and by its lowercased counts &quot;AI&quot; and
 &quot;GPS&quot; are common words. The head trains in the
 G2P's reading stage on its own batches, and - the encoder frozen there, its gradient clipped alone - changes nothing
@@ -1234,7 +1245,10 @@ else: a module trained with it is the module trained without it, weight for weig
 <p>The trained head (2026-11-11) finds none of the 23,202 spelled strings read and 182 of the 210,037 words spelled
 (0.1% - &quot;clio&quot;, &quot;aeon&quot;, &quot;angst&quot;: rare four- and five-letter words), and 6 of 1,461 monitoring-set words it never saw
 (0.4%). On the capitals regression set it spells all 42 acronyms (the module without a head 27 - those the G2P spells
-in any case) and reads all 42 shouted words. What it can't know: an acronym that looks like a word and is in no
+in any case) and reads all 42 shouted words. Retrained with the <code>read</code> list (2026-12-10 - the paper's Section 9.14): none
+of the 23,210 spelled strings read, 180 of the 215,701 words spelled, 4 of 1,457 monitoring-set words, and none of
+the 158 acronyms said as words spelled (2.0.7's head spelled 16 of them - JSON, GIF, JPEG, SCSI); on the regression
+set, all 47 acronyms and all 54 shouted words (2.0.7's module read 44 of the 54). What it can't know: an acronym that looks like a word and is in no
 dictionary or list, and a common word that is also an acronym beyond its four - &quot;WHO&quot; and &quot;IT&quot; are read.</p>
 <h2>The training speech</h2>
 <p>The voice network's training speech isn't downloaded - make train makes it: <code>picovox_train/tts.py</code> has a local TTS
@@ -1272,7 +1286,11 @@ clipped at full scale or with a phone of no frames.</li>
 </ul>
 <p>The corpus is cached in <code>downloads/tts/&lt;model&gt;-&lt;digest&gt;/</code> - the selection, the clips (<code>wav/&lt;voice&gt;/&lt;id&gt;.wav</code>), their
 alignments, and the measured readings - so it is generated once: with it there, make train needs no Ollama, and the
-tts-corpus and tts-readings stages take a minute. A clip's id is a hash of its engine voice and text, so a bigger corpus
+tts-corpus and tts-readings stages take a minute. (The readings are measured again - ten minutes on the GPU - when
+what they depend on changes: the clips, the aligner, the front end with its G2P module, or the measured words and
+their readings. An edit of the context labels' seed sentences, collocations, or tag mappings isn't one - they label
+the context network's examples - and a second measurement of the same clips gave every token the same reading.) A
+clip's id is a hash of its engine voice and text, so a bigger corpus
 or another selection only adds clips. <code>make clean</code> keeps it; <code>make superclean</code> removes it with the rest of
 <code>downloads/</code> (about 10 GB in all) - and since the engine isn't deterministic, a corpus generated again is new speech, and make
 train no longer reproduces the committed voice model.</p>
