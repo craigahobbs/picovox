@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.0.8 (2026-12-10)
+
+- [218451e](https://github.com/craigahobbs/picovox/commit/218451e) - reading: an acronym said as a word is read, not spelled - "JSON" is "JAY-sawn" (2.0.7 said "J S O N" where it stood among lowercase words), and "GIF", "JPEG", "SCSI" ("scuzzy"), "GUI" ("gooey"), "NOAA", "UEFA", "CMOS", "FLAC", "WAV", "XOR", "LDAP", "FOIA", "QLED", and "JIT" (2.0.7 spelled all of them): 158 such acronyms are labeled read in the G2P's training, 66 with hand pronunciations ("YAML", "POSIX", "WYSIWYG"); the capitals regression set's words read are 54 of 54 (2.0.7: 44)
+
+- [218451e](https://github.com/craigahobbs/picovox/commit/218451e) - reading: "read" after an adverb in an instruction is the present ("Always READ THE RECIPE COMPLETELY", "Never read a contract in a hurry", "First read the chapter" - 2.0.7 read the past tense, "red"); the context regression sentences are 61 of 61 (2.0.7: 58)
+
+- [218451e](https://github.com/craigahobbs/picovox/commit/218451e) - reading: "C" after a number in a recipe is cups ("1/2 C butter" is "one half cup butter", "2 C flour" - 2.0.7 read the letter; "180 C until done" is still not cups), and a fraction of a kitchen measure is read plainly ("1/4 tsp salt" is "one quarter teaspoon salt")
+
+- [218451e](https://github.com/craigahobbs/picovox/commit/218451e) - reading: a capital "A" after a word is the letter's name, not the article ("held A minor", "vitamin A", "from A to B" - 2.0.7 said "uh"; a sentence's first word, words in capitals, and a title's article - "read A Tale of Two Cities" - are the article still)
+
+- [218451e](https://github.com/craigahobbs/picovox/commit/218451e) - pronunciation: the G2P network is retrained from regenerated training speech (the paper's Section 9.14 reviews the training): the books' words mispronounced 0.007% (2.0.7: 0.007%) and Wikipedia's 0.105% (0.085% - the acronyms' pronunciations displaced rare words), held-out words' error 58.1% (58.5%); "her invalid mother" reads "in-VAL-id" in this training (the regression set's default sentences 54 of 55, 2.0.7's 55), and the probes are 32 of 38 (34)
+
 ## 2.0.7 (2026-12-08)
 
 - [2769b16](https://github.com/craigahobbs/picovox/commit/2769b16) - pronunciation: the G2P network is retrained with the author's documentation in its weights - the READMEs, docs, and papers MarkdownUp reads aloud - and hand labels of its most frequent unlabeled words: "Pythonic" (2.0.6 read pih-THON-ic), "README" (2.0.6: "redm"), "JSON", "npm", "gzip", "eslint", "picovox", and lowercase "javascript" among them; of the documentation's labeled words 0.01% are mispronounced (2.0.6: 0.99%), the books' 0.007% (0.008%) and Wikipedia's 0.084% (0.090%); words in no training text a little worse (the held-out words' error 58.6%, 2.0.6's 55.4% - the recipe's seeds range from 57.6% to 58.8%)
