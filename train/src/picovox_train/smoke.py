@@ -10,7 +10,8 @@ directory, each checked to finish and write its outputs:
 
 - g2p - picovox_train.g2p train (each stage 3 steps)
 - context - picovox_train.context train-g2p and train-context (3 steps; one teacher, every fold of the cross-validation)
-  and export, from the g2p stage (when build/train/context has the context labels - picovox_train.contextlabels)
+  and export, from the g2p stage (when build/train/context has the context labels - picovox_train.contextlabels); and
+  picovox_train.contextcheck seeds (two networks of 3 steps, two teachers) and list (the books' first 2,000 records)
 - data - picovox_train.tts build --out on a few clips of the training speech (when its corpus is generated and aligned -
   picovox_train.tts generate, align; the smoke test never runs the engine)
 - voice - picovox_train.trainmulti stage A (3 steps), then stage B from it (the critic)
@@ -62,12 +63,13 @@ def main(argv=None):
         return ok
 
     stages = args.only.split(',')
+    # The context labels, if make train built them (picovox_train.contextlabels - build/train/context)
+    labels_dir = os.path.join(ROOT, 'build', 'train', 'context')
+    labels = os.path.join(labels_dir, 'labels.json')
     if 'g2p' in stages:
         g2p_dir = os.path.join(out, 'g2p')
         if run('g2p-train', ['picovox_train.g2p', 'train', '--out', g2p_dir, '--steps', '3'], [os.path.join(g2p_dir, 'done.json')]):
-            # The heteronym models (context.py) on the context labels, if make train built them (picovox_train.contextlabels -
-            # its TRAIN_DIR's default, build/train/context)
-            labels = os.path.join(ROOT, 'build', 'train', 'context', 'labels.json')
+            # The heteronym models (context.py) on the context labels
             if 'context' in stages and os.path.exists(labels):
                 g2p_checkpoint, context_checkpoint = os.path.join(out, 'context-g2p.pt'), os.path.join(out, 'context.pt')
                 if run('context-g2p', ['picovox_train.context', 'train-g2p', '--labels', labels, '--init',
@@ -78,6 +80,17 @@ def main(argv=None):
                                               '{"steps": 3, "quantSteps": 2, "teachers": 1}', '-j', '2'], [context_checkpoint]):
                     run('context-export', ['picovox_train.context', 'export', '--g2p', g2p_checkpoint, '--context', context_checkpoint,
                                            '--out', os.path.join(out, 'g2pModel.js')], [os.path.join(out, 'g2pModel.js')])
+
+    # The context labels' checks (contextcheck.py) - the seed check (two networks) and the labeling list (the books' first
+    # records), on the same two teachers
+    if 'context' in stages and os.path.exists(labels):
+        work, settings = os.path.join(out, 'context-check'), '{"steps": 3, "quantSteps": 2}'
+        if run('context-seeds', ['picovox_train.contextcheck', 'seeds', '--labels', labels, '--work', work, '--out',
+                                 os.path.join(out, 'context-seeds.json'), '--seeds', '2', '--teachers', '2', '--settings', settings,
+                                 '-j', '2'], [os.path.join(out, 'context-seeds.json')]):
+            run('context-list', ['picovox_train.contextcheck', 'list', '--dir', labels_dir, '--work', work, '--out',
+                                 os.path.join(out, 'context-list.json'), '--report', os.path.join(out, 'context-list.md'),
+                                 '--teachers', '2', '--settings', settings, '--paragraphs', '2000'], [os.path.join(out, 'context-list.md')])
 
     # The training data - a few clips of the corpus (if generated and aligned)
     if 'data' in stages and os.path.exists(os.path.join(tts.corpus_dir(tts.load_settings()), 'alignments.jsonl')):

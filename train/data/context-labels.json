@@ -315,9 +315,19 @@
    }
   }
  },
- "exclude": [],
+ "exclude": [
+  "effect"
+ ],
  "collocations": {
   "lead": [
+   [
+    "\\b(follow(ed|ing|s)?|take|takes|took|taken|taking) the lead\\b",
+    "L IY1 D"
+   ],
+   [
+    "\\b(cast|casting|heave|heaving|hove) the lead\\b",
+    "L EH1 D"
+   ],
    [
     "\\blead (pipes?|pencils?|weights?|bullets?|shot|mines?|poisoning|roofs?|coffin|soldiers?|sinkers?|plummet|line)\\b",
     "L EH1 D"
@@ -387,6 +397,18 @@
   ],
   "bass": [
    [
+    "\\bbass (vocalist|roar|mutter|laughter|lines?|solo|register)\\b",
+    "B EY1 S"
+   ],
+   [
+    "\\b(fine|heavy|powerful|guttural|principal) bass\\b",
+    "B EY1 S"
+   ],
+   [
+    "\\b(bottles? of bass|the bass rock)\\b",
+    "B AE1 S"
+   ],
+   [
     "\\bbass (voice|viol|drum|notes?|part|singer|clef|strings?|fiddle|tones?)\\b",
     "B EY1 S"
    ],
@@ -408,6 +430,14 @@
    ]
   ],
   "row": [
+   [
+    "\\b(a|the|one|each|every|first|second|front|back|top|bottom|long|double|single|same|next|last) row of\\b",
+    "R OW1"
+   ],
+   [
+    "\\b(in a|the front|the back|front|back) row\\b",
+    "R OW1"
+   ],
    [
     "\\b(had|kick(ed)? up|making|make|made|having) (a |such a |an awful |a dreadful |a terrible |a fearful |a great )?row\\b(?! of)",
     "R AW1"
@@ -489,6 +519,24 @@
    [
     "\\b(an|the|poor|her|his|my|their|our|your|old|confirmed|chronic|helpless|sick|aged) invalid (mother|father|wife|husband|sister|brother|aunt|uncle|daughter|son|child|girl|boy|lady|gentleman|woman|man|chair|cousin|friend|master|mistress|grandmother|grandfather)\\b",
     "IH1 N V AH0 L AH0 D"
+   ]
+  ],
+  "project": [
+   [
+    "\\bproject gutenberg\\b",
+    "P R AA1 JH EH0 K T"
+   ]
+  ],
+  "increase": [
+   [
+    "\\bincrease and multiply\\b",
+    "IH2 N K R IY1 S"
+   ]
+  ],
+  "transport": [
+   [
+    "\\btransport (corps|company|service|ships?)\\b",
+    "T R AE1 N S P AO0 R T"
    ]
   ]
  },

@@ -279,8 +279,9 @@ $(TRAIN_DIR)/g2p-network.done: train/data/train.json train/data/g2p-words.json t
 	touch $@
 
 $(TRAIN_DIR)/context-labels.done: $(TRAIN_DIR)/tts-readings.done train/data/train.json train/data/books.json train/data/context-labels.json \
+		train/data/context-sentences.json \
 		train/data/g2p-fixes.json train/data/g2p-books.json train/data/g2p-relabel.json \
-		train/data/heteronyms-test.json | build/venv-train.build $(if $(G2P_STANDALONE),,$(TRAIN_DIR)/data-tts.done)
+		train/data/heteronyms-test.json train/data/heteronyms-exam.json | build/venv-train.build $(if $(G2P_STANDALONE),,$(TRAIN_DIR)/data-tts.done)
 	@$(STAGE) start
 	$(STAGE) -- $(BESIDE) $(TRAIN_PYTHON) -m picovox_train.contextlabels books
 	$(STAGE) -- $(BESIDE) $(TRAIN_PYTHON) -m picovox_train.contextlabels aligned --out $(TRAIN_DIR)/context

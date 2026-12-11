@@ -544,16 +544,23 @@ def run_tasks(function, tasks, jobs):
     return [function(task) for task in tasks]
 
 
-def train_student(labels, fold, settings, log, states):
-    """The context network trained on a fold's labels toward the teachers' mean probabilities (teachers' states - none,
-    the plain training) - the model"""
+# The teachers' networks of their states (teacher_task's)
+def build_teachers(states, settings):
     settings = {**CONTEXT_SETTINGS, **settings}
     teachers = []
     for state in states:
         teacher = build_context(settings)
         teacher.load_state_dict(state)
         teachers.append(teacher)
-    return train_context(labels, settings, lambda text: log_line(log, f'{fold_prefix(fold)}{text}'), teachers)
+    return teachers
+
+
+def train_student(labels, fold, settings, log, states, prefix=None):
+    """The context network trained on a fold's labels toward the teachers' mean probabilities (teachers' states - none,
+    the plain training) - the model (its log lines' prefix the fold's, unless given)"""
+    settings = {**CONTEXT_SETTINGS, **settings}
+    prefix = fold_prefix(fold) if prefix is None else prefix
+    return train_context(labels, settings, lambda text: log_line(log, f'{prefix}{text}'), build_teachers(states, settings))
 
 
 def evaluate_context(slot_of, labels):

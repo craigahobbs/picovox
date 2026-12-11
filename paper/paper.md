@@ -1126,6 +1126,139 @@ The 66 pronunciations cost what Section 9.11 measured of one: the network is ful
 of Wikipedia's rare words wrong (contraceptives, altepetl, tlatoani - a reduced vowel or a stress) and one of the
 10,000 most frequent (remembrances, R IY0 for R IH0), within the gate's tolerances.
 
+### 9.15 An exam, written sentences, and the words the voices say otherwise
+
+Section 9.14 ended on two questions: what the heteronyms' context network gets wrong beyond the sentences listeners
+happened to report, and whether its design or its labels limit it. This section answers both by measurement, and adds a
+kind of report the pronunciations' checks could not see - a word whose phones are the dictionary's and that still sounds
+wrong.
+
+**An exam.** The regression sentences (154: defaults, contexts, probes) grew out of reports and fixes, so they measure
+the reports. The exam (`train/data/heteronyms-exam.json`) is 1,279 sentences, eight for each reading of 82 heteronyms,
+written for the reading by one model that never saw the network or its labels and labeled blind by another, from the
+sentence alone (of 1,304 written, the 25 the labelers read otherwise or weren't sure of were dropped). Each is marked by
+what decides it - grammar (1,172) or meaning (107, "bass", "bow", "tear") - and by where its clue is: within the
+network's three items each side (955, near) or beyond (324, far). Its sentences' windows are held out of every label,
+and it is never edited for a report: it is the fixed measure a fix is judged on. 2.0.8's module reads 1,091 of them
+(85.3%); six seeds of its labels average 84.5% (standard deviation 0.75 points) - near 89.6%, far 69.5%, grammar 85.8%,
+meaning 70.3% - with 79 sentences wrong in every seed.
+
+**The design, on the exam.** Plain networks (no teachers), four seeds each, one fold:
+
+| Network | Exam | Near | Far | Meaning |
+| --- | --- | --- | --- | --- |
+| 1 item each side | 83.4% | 88.5% | 68.5% | 62.9% |
+| 2 | 83.8% | 88.6% | 69.4% | 67.5% |
+| 3 (shipped; 47,795 parameters) | 84.1% | 89.0% | 69.6% | 65.4% |
+| 5 | 84.6% | 89.5% | 70.0% | 67.8% |
+| 8 | 84.2% | 89.1% | 69.8% | 66.1% |
+| 12 | 83.2% | 87.9% | 69.4% | 66.1% |
+| 3, 32 units (22,245 parameters) | 83.9% | | | |
+| 3, 24 units (13,219 parameters) | 83.5% | | | |
+| 3, the neighbors' part-of-speech tags alone | 86.4% | 90.8% | 73.5% | 62.9% |
+| 3, the neighbors' words and tags | 88.7% | 92.9% | 76.2% | 71.0% |
+| 3, sentences borrowed from words of the same family | 85.1% | | 69.8% | |
+| 3, written sentences for 18 words | 87.9% | 92.6% | 74.0% | 77.3% |
+| 3, written sentences for 83 words | 90.8% | 95.5% | 76.7% | 77.6% |
+| 3, written sentences for 83 words, and tags | 92.2% | 96.5% | 79.7% | 76.9% |
+
+The window's width does not matter: one item each side is 0.6 points under three, twelve is 0.8 under, and the far
+sentences score the same at every width - a wider window sees the clue and has no examples that teach it. A network of
+half or a quarter the weights scores the same; the size is left as it is until the labels settle. What the network lacks
+is examples. The tags (spaCy's, a tagger several times the package's size - an upper bound of one that could ship) add
+4.6 points to the shipped labels and 1.5 to the written sentences': most of what a tagger knew, sentences teach, at no
+cost when speaking. No tagger is built.
+
+**Written sentences.** The books' labels are lopsided where novels are: 9 of the 305 examples of "upset" are the noun;
+an imperative ("Read the label") or an error message ("The password is invalid") is rare. So sentences are written to
+order (`picovox_train/contextwrite.py`): a brief asks a writer - a language model, as the exam's writers were, and never
+one that saw the exam - for forty sentences of each reading, spread over every grammatical frame the reading takes, its
+topics, and the registers listeners use (instructions, interfaces, recipes, news, speech), a quarter of them six words
+or fewer, no two with the same three words on a side. The tool checks what comes back - the word once, never a
+regression or exam sentence's window, no window twice - and prints each reading's meaning for review against its phones.
+The review is not a formality: of seven writers' work it removed a reading labeled with the wrong meaning ("confound"
+stressed on its first syllable, written as the oath, which is said con-FOUND - forty wrong labels), six readings a
+writer called contrived, and the stock phrases one writer's script had put before a third of its sentences. A pilot of
+18 words raised those words' exam score from 67.4% to 81.6%, every one of them, and left the others' unchanged (88.7% to
+89.7%); 8,091 sentences of 83 words are the labels now (the seeds were 887 examples; they are 8,978 of 65,314).
+
+**Over seeds.** Six networks of six seeds toward four teachers, as shipped, before and after:
+
+| | 2.0.8's labels | With the written sentences |
+| --- | --- | --- |
+| Exam (1,279) | 84.5% (sd 0.75) | 91.7% (0.39) |
+| Near, far | 89.6%, 69.5% | 96.1%, 78.8% |
+| Grammar, meaning | 85.8%, 70.3% | 92.6%, 81.8% |
+| Exam sentences wrong in every seed | 79 | 32 |
+| Default sentences (55) | 54.3 | 55.0 |
+| Context sentences (61) | 59.8 | 61.0 |
+| Probes (38) | 33.8 | 36.0 |
+| Two networks' disagreement on the regression sentences | 9.1% | 6.1% |
+
+Two probes wrong in every seed before are learned ("Cold makes the metal contract", wrong in none; "He noted every
+minute change", in four). The far sentences remain the hardest (78.8%): a window of three items cannot see their clue,
+and a wider one, by the table above, would need labels that teach it.
+
+**The comparison's rule, measured.** The labels' comparison (Section 9.14) rejected the written sentences three times,
+each for a sentence or two wrong in two more seeds than before - while every mean rose. One rejection was real: after a
+writer's 26 sentences of a verb and "the bass" (the fish: "Fry the bass", "Catch the bass"), "She plays the bass well"
+went from wrong in no seed to wrong in five, and thirty sentences of the instrument played fixed it. The others were the
+seeds: the same labels trained with seeds 7 to 12 differ from seeds 1 to 6 by two seeds on 2 of the 154 sentences - the
+two the comparison had rejected - and by more on none. The rule is now three more seeds; it accepts the final labels and
+still rejects the round that broke "plays the bass".
+
+**"The effect" and ".75 caliber".** Two errors found on the way. The labels had "effect" as a heteronym of two readings
+(the dictionary lists "EE-fect" beside "ih-FECT"), so 2.0.8 chose between them by context and said "EE-fect" for the
+noun; it is excluded, and has one reading. And a number that begins with its decimal point ended the sentence before it
+- "pointing a .75 caliber recoilless" was "pointing a." and "seventy five caliber" - because a number's token began with
+a digit: the front end now reads ".5" as "point five", "$.99" as "ninety nine cents", and a caliber by its digits (".45
+caliber" is "forty five caliber", ".357" before "caliber" "three fifty seven").
+
+**The words the voices say otherwise.** A listener heard "wa-ah" in "It wasn't necessary". The phones were the
+dictionary's first: W AA1 Z AH0 N T, the vowel of "watch". The training speech says otherwise - of its voices' tokens of
+"wasn't", the recognizer's vote (`picovox_train.measure --said`) is the dictionary's second form, "wuzn't", in 29 of 29,
+and "was" is "wuz" in 80 of 81. The heteronyms' readings are measured in the speech and relabeled (Section 13.3), but a
+closed-class word is excepted - its weak forms depend on the sentence - so it keeps the dictionary's first form whatever
+the voices say. For a frequent word that is harmless: the voice model learns the label "W AA0 Z" as the sound of "was",
+and the package says "wuz" (the vote on its rendered speech: 70 of 72 clips, six sentences in twelve voices). For a rare
+one it is not: "wasn't" has some three tokens a voice against thousands of "want", "watch", and "wash", and the voice
+model renders a vowel between the two - undecided in 52 of 72 clips, in every voice, where the corrected phones are
+heard as "wuzn't" in 71. "Aren't" and "weren't" are the same (labeled with two syllables, said with one: undecided in 35
+and 33 of 72, then right in 67 and 66). The three are relabeled as the voices say them; "because", "toward", "without",
+"our", and "yours" - also labeled as the voices never say them, and said by the package as the voices do in 66 to 72 of
+72 - are left for a voice training, where labels that match the speech would be the cleaner target.
+
+**Retrained.** The G2P network and the context network, with the written sentences, the three relabeled words, and
+"effect" one reading:
+
+| | 2.0.8's module | Retrained |
+| --- | --- | --- |
+| The exam (1,279) | 1,091 (85.3%) | 1,170 (91.5%) |
+| The exam's clue near, far | 90.2%, 71.0% | 96.0%, 78.1% |
+| The exam's grammar, meaning | 86.5%, 72.0% | 92.5%, 80.4% |
+| Default sentences | 54 of 55 | 55 |
+| Context sentences | 61 of 61 | 61 |
+| Probes | 32 of 38 | 36 |
+| Names (3 added: "wasn't", "aren't", "weren't") | 81 of 89 | 84 |
+| Acronyms spelled, words in capitals read | 47 of 47, 54 of 54 | 47, 54 |
+| Book-token error, top-10K words wrong (by the corrected labels) | 0.016%, 4 | 0.006%, 1 |
+| Wikipedia-token error (distinct words) | 0.106% (714) | 0.091% (672) |
+| Monitoring and held-out WER | 42.62%, 58.13% | 42.23%, 59.52% |
+| Module | 787,814 bytes (595,901 gzipped) | 787,843 (595,916) |
+
+It took two trainings, and the first shows what one training's draw is. Its module read 1,181 of the exam and all 38
+probes - and read 'Choose "read aloud" from the menu', a listener's report 2.0.6 fixed, as the past, and "YMCA" as a
+word. Neither was the new labels' doing: the sentence was wrong in one of six seeds of 2.0.8's labels and in three of
+twelve of the new ones - a pattern on the labels' margin, which 2.0.8's draw happened to get right - and "YMCA" had no
+label, its spelling the spelled head's guess. Both were labeled (21 sentences of the command named after the verbs the
+labels lacked - choose, click, open, toggle; "YMCA" and "YWCA" spelled), the sentence proved right in six of six seeds
+with every context and default sentence right in all six, and the stages that read those labels trained again. Of
+2.0.8's six probe misses five are now right, and one probe it read is wrong ("The bass player arrived late" - wrong in
+one seed of six). The held-out WER, the network's guess at words it never saw, is 1.4 points higher - half a point above
+the earlier trainings' range (56.5 to 59.0% over two seeds and two label sets), within the gate's tolerance. The
+recognizer's vote on the shipped module's speech: "wasn't" is "wuzn't" in 71 of 72 clips, "aren't" one syllable in 67,
+"weren't" in 66.
+
 ## 10. Reproducible training: `make train`
 
 ### 10.1 One recipe, one command

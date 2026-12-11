@@ -26,11 +26,17 @@ PicoShelf (a separate repository). (The first, rule-based formant synthesizer an
 - `train/` - the Python training pipeline, the package `picovox_train` (`train/src/picovox_train/`; a python-build
   package - its unit tests in `train/src/tests/`), trained on speech it generates (no human recordings): the front
   end's port (`frontend.py`, `g2pmodel.py`, `vocab.json`), the G2P and heteronym models (`g2p.py`,
-  `heteronyms.py`, `context.py`, `contextlabels.py`, `readings.py`, `spelled.py` - the words in capitals: the G2P's
+  `heteronyms.py`, `context.py`, `contextlabels.py`, `contextcheck.py` - the labels' checks: the seed check and its
+  comparison - on the regression sentences and the exam (`train/data/heteronyms-exam.json`: sentences written for each
+  heteronym's readings and checked blind, never training examples) - the tag mappings' trust table, and the labeling
+  list (`train/RUNBOOK.md` Section 7), `contextwrite.py` - the written sentences: seed sentences written to order for
+  each reading by the module's brief and checked by it (`train/data/context-sentences.json`), `readings.py`,
+  `spelled.py` - the words in capitals: the G2P's
   spelled head's labels (`train/data/g2p-capitals.json` - the common words that are acronyms alone, and the acronyms said as words),
   `measure.py` - the heteronym tokens' readings
   measured in the training speech, by the CTC vote, gated by its controls - the G2P's
-  heteronym evidence), the data (`tts.py` - the training speech: book sentences, the heteronyms' coverage first,
+  heteronym evidence; `--said`, the forms the voices say of words - a report of a word whose phones are the
+  dictionary's), the data (`tts.py` - the training speech: book sentences, the heteronyms' coverage first,
   spoken by a local TTS model through Ollama - the recipe's `tts`, its model pinned by digest, a voice of it for each of
   the package's voices - cached, CTC-aligned, checked, and built in `data.py`'s format; `ctc.py` - our speech
   measurement, a wav2vec2 phoneme recognizer (`wav2vec2.py` - its network in plain PyTorch, from the pinned
@@ -49,7 +55,9 @@ PicoShelf (a separate repository). (The first, rule-based formant synthesizer an
   `train-stages.json`, the pinned book texts `books.json`, and the G2P and heteronym data (the CMU Pronouncing
   Dictionary is downloaded - `downloads/`; the training speech is generated - `downloads/tts/`).
 - `tools/` - Node development tools on the package's modules (not part of the package): `speak.js` (text to WAV with an
-  exported or packaged model - the listener panel's renderer), `loadVoice.js` (a model's loader, for `speak.js` and
+  exported or packaged model - the listener panel's renderer), `pronounce.js` (texts as the package says them - the
+  words spoken, their phones, the heteronyms marked), `pauses.js` (each voice's pauses in a text, as shipped and as the
+  model alone predicts them), `loadVoice.js` (a model's loader, for `speak.js` and
   `trainsamples.js`), `unpack.js`, `packagecheck.js`, `pronounceLines.js` (for the Python checks), and `renderLines.js`
   (`picovox_train.quality`'s renderer), `serve.js` (the local servers' static files); the training dashboard (`dashboard/`), the performance lab (`perf/` - the playback pipeline timed on a
   phone, and without a JIT under Node and JavaScriptCore - `speed.js`, `--jsc`), the voice lab (`voicelab/` - the package synthesizing in a page with adjustable
@@ -58,7 +66,7 @@ PicoShelf (a separate repository). (The first, rule-based formant synthesizer an
   make train-check's blind A/B (`trainab.js` - the voice lab served locally with its trials, the answers in
   `build/train/listen/`; `trainabreport.js` - the trials, where the voices' frames differ most, and the report with
   its recommendation), `heteronyms.js`
-  (the heteronym, names, and capitals regression sets), `trainmodels.js` (make train-check's module hook), make train's
+  (the heteronym, names, and capitals regression sets, and the heteronyms' exam), `trainmodels.js` (make train-check's module hook), make train's
   bookkeeping (`trainstage.sh`, `trainutil.sh` - the stage events and logs, the utilization samples, `trainpower.sh`)
   and listening samples (`trainsamples.js`, `trainsamplesindex.js`), the panel's texts (`panel-texts.json`), and the
   parity checks' outputs (`parity.js` - make parity).
@@ -106,8 +114,11 @@ another's results. `PYTHONPATH=train/src build/venv-train/bin/python -B -m picov
 entry point for a few steps on the CPU.
 
 [`train/RUNBOOK.md`](train/RUNBOOK.md) is the G2P training's runbook - running one, watching it, reading its gate
-against the seeds' spread, and a round of the engineered training (the labels' causes found, fixed, and proved over
-seeds before the long training). Follow it when asked to train or judge the G2P.
+against the seeds' spread, a round of the engineered training (the labels' causes found, fixed, and proved over seeds
+before the long training), and a batch of listeners' reports of mispronunciations (its Section 8: each report heard with
+`tools/pronounce.js` - and, where its phones are the dictionary's, `picovox_train.measure --said` - the part that
+decided it named, its regression sentence first, the pattern labeled, proved over seeds, trained once, reported). Follow
+it when asked to train or judge the G2P, or to fix reported pronunciations.
 
 ## python-build (train/)
 

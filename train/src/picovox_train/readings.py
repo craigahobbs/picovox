@@ -271,11 +271,14 @@ def word_class(readings):
 
 # The context labels' curated spec (contextlabels.py) - train/data/context-labels.json
 SPEC_PATH = os.path.join(ROOT, 'train', 'data', 'context-labels.json')
+SENTENCES_PATH = os.path.join(ROOT, 'train', 'data', 'context-sentences.json')
 
 
-# The curated spec
+# The curated spec - its seeds with the written sentences' readings (contextwrite.py: [{word, phones, meaning, texts}])
 def load_spec():
-    return read_json(SPEC_PATH)
+    spec = read_json(SPEC_PATH)
+    spec['seeds'] = spec['seeds'] + read_json(SENTENCES_PATH)['readings']
+    return spec
 
 
 # A variant's vowels

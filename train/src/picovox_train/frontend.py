@@ -190,7 +190,8 @@ TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eight
 # The text's tokens - a.m. or p.m., a dotted abbreviation (letters with their periods, and "Ph.D." or "PhD"), a unit with a
 # slash or a power (km/h, m2), degrees (°, °C, °F), a word, a time (10:30, 10:30 a.m., 10pm), an amount of money (with its
 # scale - $5 million, $5M), a number (its thousands grouped by commas or not; with a decimal fraction, a percent sign, or
-# an ordinal or plural suffix), a symbol read as a word (a minus sign before a number too), or a punctuation mark (a
+# an ordinal or plural suffix; a decimal fraction alone - ".75", not after a letter, a digit, or a period), a symbol read
+# as a word (a minus sign before a number too), or a punctuation mark (a
 # parenthesis too - lib/lexicon.js's tokenPattern), matched without case
 DIGITS_PATTERN = r'(?:\d{1,3}(?:,\d{3})+(?!\d)|\d+)'
 MERIDIEM_PATTERN = r'[ap]\.?m\.?(?![a-z])'
@@ -201,15 +202,16 @@ TOKEN_REGEX = re.compile('|'.join([
     r'°(?:[ \t]?[cf](?![a-z]))?',
     r"[a-z][a-z']*\.?",
     rf'\d{{1,2}}(?::\d{{2}}(?!\d)(?:[ \t]*{MERIDIEM_PATTERN})?|[ \t]*{MERIDIEM_PATTERN})',
-    rf'[$£€]{DIGITS_PATTERN}(?:\.\d+)?(?:(?:[ \t\r\n]+(?:thousand|million|billion|trillion)|bn|[kmbt])(?![a-z]))?',
+    rf'[$£€](?:{DIGITS_PATTERN}(?:\.\d+)?|\.\d+)(?:(?:[ \t\r\n]+(?:thousand|million|billion|trillion)|bn|[kmbt])(?![a-z]))?',
     r'(?<![\d/.])\d{1,2}/(?:2|3|4|8|16|32|64)(?![\d/])',
     rf"{DIGITS_PATTERN}(?:\.\d+%?|%|(?:st|nd|rd|th|'?s)(?![a-z]))?",
+    r'(?<![a-z\d.])\.\d+%?',
     r'[&+=×±≈]|[<>~](?=[ \t]?\d)|−(?=\d)|(?<![^ \t\r\n(])-(?=\d)',
     '[.,;:!?()]'
 ]), re.ASCII | re.IGNORECASE)
 COMPOUND_UNIT_REGEX = re.compile(r'^([a-z]+)(?:/([a-z]+)|(.))$')
 COMPOUND_TOKEN_REGEX = re.compile(r'^[a-z]+[/23²³]')
-PLAIN_NUMBER_REGEX = re.compile(r'^\d[\d,]*(?:\.\d+)?$', re.ASCII)
+PLAIN_NUMBER_REGEX = re.compile(r'^(?:\d[\d,]*(?:\.\d+)?|\.\d+)$', re.ASCII)
 FRACTION_REGEX = re.compile(r'^\d+/\d+$', re.ASCII)
 INITIAL_START_REGEX = re.compile(r'^[A-Z]\.')
 DOTTED_REGEX = re.compile(r'^(?:(?:[a-z]\.)+[a-z]|ph\.?d)\.?$')
@@ -217,8 +219,10 @@ INITIAL_REGEX = re.compile(r'^[A-Z]\.$')
 CAPITALS_REGEX = re.compile(r"^([A-Z]{2,})(?:'?s)?\.?$")
 CAPITAL_LETTER_REGEX = re.compile(r'^[A-Z]\.?$')
 TITLED_REGEX = re.compile(r'^[A-Z][a-z]')
-NUMBER_REGEX = re.compile(r'^([\d,]+)(?:\.(\d+))?(\D*)$', re.ASCII)
-MONEY_REGEX = re.compile(r'^(\D)([\d,]+)(?:\.(\d+))?(?:\s+([a-z]+)|([a-z]+))?$', re.ASCII)
+NUMBER_REGEX = re.compile(r'^([\d,]*)(?:\.(\d+))?(\D*)$', re.ASCII)
+MONEY_REGEX = re.compile(r'^(\D)([\d,]*)(?:\.(\d+))?(?:\s+([a-z]+)|([a-z]+))?$', re.ASCII)
+CALIBER_REGEX = re.compile(r'^\.[1-9]\d{1,2}$', re.ASCII)
+CALIBER_WORD_REGEX = re.compile(r'^calib(?:er|re)\.?$')
 CAMEL_REGEX = re.compile(r'(?<=[a-z])(?<!^Mc)(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z]{2})')
 PHD_REGEX = re.compile(r'^ph\.?d', re.IGNORECASE)
 YEAR_REGEX = re.compile(r'^[1-9]\d{3}$', re.ASCII)
@@ -283,6 +287,15 @@ def fraction_words(fraction):
     return ['point'] + digit_words(fraction)
 
 
+# A caliber's words - its decimal fraction of an inch as it is said: .45 as forty-five, .357 as three fifty-seven, .308
+# as three oh eight, and .300 as three hundred (caliberWords)
+def caliber_words(fraction):
+    rest = fraction[1:]
+    if len(fraction) == 2 or rest == '00':
+        return number_words(int(fraction))
+    return [ONES[int(fraction[0])]] + (['oh', ONES[int(rest)]] if rest[0] == '0' else number_words(int(rest)))
+
+
 # A simple fraction's words - 1/2 as one half, 3/4 as three quarters; a fraction not under 1 its numbers
 # (simpleFractionWords)
 def simple_fraction_words(token):
@@ -296,12 +309,12 @@ def simple_fraction_words(token):
 
 
 # A number token's words - its digits (commas grouping its thousands) in words (integer_words), a four-digit number as
-# a year, a decimal's fraction digit by digit, a percentage, and an ordinal (1st, 22nd) or a plural (1970s, 70's) as its
-# last word's (numberTokenWords)
+# a year, a decimal's fraction digit by digit (".75" - no digits before the point - as point seven five), a percentage,
+# and an ordinal (1st, 22nd) or a plural (1970s, 70's) as its last word's (numberTokenWords)
 def number_token_words(token):
     digits, fraction, suffix = NUMBER_REGEX.match(token).groups()
     is_year = YEAR_REGEX.match(digits) and fraction is None and (suffix == '' or suffix.endswith('s'))
-    words = year_words(int(digits)) if is_year else integer_words(digits)
+    words = year_words(int(digits)) if is_year else (integer_words(digits) if digits else [])
     if fraction is not None:
         words.extend(fraction_words(fraction))
     if suffix == '%':
@@ -323,9 +336,10 @@ SCALE_LETTERS = {'k': 'thousand', 'm': 'million', 'b': 'billion', 'bn': 'billion
 
 
 # An amount of money's words - $1,234.56 as one thousand two hundred thirty-four dollars and fifty-six cents, $0.50 as
-# fifty cents, $1.5 as one point five dollars, and $5 million (or $5M) as five million dollars (moneyWords)
+# fifty cents ("$.50" too), $1.5 as one point five dollars, and $5 million (or $5M) as five million dollars (moneyWords)
 def money_words(token):
-    symbol, digits, fraction, scale_word, scale_letter = MONEY_REGEX.match(token).groups()
+    symbol, dollars, fraction, scale_word, scale_letter = MONEY_REGEX.match(token).groups()
+    digits = dollars or '0'
     scale = scale_word or SCALE_LETTERS.get(scale_letter)
     unit, units, hundredth, hundredths = CURRENCIES[symbol]
     value = int(digits.replace(',', ''))
@@ -335,7 +349,7 @@ def money_words(token):
         if cents != 0:
             words.extend(([] if not words else ['and']) + number_words(cents) + [hundredth if cents == 1 else hundredths])
         return words
-    words = integer_words(digits)
+    words = integer_words(digits) if dollars else []
     if fraction is not None:
         words.extend(fraction_words(fraction))
     if scale is not None:
@@ -465,7 +479,10 @@ def capital_items(text):
             if is_number(index - 1):
                 items.append(('and', offset))
             items.extend((word, offset) for word in simple_fraction_words(token))
-        elif '0' <= token[0] <= '9':
+        elif CALIBER_REGEX.match(token) and CALIBER_WORD_REGEX.match(token_at(index + 1).lower()):
+            # (a caliber - ".45 caliber", ".357-caliber")
+            items.extend((word, offset) for word in caliber_words(token[1:]))
+        elif '0' <= token.removeprefix('.')[:1] <= '9':
             items.extend((word, offset) for word in number_token_words(token))
         elif token[0] in CURRENCIES:
             items.extend((word, offset) for word in money_words(token))

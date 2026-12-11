@@ -465,6 +465,31 @@ test('lexicon.textToPhrases, numbers', () => {
     const phrases = textToPhrases('It is 42. Yes');
     assert.deepEqual(phrases.map(wordTexts), [['it', 'is', 'forty', 'two'], ['yes']]);
 
+    // A decimal fraction alone - its point isn't a sentence's end (a listener's report); money and a unit's number too
+    assert.deepEqual(
+        textToPhrases('It weighs .5 grams, up .5% - $.99, or $.5 million, cut .25 in. thick (.3). The end. .5 is half.').map(wordTexts),
+        [
+            ['it', 'weighs', 'point', 'five', 'grams'], ['up', 'point', 'five', 'percent', 'ninety', 'nine', 'cents'],
+            ['or', 'point', 'five', 'million', 'dollars'], ['cut', 'point', 'two', 'five', 'inches', 'thick'], ['point', 'three'],
+            ['the', 'end'], ['point', 'five', 'is', 'half']
+        ]
+    );
+    assert.deepEqual(textToPhrases('It is 4..5 and a.5').map(wordTexts), [['it', 'is', 'four'], ['five', 'and', 'a'], ['five']]);
+    assert.deepEqual(textToPhrases('It is .45').map(wordTexts), [['it', 'is', 'point', 'four', 'five']]);
+
+    // A caliber is said as a number - two digits, three, three with a zero, and hundreds; without "caliber" a decimal
+    assert.deepEqual(
+        textToPhrases('He was pointing a .75 caliber recoilless at my sternum.').map(wordTexts),
+        [['he', 'was', 'pointing', 'a', 'seventy', 'five', 'caliber', 'recoilless', 'at', 'my', 'sternum']]
+    );
+    assert.deepEqual(
+        textToPhrases('A .357-caliber, a .308 calibre, .300 Caliber. A .22 rifle, .05 caliber').map(wordTexts),
+        [
+            ['a', 'three', 'fifty', 'seven', 'caliber'], ['a', 'three', 'oh', 'eight', 'calibre'], ['three', 'hundred', 'caliber'],
+            ['a', 'point', 'two', 'two', 'rifle'], ['point', 'zero', 'five', 'caliber']
+        ]
+    );
+
     // Commas group thousands; a four-digit number is a year
     assert.deepEqual(wordTexts(textToPhrases('23,000,000 in 1972')[0]),
         ['twenty', 'three', 'million', 'in', 'nineteen', 'seventy', 'two']);
@@ -503,6 +528,8 @@ test('lexicon.moneyWords', () => {
     assert.deepEqual(moneyWords(`$${'2'.repeat(16)}.25`), [...Array(16).fill('two'), 'dollars', 'and', 'twenty', 'five', 'cents']);
     assert.deepEqual(moneyWords('$1.00'), ['one', 'dollar']);
     assert.deepEqual(moneyWords('$0.50'), ['fifty', 'cents']);
+    assert.deepEqual(moneyWords('$.50'), ['fifty', 'cents']);
+    assert.deepEqual(moneyWords('$.5'), ['point', 'five', 'dollars']);
     assert.deepEqual(moneyWords('$0.00'), ['zero', 'dollars']);
 
     // Whole amounts, decimals, and scales
@@ -585,6 +612,8 @@ test('lexicon.numberTokenWords', () => {
 
     // Decimals
     assert.deepEqual(numberTokenWords('3.14'), ['three', 'point', 'one', 'four']);
+    assert.deepEqual(numberTokenWords('.75'), ['point', 'seven', 'five']);
+    assert.deepEqual(numberTokenWords('.5%'), ['point', 'five', 'percent']);
     assert.deepEqual(numberTokenWords('1972.5'), ['one', 'thousand', 'nine', 'hundred', 'seventy', 'two', 'point', 'five']);
 
     // Ordinals

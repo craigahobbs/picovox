@@ -2,9 +2,10 @@
 
 Instructions for an agent (Claude Opus or Sonnet in Claude Code) asked to run, monitor, and judge a training of the
 G2P module (`lib/models/g2pModel.js` - every word's pronunciation, the heteronyms' readings by context, and whether a
-word in capitals is spelled), or to carry out a round of the engineered training (the last section). Read `CLAUDE.md`
-first; this file doesn't repeat it. The numbers here were measured on 2026-12-10 (an M3 Max, the speech corpus
-`phonon-58f58601e4e8`); measure again before relying on one that decides something.
+word in capitals is spelled), to carry out a round of the engineered training (Section 7), or to handle a batch of
+listeners' reports of mispronunciations (Section 8). Read `CLAUDE.md` first; this file doesn't repeat it. The numbers
+here were measured on 2026-12-10 (an M3 Max, the speech corpus `phonon-58f58601e4e8`); measure again before relying on
+one that decides something.
 
 ## 1. Rules
 
@@ -47,8 +48,9 @@ What runs again after an edit:
 
 - `train/data/g2p-books.json`, `g2p-fixes.json`, `g2p-words.json`, `g2p-relabel.json`, or the `g2p` recipe: all of
   g2p-network (31 minutes or more), then the labels, both networks' last stages, and the export.
-- `train/data/context-labels.json` (seeds, collocations, tag mappings) or `heteronyms-test.json`: context-labels,
-  context-network, g2p-reading, and g2p - about 25 minutes. The readings are not measured again.
+- `train/data/context-labels.json` (seeds, collocations, tag mappings), `context-sentences.json`,
+  `heteronyms-test.json`, or `heteronyms-exam.json`: context-labels, context-network, g2p-reading, and g2p - about 25
+  minutes. The readings are not measured again.
 - `train/data/g2p-capitals.json`: g2p-reading and g2p.
 - `train/src/picovox_train/frontend.py`, `lib/models/g2pModel.js`, or a measured word's readings: the readings are
   measured again (10 minutes on the GPU); only the clips whose phones changed are aligned again.
@@ -109,22 +111,32 @@ only the counts.
 
 ## 5. What is noise and what isn't
 
-Six trainings of the context network on the same labels, another seed each (2026-12-10):
+Six trainings of the context network on the same labels, another seed each (2026-12-10 - the labels with the written
+sentences; in parentheses, 2.0.8's labels):
 
 | Measure | Mean | Spread (standard deviation, range) |
 | --- | --- | --- |
-| Context sentences (of 61) | 59.7 | 0.75, 59-61 |
-| Probes (of 38) | 33.7 | 1.1, 32-35 |
-| Default sentences (of 55) | 54.8 | 0.4, 54-55 |
-| Two trainings' disagreement on sentences neither saw | 2.3% of the heteronym tokens | - |
+| Context sentences (of 61) | 60.8 (59.8) | 0.4, 60-61 (1.1, 58-61) |
+| Probes (of 38) | 36.2 (33.8) | 1.2, 35-38 (1.3) |
+| Default sentences (of 55) | 55.0 (54.3) | 0, 55-55 (0.5) |
+| The exam (of 1,279) | 1,174.5 - 91.8% (1,080.7 - 84.5%) | 10.6, 1,158-1,191 (9.6, 1,067-1,091) |
+| The exam's clue near (955), far (324) | 920.0, 254.5 (855.3, 225.3) | 6.6, 5.6 (5.9, 5.9) |
+| The exam's grammar (1,172), meaning (107) | 1,086.2, 88.3 (1,005.5, 75.2) | 9.2, 2.1 (10.0, 3.1) |
+| Two trainings' disagreement on sentences neither saw | 2.5% of the heteronym tokens (2.2%) | - |
+| Two trainings' disagreement on the regression sentences | 6.0% (9.1%) | - |
+
+Six more seeds of the same labels (7 to 12) scored the exam 1,168.0 (4.7), and differed from the first six by two
+seeds on 2 of the 154 regression sentences, by one on 5, and by none on 147.
 
 And the G2P network over two seeds and two label sets: book-token error 0.005-0.008%, top-10K wrong 0-1, Wikipedia
 error 0.08-0.11%, monitoring WER 41.5-43.4%, held-out WER 56.5-59.0%.
 
-So: one sentence more or less on the context or default set, or two on the probes, is the seed. The same sentence wrong
-in most seeds is the labels - a pattern with no example, or a source that labels it wrong. The sentences wrong in most
-seeds now: "The bass swam away", "Cold makes the metal contract", "Wet ropes contract as they dry", "He noted every
-minute change" (meaning decides them, or the tagger calls the verb a noun). A change of the G2P network's labels moves
+So: one sentence more or less on the context or default set, two on the probes, ten on the exam (a point), or one
+sentence wrong in two more seeds of six, is the seed. The same sentence wrong in most seeds is the labels - a pattern
+with no example, or a source that labels it wrong. The sentences wrong in a quarter or more of twelve seeds now: "He
+noted every minute change" (6), "The bass swam away" (5), "They fished for bass all day" (4), and 'Choose "read aloud"
+from the menu' (3) - and 32 of the exam's in every one of six (meaning decides them, or the clue is beyond the window:
+the far sentences are 78.5%). A change of the G2P network's labels moves
 a few hundred rare words either way: 66 added pronunciations raised the Wikipedia error from 0.085% to 0.105% - the
 network is full at 128 units, and a new label displaces rare words.
 
@@ -149,30 +161,128 @@ finds the errors' causes, fixes the labels that cause them, proves the fix over 
    train/data/g2p-relabel.json --out FILE`), name the cause: the label is wrong; the label is right and wasn't learned;
    there is no label; or the input doesn't hold the answer (meaning outside the seven-word window). Each has its own
    remedy - don't add seeds against a wrong label.
-2. **The trust table.** For each heteronym with hand-labeled sentences, score the tag mapping on them (the tagger's tag
-   of each seed sentence, through `contextlabels.tag_reading`, against the seed's reading), and score the audio on the
-   measured tokens whose reading grammar fixes. A word whose mapping is wrong on a tenth of its hand labels or more has
-   a pattern to narrow or remove - found on 2026-12-10: "invalid" (the books' adjective is the sick person - 81 wrong
-   examples, removed), "contract" (the verb after a plural noun tagged a noun - 26 of 40, open), "read" (the engine
-   says the past tense "reed" after a noun subject, and the tagger misses imperatives after an adverb - seeds added).
-   The tokens of one word by tag and previous word against their measured readings are the evidence for a mapping
-   (`build/train/context/aligned.jsonl`, `aligned-tags.jsonl`): a context joins a mapping when the audio agrees on
-   95% or more of its tokens, or when grammar fixes it.
-3. **The labeling list.** Rank what has no label by how often it is heard times how much trainings disagree on it: the
-   context network's windows where teachers of different seeds choose differently, by the word's frequency; the G2P's
-   unlabeled words where two seeds' networks differ, by their count in the listeners' texts. Propose the top of the
-   list to the user with a suggested label each (Rule 8). Register matters: the books are novels - third person, past
-   tense; listeners hear recipes, manuals, and documentation - imperatives, the second person, modern senses.
-4. **Prove it over seeds, before the long training.** A change of the context labels is tried on the context network
+2. **The trust table.** `python -m picovox_train.contextcheck trust --dir build/train/context [--words WORD,...]
+   [--out FILE]` (seconds - spaCy, so the training environment's Python): for each heteronym with hand-labeled
+   sentences, the tag mapping scored on them (the tagger's tag of each seed sentence, through
+   `contextlabels.tag_reading`, against the seed's reading - right, wrong, or unmapped, the wrong sentences listed), and
+   the word's measured tokens by tag and previous word against the mapping. A word whose mapping is wrong on a tenth of
+   its hand labels or more is flagged (`*`) and has a pattern to narrow or remove - found on 2026-12-10: "invalid" (the
+   books' adjective is the sick person - 81 wrong examples, removed), "contract" (the verb after a plural noun tagged a
+   noun - 26 of 40, open), "read" (the engine says the past tense "reed" after a noun subject, and the tagger misses
+   imperatives after an adverb - seeds added). The audio contexts are the evidence for a mapping: a context joins a
+   mapping when the audio agrees on 95% or more of its tokens ("the audio fixes", with 5 tokens or more - `--least`),
+   or when grammar fixes it; "the mapping DISAGREES" marks a context where the audio fixes another reading.
+3. **The labeling list.** `python -m picovox_train.contextcheck list --dir build/train/context --work DIR --out
+   LIST.json --report LIST.md [-j 4]` (the teachers' trainings - none when the seed check of the same labels and
+   settings trained them in the same work directory - then two minutes): every unlabeled window of the ambiguous
+   words in the training books, read by four teachers of different seeds, grouped by the word and the items before and
+   after it, and ranked by how often it is heard times how much the teachers disagree (the word's frequency in the
+   listeners' texts times the share of its book tokens where the teachers split). Each group has its windows, the
+   teachers' split, the tags and the tag mapping's readings, the audio's in the same pattern, and a suggestion where
+   the mapping or the audio fixes it. Propose the top of the list to the user with a suggested label each (Rule 8) -
+   label a pattern, not its windows. Register matters: the books are novels - third person, past tense; listeners hear
+   recipes, manuals, and documentation - imperatives, the second person, modern senses. (The G2P's unlabeled words
+   where two seeds' networks differ, by their count in the listeners' texts, are still ranked by hand.)
+4. **Written sentences, for a reading the books lack.** Where a reading is thin or its register is missing (the
+   exam's words with the most misses - `node tools/heteronyms.js --show`; a report's pattern), sentences are written
+   to order: `python -m picovox_train.contextwrite brief --words WORD,... [--count 40] --out BRIEF.md` writes the
+   writer's brief (the instructions - every grammatical frame of each reading, its topics, the listeners' registers -
+   and each reading's phones and meaning); give it to a writer that hasn't seen the exam (a Sonnet subagent told to
+   read the brief and no other file, some ten words a writer - 800 sentences in three minutes), then `python -m
+   picovox_train.contextwrite add WRITTEN.json ...` prints each reading's meaning and count and what was dropped (the
+   word not once, a regression or exam sentence's window, a window twice). **Read every meaning against its phones**
+   - a meaning on the wrong reading is forty wrong labels - and a sample of each reading's sentences; then `--write`
+   adds them to `train/data/context-sentences.json` (seeds - the labels read them with `context-labels.json`'s). On
+   2026-12-10, 40 sentences a reading of 18 words raised those words' exam score from 67.4% to 81.6%, the others'
+   unchanged. What the review of that day's seven writers removed (remove a reading's entry from the writer's file
+   before adding it): a meaning on the wrong reading ("confound" with the first syllable stressed written as the
+   oath "Confound it!", which is said con-FOUND); readings a writer calls debatable or contrived ("madame", the
+   surname "Rouse", both of "redress", "address" the speech); accent variants (the "SH" readings of "associates"
+   - tell the writer to skip them); and stock phrases a writer's script had put before a third of its sentences
+   ("As a rule, ..." - stripped). A reading that is a proper name ("Polish") is written inside the sentence, as the
+   brief says: at a sentence's start it is the imperative's spelling.
+5. **Prove it over seeds, before the long training.** A change of the context labels is tried on the context network
    alone: build the labels to a scratch directory (`python -m picovox_train.contextlabels labels --out DIR`, with
-   `aligned.jsonl`, `aligned-tags.jsonl`, and `books.jsonl` copied from `build/train/context/`), train teachers and six
-   networks of six seeds (`picovox_train.context`'s `teacher_task` and `train_student`), and score each on the
-   regression sentences. Accept the change when its target sentences are right in at least five of six seeds, no other
-   sentence is wrong in two more seeds than before, and the means of Section 5's table are no lower than before by
-   more than their spread. About 15 minutes; the full training's one seed then confirms it.
-5. **Train** (Sections 3 and 4), and report: the ledger's causes, each label changed with its evidence, the six seeds'
+   `aligned.jsonl`, `aligned-tags.jsonl`, and `books.jsonl` copied from `build/train/context/`), then the seed check of
+   the labels before and after - `python -m picovox_train.contextcheck seeds --labels DIR/labels.json --work DIR/check
+   --out DIR/seeds.json -j 4` (four teachers and six networks of six seeds, each scored on the regression sentences; the
+   work directory keeps them, so a run again trains only what changed, and the list of the same labels reuses the
+   teachers) - and compare them: `python -m picovox_train.contextcheck compare BEFORE.json AFTER.json --target
+   "SENTENCE" ...` accepts the change when its target sentences are right in at least five of six seeds, no other
+   sentence is wrong in three more seeds than before, and the means of Section 5's table are no lower than before by
+   more than their spread (it prints accept or reject, with the reasons - three, not two: on 2026-12-10 one labels
+   file's seeds 1 to 6 and 7 to 12 differed by two seeds on 2 of the 154 sentences, the two a comparison had just
+   rejected those labels for, and by more on none; a sentence the labels really broke - "She plays the bass well", after
+   26 written sentences of a verb and "the bass", the fish - went from 0 seeds to 5). About 30 minutes with four workers
+   on a shared machine; the full training's one seed then confirms it.
+6. **Train** (Sections 3 and 4), and report: the ledger's causes, each label changed with its evidence, the six seeds'
    table before and after, the gate's line, and the sentences that changed.
 
 A round changes labels, never the test: a regression sentence is added for a listener's report in its own words, and
 a seed sentence never reuses a probe's word pairs. Sort new regression sentences by what decides them - grammar (it
 must pass in every seed) or meaning (it is tracked by its mean over seeds) - and say which in the report.
+
+## 8. A batch of listeners' reports
+
+A report is a text and how a word of it should be said (a GitHub issue's lines, or the user's own). Every report goes
+through steps 1 to 5; the batch through steps 6 to 9 once. Don't skip a step because a report looks simple - the
+2026-12-10 batch's four lines had four different causes.
+
+1. **Read the reports as written.** An issue anonymously (Rule 5 - its own address is the one place the project is
+   named): `curl -sA curl https://api.github.com/repos/OWNER/REPOSITORY/issues/NUMBER` (`.../issues?state=open` lists
+   them; `gh` isn't needed). Keep each report's text exactly - its capitals, spacing, and punctuation are evidence.
+2. **Hear it.** `node tools/pronounce.js "TEXT" ...` prints what the shipped module says: each phrase's words as the
+   front end speaks them, their phones, and `*` on a word whose reading the context network chose (`-m MODULE` for
+   another module - the last release's, `git show vX.Y.Z:lib/models/g2pModel.js > FILE`, when a report says it used
+   to be right). A report that isn't reproduced is answered with that output, not fixed.
+3. **Name the part that decided it** - by the output, not by the report's guess:
+
+   | What the output shows | The part | The fix | Its regression sentence | Trains again (Section 2) |
+   | --- | --- | --- | --- | --- |
+   | The words spoken aren't the text's - a number, a unit, an abbreviation, a symbol, a letter | The front end | `lib/lexicon.js` and its port `picovox_train/frontend.py` (the parity checks - `CLAUDE.md`) | A unit test of each (`test/testLexicon.js`, `tests/test_frontend.py`) | Nothing |
+   | A word in capitals is spelled and should be read, or read and should be spelled | The G2P's spelled head | `train/data/g2p-capitals.json` (`read`, `spelled`, `alone`) | `train/data/capitals-test.json` - kind `shouted` (read) or `acronym` (spelled) | g2p-reading, g2p |
+   | A word marked `*` says the wrong one of its readings | The context network | `train/data/context-labels.json` - a tag mapping, a collocation, seed sentences - or written sentences, `context-sentences.json` (Section 7) | `train/data/heteronyms-test.json` - kind `context` (or `default`, the common reading) | 25 minutes |
+   | A word with two readings isn't marked `*` | The ambiguity head's labels | `context-labels.json` `words` (a reading the dictionary lacks: `missing`) | `heteronyms-test.json` - kind `missing` | 25 minutes |
+   | A word without a mark is said wrong - a name, a new word, an acronym said as a word | The G2P network | A pronunciation in `train/data/g2p-books.json` `labels` | `train/data/names-test.json` (or `capitals-test.json`, an acronym) | All of g2p-network - 31 minutes or more |
+   | The phones are the dictionary's, and the word sounds wrong - a vowel that glides between two ("wa-ah") | The word's label against the voices: the source voices say another of the dictionary's forms, so the voice model learned a blend (`picovox_train.measure --said WORD` - a closed-class word's form is never measured) | The form the voices say, in `train/data/g2p-books.json` `labels` - when the votes are 10 or more and all for it (fewer: with a word of the same shape that has them) | `train/data/names-test.json` | All of g2p-network - 31 minutes or more (the voice isn't trained again: it says the new phones as it learned them in other words) |
+   | The words and phones are right, and a pause is too long, too short, or missing | The voice model's durations (a comma's pause is the model's own, at most `lib/synthesis.js` `maxCommaPause`) | Not this runbook's: a voice change, judged by measurement (`CLAUDE.md`) - report the measurement | None - `node tools/pauses.js "TEXT"` is the measurement: each voice's pauses as shipped and as the model alone predicts them | The voice |
+
+   One report can have two parts ("JSON": read, not spelled - and its pronunciation). A pause isn't a pronunciation:
+   measure it, compare it with the same voices' pauses at a clause's comma, and report it (2026-12-10: "century-old,
+   dusty files" pauses 335 to 380 ms in every voice, at the cap - the model predicts 370 to 465 ms there, more than at
+   a clause's comma; the source voices paused a median 215 ms at a comma between two adjectives, 280 ms at the others,
+   and the model, which reads phones, can't tell the two apart - open).
+   A word that sounds wrong with the dictionary's phones (2026-12-10: Michael's "It wasn't necessary" heard as
+   "wa-ah") is measured twice. The voices: `python -m picovox_train.measure --said "wasn't"` prints the source
+   voices' votes among the word's forms ("wasn't": 0 of 29 as labeled, 29 the dictionary's second form, "wuzn't";
+   without words, every closed-class word - its form is the dictionary's first, unmeasured). The package: the word
+   rendered in every voice with each form and voted on the same way (72 clips a form - six sentences, twelve voices):
+   as labeled, the recognizer couldn't decide in 52 of 72 (every voice, not Michael's alone - a blend), with the
+   voices' form it heard that form in 71. Only a blend is fixed: "was", "because", "toward", "without", "our", and
+   "yours" are also labeled with a form the voices never say, and the package says them as the voices do (66 to 72
+   of 72) - the voice model learned each frequent word's label as its sound, so their labels stay until a voice
+   training. Fixed that day: "wasn't", "aren't" (0 of 10 as labeled; undecided in 35 of 72, then right in 67), and
+   "weren't" (0 of 4 - with "aren't", the same shape; right in 66). Not fixed, the voices' votes too few: "ours",
+   "yourselves", "cannot", "we're".
+4. **The regression sentence first.** The report in its own words, in its part's file, before any fix - and `node
+   tools/heteronyms.js --show` must list it as a miss. It is never a seed sentence, and the exam
+   (`train/data/heteronyms-exam.json`) is never edited for a report: the exam is the fixed measure a fix is judged on.
+5. **The pattern, not the sentence.** A report is one instance of something the labels lack or have wrong: name the
+   cause (Section 7 step 1) and find the pattern - the word's exam misses (`node tools/heteronyms.js --show --show-exam
+   | grep " WORD "`), its row of the trust table, its groups in the labeling list (Section 7 steps 2 and 3) - written
+   sentences (step 4) where a reading is thin; for a capital or a name, its neighbors (the other acronyms said as
+   words, the other names of the book). The fix labels the pattern; the report's sentence then passes because the
+   pattern is learned. Propose the labels to the user (Rule 8).
+6. **Prove it over seeds** (Section 7 step 5) - every heteronym report a `--target` of the comparison, and the exam's
+   means (all, near, far, grammar, meaning) no lower than before by more than their spread. A front-end fix is proved
+   by its tests and the parity checks; a capital or a pronunciation by the one training's gate (its kinds have no seed
+   check).
+7. **Train once** (Sections 3 and 4), then Section 6: the package's tests with the trained module, `make
+   train-install-g2p`, `make commit`. Hear every report again (`node tools/pronounce.js`) with the installed module.
+8. **Report** a table - each report: what was said, the part, the cause, the fix, and its evidence (right in how many
+   of six seeds; the gate's line) - then the exam and Section 5's table before and after, the sentences that changed
+   either way, and what isn't fixed and why. A report fixed in one seed's training but not in five of six is reported as
+   not fixed.
+9. **Release, when the user asks** (Rule 1): the work's commit; the changelog and the version in a second commit;
+   `main` pushed and the site built and pushed (`make gh-pages`) before saying it is ready to publish; publishing and
+   closing the issue are the user's.

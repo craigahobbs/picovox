@@ -34,9 +34,9 @@ The label sources (train/data/context-labels.json is the curated part):
    mapping the audio doesn't validate (use, close, separate, increase, ...), and collocations
    ("collocations": a neighboring word that fixes the reading, reviewed by hand) over the books.
 
-Held out: the regression set's sentences (train/data/heteronyms-test.json) and two books (every source's examples of
-them - the voices share one front end, so the book is the independent unit). The settings are train/data/train.json's
-context.labels.
+Held out: the regression set's sentences (train/data/heteronyms-test.json) and the exam's (heteronyms-exam.json), and
+two books (every source's examples of them - the voices share one front end, so the book is the independent unit). The
+settings are train/data/train.json's context.labels.
 
 The transfer windows - unlabeled: the ambiguous words' other windows in the books (not the held-out books), up to
 "maxTransfer" a word - are where the context network's teachers' mean probabilities are distilled into it (context.py).
@@ -58,6 +58,7 @@ from .readings import candidate_words, load_spec, primary_vowel, variant_vowels
 
 
 TEST_PATH = os.path.join(ROOT, 'train', 'data', 'heteronyms-test.json')
+EXAM_PATH = os.path.join(ROOT, 'train', 'data', 'heteronyms-exam.json')
 
 
 # The recipe's label settings - train/data/train.json's context.labels
@@ -319,15 +320,20 @@ def tag_command(args):
 # 3. The labels
 #
 
+# The regression set's sentences, the exam's too, and their words' windows - [(item, window)] (an item: {word, text,
+# occurrence, kind, accept, reject})
+def regression_items():
+    items = []
+    for item in read_json(TEST_PATH) + read_json(EXAM_PATH):
+        text_entries, sequence = context_items(item['text'])
+        positions = [index for index, (entry, _) in enumerate(text_entries) if entry == item['word']]
+        items.append((item, context_window(sequence, positions[item.get('occurrence', 1) - 1])))
+    return items
+
+
 # The held-out examples' windows - the regression set's
 def regression_windows():
-    items = read_json(TEST_PATH)
-    windows = set()
-    for item in items:
-        items, sequence = context_items(item['text'])
-        positions = [index for index, (entry, _) in enumerate(items) if entry == item['word']]
-        windows.add(tuple(context_window(sequence, positions[item.get('occurrence', 1) - 1])))
-    return windows
+    return {tuple(window) for _, window in regression_items()}
 
 
 # The examples of a text's words (its context_items) - [(offset, word, reading in dictionary order)] - [{window, word,
@@ -351,27 +357,44 @@ def collocation_reading(collocations, words, text, offset, word):
     return None
 
 
-# The validation of the tag mappings against the aligned readings - {word: {agree, total}} and {family: {agree, total}}
-def validate_mappings(words, aligned, aligned_tags):
-    by_word = collections.defaultdict(lambda: {'agree': 0, 'total': 0})
-    by_family = collections.defaultdict(lambda: {'agree': 0, 'total': 0})
+# The aligned readings and their clips' tags in a labels directory (the aligned and tag commands' outputs) - (the
+# aligned records, {clip id: {offset: tag}})
+def read_aligned(directory):
+    with open(os.path.join(directory, 'aligned.jsonl'), encoding='utf-8') as file:
+        aligned = [json.loads(line) for line in file]
+    with open(os.path.join(directory, 'aligned-tags.jsonl'), encoding='utf-8') as file:
+        aligned_tags = {record['id']: record['tags'] for record in map(json.loads, file)}
+    return aligned, aligned_tags
+
+
+# The aligned tokens with their tags - (record, token, tag, the previous item, the tag mapping's reading - None if
+# untagged or unmapped) for each token of the aligned records
+def aligned_tokens(words, aligned, aligned_tags):
     for record in aligned:
         tags = aligned_tags.get(record['id'], {})
         previous = previous_items(*context_items(record['text']))
         for token in record['tokens']:
             entry = words[token['word']]
             tag = tags.get(str(token['offset']))
+            before = previous.get(token['offset'], '')
             surface = record['text'][token['offset']:token['offset'] + len(token['word'])]
-            mapped = tag_reading(entry, tag, surface, previous.get(token['offset'], '')) if tag else None
-            if mapped is None:
-                continue
-            agree = mapped == token['reading']
-            groups = [by_word[token['word']]]
-            if entry['family'] != 'own':
-                groups.append(by_family[entry['family']])
-            for counts in groups:
-                counts['total'] += 1
-                counts['agree'] += agree
+            yield record, token, tag, before, tag_reading(entry, tag, surface, before) if tag else None
+
+
+# The validation of the tag mappings against the aligned readings - {word: {agree, total}} and {family: {agree, total}}
+def validate_mappings(words, aligned, aligned_tags):
+    by_word = collections.defaultdict(lambda: {'agree': 0, 'total': 0})
+    by_family = collections.defaultdict(lambda: {'agree': 0, 'total': 0})
+    for _, token, _, _, mapped in aligned_tokens(words, aligned, aligned_tags):
+        if mapped is None:
+            continue
+        family = words[token['word']]['family']
+        groups = [by_word[token['word']]]
+        if family != 'own':
+            groups.append(by_family[family])
+        for counts in groups:
+            counts['total'] += 1
+            counts['agree'] += mapped == token['reading']
     return dict(by_word), dict(by_family)
 
 
@@ -410,10 +433,7 @@ def labels_command(args):
     """The ambiguous words, their readings in the G2P's order, and the labeled examples - <out>/labels.json"""
     spec = load_spec()
     words = candidate_words(spec)
-    with open(os.path.join(args.out, 'aligned.jsonl'), encoding='utf-8') as file:
-        aligned = [json.loads(line) for line in file]
-    with open(os.path.join(args.out, 'aligned-tags.jsonl'), encoding='utf-8') as file:
-        aligned_tags = {record['id']: record['tags'] for record in map(json.loads, file)}
+    aligned, aligned_tags = read_aligned(args.out)
     by_word, by_family = validate_mappings(words, aligned, aligned_tags)
     classes = measured_classes()
     valid = {word for word, entry in words.items()

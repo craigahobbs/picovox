@@ -18,7 +18,8 @@ from . import helpers
 # Each stage's outputs (relative to the smoke run's directory)
 OUTPUTS = {
     'g2p-train': 'g2p/done.json', 'context-g2p': 'context-g2p.pt', 'context-train': 'context.pt', 'context-export': 'g2pModel.js',
-    'data-build': 'data/tts/index.json', 'voice-a': 'runs/smoke-a/last.pt', 'voice-b': 'runs/smoke-b/last.pt',
+    'context-seeds': 'context-seeds.json', 'context-list': 'context-list.md', 'data-build': 'data/tts/index.json',
+    'voice-a': 'runs/smoke-a/last.pt', 'voice-b': 'runs/smoke-b/last.pt',
     'export': 'export/smoke.json', 'package': 'voiceModel.js'
 }
 
@@ -112,6 +113,10 @@ class TestSmoke(unittest.TestCase):
         # (the context network and its cross-validation's folds, one teacher each)
         self.assertEqual(run.command('context-train')[9:], ['--folds', os.path.join(run.out, 'context-folds'), '--settings',
                                                             '{"steps": 3, "quantSteps": 2, "teachers": 1}', '-j', '2'])
+        # (the context labels' checks - two networks and two teachers, the list on the same teachers)
+        self.assertEqual(run.command('context-seeds')[3:8], ['picovox_train.contextcheck', 'seeds', '--labels',
+                                                             os.path.join(run.root, 'build', 'train', 'context', 'labels.json'), '--work'])
+        self.assertEqual(run.command('context-list')[5:7], ['--dir', os.path.join(run.root, 'build', 'train', 'context')])
         self.assertIn('--adversarial-start', run.command('voice-b'))
         # The data stage's clips, and the voice stages on its data
         self.assertEqual(run.command('data-build')[3:], ['picovox_train.tts', 'build', '--out', os.path.join(run.out, 'data', 'tts'),
@@ -125,7 +130,7 @@ class TestSmoke(unittest.TestCase):
         run = self.smoke_run(failing=['g2p-train', 'voice-a'])
         status, output = run.main()
         self.assertEqual(status, 1)
-        self.assertEqual(run.names(), ['g2p-train', 'data-build', 'voice-a'])
+        self.assertEqual(run.names(), ['g2p-train', 'context-seeds', 'context-list', 'data-build', 'voice-a'])
         self.assertEqual(output.splitlines()[-1], 'smoke: FAILED - g2p-train, voice-a')
         self.assertIn(f'FAILED g2p-train (0 s) - exit 1, missing [{os.path.join(run.out, "g2p", "done.json")!r}], see '
                       f'{os.path.join(run.out, "g2p-train.log")}', output)
@@ -135,13 +140,13 @@ class TestSmoke(unittest.TestCase):
         run = self.smoke_run(missing=['context-g2p', 'voice-b'])
         status, output = run.main()
         self.assertEqual(status, 1)
-        self.assertEqual(run.names(), ['g2p-train', 'context-g2p', 'data-build', 'voice-a', 'voice-b'])
+        self.assertEqual(run.names(), ['g2p-train', 'context-g2p', 'context-seeds', 'context-list', 'data-build', 'voice-a', 'voice-b'])
         self.assertIn('FAILED context-g2p (0 s) - exit 0, missing', output)
 
     def test_later_failures(self):
-        run = self.smoke_run(failing=['context-train', 'voice-b'])
+        run = self.smoke_run(failing=['context-train', 'context-seeds', 'voice-b'])
         self.assertEqual(run.main()[0], 1)
-        self.assertEqual(run.names(), ['g2p-train', 'context-g2p', 'context-train', 'data-build', 'voice-a', 'voice-b'])
+        self.assertEqual(run.names(), ['g2p-train', 'context-g2p', 'context-train', 'context-seeds', 'data-build', 'voice-a', 'voice-b'])
 
     def test_package_failure(self):
         run = self.smoke_run(failing=['export'])

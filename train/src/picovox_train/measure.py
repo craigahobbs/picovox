@@ -9,6 +9,7 @@ contextlabels.py) is these readings, and the voice's tokens (tts.py) take the me
 from the front end's.
 
     PYTHONPATH=train/src build/venv-train/bin/python -B -m picovox_train.measure    # <corpus>/readings/ (GPU)
+    PYTHONPATH=train/src build/venv-train/bin/python -B -m picovox_train.measure --said "wasn't" was    # how the voices say words
 
 The measurement of a token (a measured word in a clip, by the clip's alignment): its class (readings.pair_class)
 chooses the method - strong: each reading's CTC likelihood (its first variant, with the neighboring words' phones) on
@@ -20,6 +21,12 @@ partner the recognizer hears apart) - are each method's false votes: a method's 
 MAX_CONTROL_ERROR of MIN_CONTROL_VOTES or more. The outputs, in <corpus>/readings/: words.json (the measured words,
 their classes, and the measurement's key), readings.jsonl (each clip's measured tokens), and summary.json (the controls
 and the classes used).
+
+--said prints, for a listener's report of a word whose phones are the dictionary's (train/RUNBOOK.md Section 8), the
+voices' votes among a word's forms - the front end's and the dictionary's others - for the words given, or for every
+closed-class word: a closed-class word keeps the dictionary's first form unmeasured (its weak forms are contextual),
+and where the voices never say that form ("wasn't" - the dictionary's first has the vowel of "watch", the voices
+said "wuzn't" in 31 of 31 votes) the voice model learns a blend for it.
 """
 
 import argparse
@@ -44,6 +51,9 @@ CONTROL_WORDS = 150
 CONTROL_TOKENS = 6
 MAX_CONTROL_ERROR = 0.03
 MIN_CONTROL_VOTES = 100
+
+# The tokens a voice of a word the said command votes on
+SAID_TOKENS = 8
 
 # The method of each measured class
 METHODS = {'strong': 'ctc', 'voicing': 'voicing'}
@@ -262,6 +272,77 @@ def measure_command(args):
     return 0
 
 
+# A phone string without its stress
+def bare(phones):
+    return ' '.join(base(phone) for phone in phones.split())
+
+
+# The forms of a word's token for the vote - the front end's (phones), then the dictionary's other forms (variants -
+# stress aside, each once)
+def said_candidates(phones, variants):
+    candidates = [phones]
+    for variant in variants:
+        if bare(variant) not in [bare(candidate) for candidate in candidates]:
+            candidates.append(variant)
+    return candidates
+
+
+# The forms the source voices say - for a listener's report of a word whose phones are the dictionary's and still
+# sounds wrong (train/RUNBOOK.md Section 8): the CTC votes among each word's forms (said_candidates) on at most
+# SAID_TOKENS tokens a voice, a line a word, the words the voices say least as the front end does first - args.said's
+# words, or every closed-class word of two or more forms (never measured: its form is the dictionary's first,
+# whatever the voices say). It prints, and writes nothing.
+def said_command(args):
+    from . import ctc  # pylint: disable=import-outside-toplevel
+    settings = tts.load_settings(args.recipe)
+    directory = tts.corpus_dir(settings)
+    records = tts.read_alignments(directory)
+    clips = [clip for clip in tts.selection(settings, args.jobs, args.recipe)
+             if os.path.exists(tts.wav_path(directory, clip)) and clip['id'] in records and
+             not tts.clip_checks(records[clip['id']], settings['checks'])[0]]
+    fronts = tts.clip_fronts(clips, {}, args.jobs)
+    variants = read_variants()
+    said = set(args.said or CLOSED_CLASS)
+
+    # The tokens - each word's in each voice, its forms the candidates
+    counts = collections.Counter()
+    plan = []
+    for clip in clips:
+        record, front = records[clip['id']], fronts[clip['id']]
+        timed = word_times(record)
+        for position, (name, phones) in enumerate(zip(front['words'], token_words(front['tokens']))):
+            if name not in said or position >= len(timed) or timed[position][1] is None or counts[(clip['voice'], name)] >= SAID_TOKENS:
+                continue
+            candidates = said_candidates(phones, variants.get(name, []))
+            if len(candidates) > 1:
+                counts[(clip['voice'], name)] += 1
+                plan.append((clip, {'word': name, 'method': 'ctc', 'candidates': candidates,
+                                    'segment': word_context(timed, position, record['seconds'])}))
+    log(f'measure: {len(clips)} clips, {len(plan)} tokens of {len({task["word"] for _, task in plan})} words')
+    model, vocab, device = ctc.load_ctc(args.device)
+    ctc_votes(model, vocab, device, [(tts.wav_path(directory, clip), task) for clip, task in plan], args.batch, args.jobs)
+
+    # Each word's votes by form (the front end's first), and the tokens without a vote
+    votes = {}
+    for _, task in plan:
+        word_votes = votes.setdefault(task['word'], {'forms': {}, 'undecided': 0})
+        for candidate in task['candidates']:
+            word_votes['forms'].setdefault(bare(candidate), [candidate, 0])
+        if task['vote'] is None:
+            word_votes['undecided'] += 1
+        else:
+            word_votes['forms'][bare(task['candidates'][task['vote']])][1] += 1
+    lines = []
+    for word, word_votes in votes.items():
+        forms = list(word_votes['forms'].values())
+        decided = sum(count for _, count in forms)
+        lines.append((forms[0][1] / max(1, decided), word, f'{word:12} {forms[0][1]:3} of {decided:3} as the front end says it '
+                      f'({word_votes["undecided"]} undecided): ' + ', '.join(f'{phones} {count}' for phones, count in forms)))
+    for _, _, line in sorted(lines):
+        print(line)
+    return 0
+
+
 # The command line
 def main(argv=None):
     parser = argparse.ArgumentParser(prog='python -m picovox_train.measure',
@@ -271,7 +352,10 @@ def main(argv=None):
     parser.add_argument('--device', default=None, help='torch device (default mps if available)')
     parser.add_argument('--limit', type=int, help='a sample of this many clips (a quick test - not kept as current)')
     parser.add_argument('-j', '--jobs', type=int, default=None, help='worker processes (default: all cores)')
-    return measure_command(parser.parse_args(argv))
+    parser.add_argument('--said', nargs='*', metavar='WORD', help='instead: the forms the voices say of these words (none: every '
+                        'closed-class word) - printed, nothing written')
+    args = parser.parse_args(argv)
+    return measure_command(args) if args.said is None else said_command(args)
 
 if __name__ == '__main__':
     sys.exit(main())

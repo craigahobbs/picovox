@@ -16,6 +16,10 @@ The front end and the G2P:
   are corrected by train/data/g2p-fixes.json (a one-off audit's)
 - context.py - the heteronyms by context: the G2P's reading input and ambiguity head, and the context network
   (picovox_train.context export writes lib/models/g2pModel.js); contextlabels.py - their labels (train/data/context-labels.json);
+  contextcheck.py - the labels' checks (train/RUNBOOK.md Section 7): the seed check of a labels file and the comparison
+  of two (a label change's acceptance), the tag mappings' trust table, and the labeling list;
+  contextwrite.py - the written sentences (train/data/context-sentences.json): the writer's brief, and the check of the
+  sentences a writer returns;
   readings.py - the dictionary's variants clustered into readings, how two readings are told apart in the audio, the
   measured words and the corpus's coverage of them, and the shared phone helpers
 - spelled.py - the words in capitals: the labels of the G2P's spelled head (context.py trains it in the reading stage) -
@@ -31,7 +35,7 @@ The data:
 - ctc.py - our speech measurement: a wav2vec2 phoneme recognizer's CTC posteriors (the network in plain PyTorch -
   wav2vec2.py - from its pinned checkpoint) - the forced alignment, the greedy
   phone checks, and the candidate vote between pronunciations; measure.py - the training speech's heteronym tokens'
-  readings, by the CTC vote, gated by its controls
+  readings, by the CTC vote, gated by its controls, and (--said) the forms the voices say of words
 - data.py - the training data's featurization and format (tokens, durations from the alignment - align.py - 24 kHz
   audio, and Praat's auxiliary tracks), and its loader (CorpusData)
 - wav.py - WAV files (16-bit PCM) read with the standard library, exactly as libsndfile reads them, and resampling (a

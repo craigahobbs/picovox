@@ -10,12 +10,16 @@
 // sentences written apart from its seeds and collocations - its generalization beyond the context set), "names" (surnames,
 // first names, and place names - verified pronunciations: the readers' audio, the dictionary's own derived forms, and
 // well-established names), "acronym" (a word in capitals that is spelled - its letters' names: the G2P's spelled head),
-// "shouted" (a word in capitals that is read - an emphasized word, a heading, or an acronym said as a word). Prints one
+// "shouted" (a word in capitals that is read - an emphasized word, a heading, or an acronym said as a word), and "exam"
+// (train/data/heteronyms-exam.json - the heteronyms' exam: 8 sentences a reading of 82 words, written for the reading
+// and checked blind, never training examples; each marked by what decides it - "decides": grammar or meaning - and
+// where its clue is - "clue": near, within three words, or far). Prints one
 // line and exits 1 when a kind's score is below its minimum (the make train gate): default 0.9, context 0.85, probe 0.7,
-// missing 0, names the shipped module's score when it was added (it can only go up), acronym 0.9, shouted 0.95.
+// missing 0, names the shipped module's score when it was added (it can only go up), acronym 0.9, shouted 0.95, exam
+// 0.8. --show lists the misses (the exam's as its slices' scores and its words'; --show-exam lists them too).
 //
 // node tools/heteronyms.js [-m modulePath] [--min-default 0.9] [--min-context 0.85] [--min-probe 0.7] [--min-missing 0]
-//     [--min-names N] [--min-acronym 0.9] [--min-shouted 0.95] [--show]
+//     [--min-names N] [--min-acronym 0.9] [--min-shouted 0.95] [--min-exam 0.8] [--show] [--show-exam]
 
 import {setPronouncer, textToPhrases} from '../lib/lexicon.js';
 import {loadG2p} from '../lib/g2p.js';
@@ -73,7 +77,10 @@ function scoreHeteronyms(items) {
 // words' readings (on 2026-11-10's labels, seeds 1-4 scored 29, 34, 32, and 29 of 38 - 3 sentences wrong on every seed,
 // 8 wrong on some; the 2026-11 study's four seeds 27-32), so a minimum at their mean (0.8 was 31) failed half the trainings
 // (and make train's check doesn't compare the probes with the committed module's - picovox_train.context check)
-const minimums = {'default': 0.9, 'context': 0.85, 'probe': 0.7, 'missing': 0, 'names': 0.93, 'acronym': 0.9, 'shouted': 0.95};
+// (the exam's minimum is a guard too: 2.0.8's module scores 0.85)
+const minimums = {
+    'default': 0.9, 'context': 0.85, 'probe': 0.7, 'missing': 0, 'names': 0.93, 'acronym': 0.9, 'shouted': 0.95, 'exam': 0.8
+};
 
 
 // The one-line result - kinds' scores against their minimums, and whether any is below (or has no minimum - a kind
@@ -93,6 +100,26 @@ function resultLine(kinds, kindMinimums) {
 }
 
 
+// The exam's lines - its slices' scores (where the clue is, what decides) and the words with a miss, the most first
+function examLines(items, misses) {
+    const exam = items.filter(({kind}) => kind === 'exam');
+    const missed = new Set(misses.filter(({kind}) => kind === 'exam').map(({text}) => text));
+    const slices = [];
+    for (const [name, values] of [['clue', ['near', 'far']], ['decides', ['grammar', 'meaning']]]) {
+        for (const value of values) {
+            const slice = exam.filter((item) => item[name] === value);
+            slices.push(`${value}: ${slice.filter(({text}) => !missed.has(text)).length} of ${slice.length}`);
+        }
+    }
+    const words = new Map();
+    for (const item of exam.filter(({text}) => missed.has(text))) {
+        words.set(item.word, (words.get(item.word) ?? 0) + 1);
+    }
+    const ranked = [...words].sort((first, second) => second[1] - first[1]).map(([word, count]) => `${word} ${count}`);
+    return exam.length ? [`exam     ${slices.join(', ')}`, `exam     misses by word: ${ranked.join(', ')}`] : [];
+}
+
+
 // Main - load the G2P module, score, print one line (and the misses with --show) - returns true when a kind is below its
 // minimum
 async function main() {
@@ -101,7 +128,7 @@ async function main() {
     const modulePath = option('-m', null);
     const {g2pModel} = await import(modulePath ? pathToFileURL(resolve(modulePath)).href : '../lib/models/g2pModel.js');
     setPronouncer(await loadG2p(g2pModel));
-    const items = ['heteronyms-test.json', 'names-test.json', 'capitals-test.json'].flatMap(
+    const items = ['heteronyms-test.json', 'names-test.json', 'capitals-test.json', 'heteronyms-exam.json'].flatMap(
         (name) => JSON.parse(readFileSync(new URL(`../train/data/${name}`, import.meta.url), 'utf8'))
     );
     const {kinds, misses} = scoreHeteronyms(items);
@@ -112,15 +139,17 @@ async function main() {
         'missing': Number(option('--min-missing', minimums.missing)),
         'names': Number(option('--min-names', minimums.names)),
         'acronym': Number(option('--min-acronym', minimums.acronym)),
-        'shouted': Number(option('--min-shouted', minimums.shouted))
+        'shouted': Number(option('--min-shouted', minimums.shouted)),
+        'exam': Number(option('--min-exam', minimums.exam))
     };
     const {line, failed} = resultLine(kinds, kindMinimums);
     process.stdout.write(`${line}\n`);
     if (args.includes('--show')) {
-        for (const miss of misses) {
+        for (const miss of misses.filter(({kind}) => kind !== 'exam' || args.includes('--show-exam'))) {
             const got = String(miss.phones).padEnd(22);
             process.stdout.write(`  ${miss.kind.padEnd(8)} ${miss.word.padEnd(10)} ${got} want ${miss.accept[0]}: ${miss.text}\n`);
         }
+        process.stdout.write(examLines(items, misses).map((examLine) => `  ${examLine}\n`).join(''));
     }
     return failed;
 }

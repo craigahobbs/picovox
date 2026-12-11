@@ -3,6 +3,7 @@
 
 # pylint: disable=missing-class-docstring, missing-function-docstring, missing-module-docstring
 
+import itertools
 import json
 import os
 import tempfile
@@ -13,7 +14,7 @@ import numpy
 
 from picovox_train import corpora, ctc, measure, readings, tts
 
-from . import ctc_fixtures
+from . import ctc_fixtures, helpers
 from .helpers import captured, run_module
 
 
@@ -63,6 +64,16 @@ def record_of(tokens, seconds=3.0):
 
 
 class TestReadings(unittest.TestCase):
+
+    def test_load_spec(self):
+        # The curated spec - its seeds with the written sentences' readings
+        files = {readings.SPEC_PATH: {'words': {}, 'seeds': [{'word': 'lead', 'phones': 'L EH1 D', 'texts': ['A lead pipe.']}]},
+                 readings.SENTENCES_PATH: {'readings': [{'word': 'bass', 'phones': 'B AE1 S', 'meaning': 'the fish',
+                                                         'texts': ['A bass.']}]}}
+        with helpers.json_files(readings, files):
+            spec = readings.load_spec()
+        self.assertEqual([(seed['word'], seed['texts']) for seed in spec['seeds']], [('lead', ['A lead pipe.']), ('bass', ['A bass.'])])
+        self.assertEqual(spec['words'], {})
 
     def test_base(self):
         self.assertEqual(readings.base('R EH1 K ER0 D'), 'R EH K ER D')
@@ -273,6 +284,32 @@ class TestReadings(unittest.TestCase):
             records, words = readings.read_measured(directory)
             self.assertEqual((len(records), sorted(words['words'])), (2, ['read', 'record']))
             self.assertEqual(readings.overrides(directory), {'a': {'1': 'R IY1 D'}})
+
+    def test_said_command(self):
+        self.assertEqual(measure.bare('W AA1 Z AH0 N T'), 'W AA Z AH N T')
+        self.assertEqual(measure.said_candidates('DH AH1', ['DH AH0', 'DH IY0', 'DH IY1']), ['DH AH1', 'DH IY0'])
+        texts = [('male', text, 'train') for text in MALE_TEXTS] + [('female', text, 'val') for text in FEMALE_TEXTS]
+        with ctc_fixtures.tts_corpus(texts), ctc_fixtures.fake_recognizer(), tempfile.TemporaryDirectory() as temp:
+            recipe = os.path.join(temp, 'train.json')
+            with open(recipe, 'w', encoding='utf-8') as file:
+                file.write('{}')
+            with unittest.mock.patch.object(corpora, 'read_dictionary', lambda: DICTIONARY), \
+                    unittest.mock.patch.object(measure, 'SAID_TOKENS', 3):
+                # The closed-class words of two or more forms - "the", at most three tokens a voice
+                with unittest.mock.patch.object(ctc, 'vote', return_value=1), captured() as (stdout, stderr):
+                    self.assertEqual(measure.main(['--recipe', recipe, '--batch', '4', '-j', '1', '--said']), 0)
+                self.assertIn('measure: 14 clips, 5 tokens of 1 words', stderr.getvalue())
+                self.assertEqual(stdout.getvalue().splitlines(), [
+                    'the            0 of   5 as the front end says it (0 undecided): DH AH0 0, DH IY0 5'
+                ])
+
+                # Words - a word of one form has no vote ("went"), and a token without a vote is undecided
+                with unittest.mock.patch.object(ctc, 'vote', side_effect=itertools.cycle([0, None])), captured() as (stdout, _):
+                    self.assertEqual(measure.main(['--recipe', recipe, '-j', '1', '--said', 'lead', 'went', 'the']), 0)
+                self.assertEqual(stdout.getvalue().splitlines(), [
+                    'lead           0 of   0 as the front end says it (1 undecided): L IY1 D 0, L EH1 D 0',
+                    'the            3 of   3 as the front end says it (2 undecided): DH AH0 3, DH IY0 0'
+                ])
 
     def test_measure_command(self):
         texts = [('male', text, 'train') for text in MALE_TEXTS] + [('female', text, 'val') for text in FEMALE_TEXTS]

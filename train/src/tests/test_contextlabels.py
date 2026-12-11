@@ -305,7 +305,7 @@ class TestContextLabels(unittest.TestCase):
 
     def test_regression_windows(self):
         items = [{'word': 'read', 'text': 'I read what I read.', 'occurrence': 2}, {'word': 'lives', 'text': 'Their lives were long.'}]
-        with helpers.json_files(contextlabels, {contextlabels.TEST_PATH: items}):
+        with helpers.json_files(contextlabels, {contextlabels.TEST_PATH: items, contextlabels.EXAM_PATH: []}):
             windows = contextlabels.regression_windows()
         self.assertEqual(windows, {('read', 'what', 'i', 'read', '.', '', ''), ('', '', 'their', 'lives', 'were', 'long', '.')})
         self.assertTrue(contextlabels.regression_windows())

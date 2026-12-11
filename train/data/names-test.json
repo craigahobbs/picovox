@@ -84,5 +84,8 @@
     {"word": "sanchica", "text": "Sanchica ran to her mother.", "occurrence": 1, "kind": "names", "accept": ["S AA0 N CH IY1 K AH0"], "reject": ["S AA0 NG K IY1 K AH0"]},
     {"word": "senor", "text": "Señor, said Sancho, be patient.", "occurrence": 1, "kind": "names", "accept": ["S IY2 N Y AO1 R", "S EY2 N Y AO1 R", "S EH2 N Y AO1 R"], "reject": ["S IY1"]},
     {"word": "dona", "text": "Doña Rodriguez curtsied.", "occurrence": 1, "kind": "names", "accept": ["D OW1 N Y AH0", "D OW1 N AH0"], "reject": ["D OW1"]},
-    {"word": "amadis", "text": "Amadis of Gaul was the best of knights.", "occurrence": 1, "kind": "names", "accept": ["AE1 M AH0 D IH0 S", "AA2 M AA0 D IY1 S"], "reject": ["AA0 M AA1 D IH0 S"]}
+    {"word": "amadis", "text": "Amadis of Gaul was the best of knights.", "occurrence": 1, "kind": "names", "accept": ["AE1 M AH0 D IH0 S", "AA2 M AA0 D IY1 S"], "reject": ["AA0 M AA1 D IH0 S"]},
+    {"word": "wasn't", "text": "It wasn't necessary.", "occurrence": 1, "kind": "names", "accept": ["W AH1 Z AH0 N T"], "reject": ["W AA1 Z AH0 N T"]},
+    {"word": "aren't", "text": "They aren't ready yet.", "occurrence": 1, "kind": "names", "accept": ["AA1 R N T"], "reject": ["AA1 R AH0 N T"]},
+    {"word": "weren't", "text": "The shops weren't open on Sunday.", "occurrence": 1, "kind": "names", "accept": ["W ER1 N T"], "reject": ["W ER1 AH0 N T"]}
 ]

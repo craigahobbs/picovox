@@ -37,7 +37,9 @@ TEXTS = [
     'A glass 3 in wide (7.5 cm), at least 1/4 in. below and 1 1/2 in tall, 1/2 sq mi, 2 Tbsp, 3 in the morning, 1 in 10, 996 KB.',
     'Mix 1/2  C  butter, 1 1/2 c. sugar, 3/4 tsp salt, and 2 C flour; bake at 180 C, not 20 C in the shade, 13 C or 2 C. Add 1/2 C. Stir.',
     'He held A minor, then an A sharp; vitamin A, from A to B, in A Major. A minor problem: A dog read A Tale of Two Cities, '
-    '"A man," IT IS A TEST\nA line.'
+    '"A man," IT IS A TEST\nA line.',
+    'He was pointing a .75 caliber recoilless at my sternum. It weighs .5 grams, up .5% - $.99, or $.5 million, cut .25 in. thick (.3). '
+    'A .357-caliber, a .308 calibre, .300 Caliber. A .22 rifle, .05 caliber. The end. .5 is half; 4..5 and a.5'
 ]
 
 
@@ -120,6 +122,8 @@ class TestFrontend(unittest.TestCase):
 
         # Decimals
         self.assertEqual(frontend.number_token_words('3.14'), ['three', 'point', 'one', 'four'])
+        self.assertEqual(frontend.number_token_words('.75'), ['point', 'seven', 'five'])
+        self.assertEqual(frontend.number_token_words('.5%'), ['point', 'five', 'percent'])
         self.assertEqual(frontend.number_token_words('1972.5'),
                          ['one', 'thousand', 'nine', 'hundred', 'seventy', 'two', 'point', 'five'])
 
@@ -150,6 +154,8 @@ class TestFrontend(unittest.TestCase):
         self.assertEqual(frontend.money_words('$' + '2' * 16 + '.25'), ['two'] * 16 + ['dollars', 'and', 'twenty', 'five', 'cents'])
         self.assertEqual(frontend.money_words('$1.00'), ['one', 'dollar'])
         self.assertEqual(frontend.money_words('$0.50'), ['fifty', 'cents'])
+        self.assertEqual(frontend.money_words('$.50'), ['fifty', 'cents'])
+        self.assertEqual(frontend.money_words('$.5'), ['point', 'five', 'dollars'])
         self.assertEqual(frontend.money_words('$0.00'), ['zero', 'dollars'])
 
         # Whole amounts, decimals, and scales
@@ -270,6 +276,23 @@ class TestFrontend(unittest.TestCase):
                          'fahrenheit <comma> a three hundred fifty degrees view <comma> one degree off <period>')
         self.assertEqual(words('On the M2, the M² and KM/H'), 'on the m two <comma> the m and km h <period>')
         self.assertEqual(frontend.text_items('5 km')[1], ('kilometers', 2))
+
+    def test_text_items_decimals(self):
+        # A decimal fraction alone - its point isn't a sentence's end; money and a unit's number too; and a caliber is said
+        # as a number (as lib/lexicon.js)
+        def words(text):
+            return ' '.join(item if isinstance(item, str) else f'<{item["end"]}>' for item, _ in frontend.text_items(text))
+        self.assertEqual(words('It weighs .5 grams, up .5% - $.99, or $.5 million, cut .25 in. thick (.3). The end. .5 is half.'),
+                         'it weighs point five grams <comma> up point five percent ninety nine cents <comma> or point five million '
+                         'dollars <comma> cut point two five inches thick <comma> point three <period> the end <period> point five '
+                         'is half <period>')
+        self.assertEqual(words('It is 4..5 and a.5'), 'it is four <period> five and a <period> five <period>')
+        self.assertEqual(words('It is .45'), 'it is point four five <period>')
+        self.assertEqual(words('He was pointing a .75 caliber recoilless at my sternum.'),
+                         'he was pointing a seventy five caliber recoilless at my sternum <period>')
+        self.assertEqual(words('A .357-caliber, a .308 calibre, .300 Caliber. A .22 rifle, .05 caliber'),
+                         'a three fifty seven caliber <comma> a three oh eight calibre <comma> three hundred caliber <period> '
+                         'a point two two rifle <comma> point zero five caliber <period>')
 
     def test_text_items_symbols(self):
         # The symbols read as words - a minus sign before a number (a hyphen only after a space or an opening parenthesis)
