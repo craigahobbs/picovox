@@ -142,21 +142,29 @@ TRAIN_VOICE := $(TRAIN_DIR)/package.done $(TRAIN_DIR)/voice-eval.done $(TRAIN_DI
 TRAIN_G2P := $(TRAIN_DIR)/g2p.done $(TRAIN_DIR)/heteronyms.done
 TRAIN_REPORT := $(TRAIN_PYTHON) -m picovox_train.trained report $(TRAIN_DIR)
 
+# make train's check, before its first stage - what a run needs that the repository doesn't hold: the programs (Node,
+# and for the voice whisper-cli) and, with the training speech's clips to generate, the TTS engine (its environment built
+# first - picovox_train.trained needs)
+TRAIN_NEEDS = $(MAKE) --no-print-directory build/venv-train.build && $(TRAIN_PYTHON) -m picovox_train.trained needs
+
 # Fail unless make train has trained the models - their stamps: the voice's package.done, the G2P's g2p.done (make
 # train-check and the train-installs)
 TRAINED = @for stamp in $(1); do test -f $(TRAIN_DIR)/$$stamp || \
 	{ echo "make $@: no trained model ($(TRAIN_DIR)/$$stamp) - make train first"; exit 1; }; done
 
-# (the power check first, alone - its prompt has the terminal - then the stages, in parallel with make -j, then the report)
+# (the needs' check and the power check first, alone - its prompt has the terminal - then the stages, in parallel with
+# make -j, then the report)
 .PHONY: train train-voice train-g2p train-check train-install train-clean
 train:
 	$(TRAIN_TARGET)
+	@$(TRAIN_NEEDS) --voice
 	@tools/trainpower.sh
 	@$(MAKE) --no-print-directory $(TRAIN_VOICE) $(TRAIN_G2P)
 	@$(TRAIN_REPORT)
 
 train-voice:
 	$(TRAIN_TARGET)
+	@$(TRAIN_NEEDS) --voice
 	@tools/trainpower.sh
 	@$(MAKE) --no-print-directory $(TRAIN_VOICE)
 	@$(TRAIN_REPORT)
@@ -165,6 +173,7 @@ train-voice:
 # data build)
 train-g2p:
 	$(TRAIN_TARGET)
+	@$(TRAIN_NEEDS)
 	@$(MAKE) --no-print-directory G2P_STANDALONE=1 G2P_JOBS=$(G2P_STANDALONE_JOBS) CONTEXT_JOBS=$(G2P_STANDALONE_JOBS) BESIDE= $(TRAIN_G2P)
 	@$(TRAIN_REPORT)
 

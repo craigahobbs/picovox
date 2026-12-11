@@ -49,7 +49,7 @@ PicoShelf (a separate repository). (The first, rule-based formant synthesizer an
   the listener panel and make train's gate (`panel.py` - Whisper's word error rate, and the gap - `quality.py`: each
   voice's distance from its TTS source clips in the recognizer's features, fdL12), and the pipeline's tools
   (`gpulock.py`, `filelock.py` - a file's exclusive lock on POSIX and Windows, `smoke.py`, `stepcheck.py`,
-  `trained.py` - make train's report and make train-install).
+  `trained.py` - make train's check of its needs, its report, and make train-install).
   `picovox_train/__init__.py` documents each module. `make train` runs it from its source (`PYTHONPATH=train/src`) in
   its environment (`build/venv-train` - `train/requirements.txt`: PyTorch, numpy, Praat, and spaCy). Its
   data, `train/data/`: the recipe `train.json` (its `tts` section - the TTS engine and its voices), the stage graph

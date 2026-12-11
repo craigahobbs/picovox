@@ -520,7 +520,10 @@ reading stage, the context network, and the folds one after another (23 minutes)
 plus the reading stage and the check (the labels, the context network, and the folds finish beside the network - with
 the context network's four teachers, each fold's too, they took 26 minutes standalone).
 
-`make train` first checks the power (`tools/trainpower.sh`, macOS laptops): the run keeps the GPU busy for hours, and
+`make train` first checks what a run needs that the repository doesn't hold (`picovox_train.trained needs` - a run from
+nothing found the listener panel's program missing an hour and a half in): Node and, for the voice, whisper.cpp's
+`whisper-cli` on the path, and - with clips of the training speech still to generate - Ollama answering, its model the
+recipe's. Then it checks the power (`tools/trainpower.sh`, macOS laptops): the run keeps the GPU busy for hours, and
 an M3 Max under it draws about 85 W, so on battery or an adapter under 90 W (`TRAIN_MIN_WATTS`) it says so and, at a
 terminal, waits for Enter - plug in a bigger adapter first (Apple's 96 W or 140 W - a 14-inch MacBook Pro negotiates
 about 94 W from either). `TRAIN_POWER_CHECK=0` skips it. Even on full power, a 14-inch M3 Max throttles: about 2.5

@@ -2,13 +2,18 @@
 # https://github.com/craigahobbs/picovox/blob/main/LICENSE
 
 """
-make train's trained models - the report that ends make train, and make train-install. make train trains both models to
+make train's trained models - the check that starts make train, the report that ends it, and make train-install. The
+check (needs) is of what a run needs that the repository doesn't hold, before its first stage - a run from nothing found
+the listener panel's program missing an hour and a half in: the programs on the path (Node, and for the voice
+whisper.cpp's whisper-cli) and, with clips of the training speech still to generate, the TTS engine (Ollama answering -
+its model pulled if missing, its digest the recipe's). make train trains both models to
 their gates in TRAIN_DIR (TRAIN_DIR/g2pModel.js and voiceModel.js) and leaves lib/models/ unchanged; the report says
 what each model is, how the voice scored against the shipped one, and whether each differs from the committed module.
 make train-install replaces the committed modules with the trained ones that differ - the G2P below its comment header,
 the voice but its manifest's provenance (each differs run to run); make train-install-voice and train-install-g2p, one
 model.
 
+    PYTHONPATH=train/src python3 -B -m picovox_train.trained needs [--voice]                      # make train's check
     PYTHONPATH=train/src python3 -B -m picovox_train.trained report build/train                  # make train's report
     PYTHONPATH=train/src python3 -B -m picovox_train.trained install build/train [--model voice]  # make train-install
 """
@@ -20,12 +25,16 @@ import re
 import shutil
 import sys
 
-from . import ROOT, package, read_json
+from . import ROOT, package, read_json, tts
 from .books import display_path
 
 
 # The committed modules
 MODELS_DIR = os.path.join(ROOT, 'lib', 'models')
+
+
+# The programs make train runs - each with what installs it (whisper-cli: the listener panel's, the voice's alone)
+PROGRAMS = {'node': 'Node.js (nodejs.org)', 'whisper-cli': 'whisper.cpp (brew install whisper-cpp)'}
 
 
 # The trained models in TRAIN_DIR - [(name, its stamp - the stage that writes it, its module)]
@@ -108,6 +117,21 @@ def g2p_lines(train_dir):
     return checks[-1:]
 
 
+# make train's check - each need that is missing, on a line; 1 with any
+def command_needs(args):
+    programs = ['node'] + (['whisper-cli'] if args.voice else [])
+    missing = [f'{program} isn\'t on the path - {PROGRAMS[program]}' for program in programs if shutil.which(program) is None]
+    settings = tts.load_settings()
+    if not tts.generated(settings):
+        try:
+            tts.check_engine(settings['engine'])
+        except tts.EngineError as error:
+            missing.append(str(error))
+    for line in missing:
+        print(f'make train: {line}')
+    return 1 if missing else 0
+
+
 def command_report(args):
     models = trained_models(args.train_dir)
     print(f'make train: the trained models in {display_path(args.train_dir)} (lib/models/ unchanged)')
@@ -149,6 +173,9 @@ def command_install(args):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog='python -m picovox_train.trained', description='make train\'s trained models')
     commands = parser.add_subparsers(dest='command', required=True)
+    needs_parser = commands.add_parser('needs', help='make train\'s check - the programs and the TTS engine a run needs')
+    needs_parser.add_argument('--voice', action='store_true', help='the voice\'s needs too (whisper-cli)')
+    needs_parser.set_defaults(func=command_needs)
     report_parser = commands.add_parser('report', help='make train\'s report - each trained model, and whether it differs')
     report_parser.add_argument('train_dir', help='make train\'s TRAIN_DIR')
     report_parser.set_defaults(func=command_report)

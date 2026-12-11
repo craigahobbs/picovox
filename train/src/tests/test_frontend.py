@@ -415,6 +415,14 @@ class TestFrontend(unittest.TestCase):
         self.assertEqual([[frontend.phone_token(phone) for phone in word['phones']] for phrase in phrases for word in phrase['words']],
                          [['EY1', 'AY1', 'Z'], ['W', 'ER1', 'D']])
 
+    def test_warm(self):
+        # The texts' words, and the stems of their words in capitals, are pronounced ahead in one call
+        g2p = unittest.mock.Mock()
+        with unittest.mock.patch.object(frontend, 'get_g2p', return_value=g2p):
+            frontend.warm(['The AIs read, I read.', 'Go 2 A.'])
+        # (a number is its words, a capital letter alone its name)
+        g2p.pronounce_many.assert_called_once_with(['ai', 'ais', 'ay', 'go', 'i', 'read', 'the', 'two'])
+
     def test_tokenize(self):
         result = frontend.tokenize('Go, go.', {'go': ['G', 'OW1']}.get)
         self.assertEqual(result['tokens'], ['<bos>', 'G', 'OW1', '<comma>', 'G', 'OW1', '<period>'])

@@ -294,9 +294,18 @@ class TestSelectSentences(unittest.TestCase):
             recipe_path = os.path.join(directory, 'train.json')
             with open(recipe_path, 'w', encoding='utf-8') as file:
                 json.dump({'recipe': 1}, file)
+            # (nothing is generated without a selection, or with a clip's WAV missing)
+            self.assertFalse(tts.generated(settings, recipe_path))
             clips = tts.selection(settings, 3, recipe_path)
             again = tts.selection(settings, 3, recipe_path)
             path = os.path.join(tts.corpus_dir(settings), 'selection-abc.json')
+            self.assertEqual(tts.selection_path(settings, {'recipe': 1}), path)
+            for clip in clips:
+                self.assertFalse(tts.generated(settings, recipe_path))
+                os.makedirs(os.path.dirname(tts.wav_path(tts.corpus_dir(settings), clip)), exist_ok=True)
+                with open(tts.wav_path(tts.corpus_dir(settings), clip), 'wb'):
+                    pass
+            self.assertTrue(tts.generated(settings, recipe_path))
             with open(path, encoding='utf-8') as file:
                 saved = json.load(file)
             self.assertFalse(os.path.exists(path + '.part'))

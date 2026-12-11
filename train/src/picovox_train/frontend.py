@@ -635,6 +635,18 @@ def text_to_phrases(text, pronounce_word=None, readings=None):
     return phrases
 
 
+# Pronounce texts' words ahead - their words, and the stems of their words in capitals, in the G2P network's batches (its
+# caches: a word pronounced alone costs many times its share of a batch, and a corpus's sentences meet their words one
+# at a time)
+def warm(texts):
+    words = set()
+    for text in texts:
+        items, capitals, _ = capital_items(text)
+        words.update(item for item, _ in items if isinstance(item, str))
+        words.update(stem for stem in capitals.values() if stem)
+    get_g2p().pronounce_many(sorted(words))
+
+
 # The token name of a phone
 def phone_token(phone):
     return phone['ph'] if phone['stress'] is None else f'{phone["ph"]}{phone["stress"]}'

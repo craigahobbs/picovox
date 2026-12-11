@@ -3,6 +3,8 @@
 
 # pylint: disable=missing-class-docstring, missing-function-docstring, missing-module-docstring
 
+import contextlib
+import io
 import json
 import os
 import shutil
@@ -190,6 +192,39 @@ class TestTrained(unittest.TestCase):
             self.assertEqual(trained.main(['install', self.train_dir]), 0)
         self.assertNotIn('is now', stdout.getvalue())
         self.assertNotIn('make commit', stdout.getvalue())
+
+    def test_needs(self):
+        # Nothing missing - the programs on the path, the training speech's clips all there (the engine isn't asked)
+        with unittest.mock.patch.object(trained.shutil, 'which', return_value='/bin/program') as which, \
+                unittest.mock.patch.object(trained.tts, 'generated', return_value=True), \
+                unittest.mock.patch.object(trained.tts, 'check_engine') as check_engine, \
+                contextlib.redirect_stdout(io.StringIO()) as stdout:
+            self.assertEqual(trained.main(['needs', '--voice']), 0)
+            self.assertEqual([call.args[0] for call in which.call_args_list], ['node', 'whisper-cli'])
+            self.assertEqual(trained.main(['needs']), 0)
+            self.assertEqual([call.args[0] for call in which.call_args_list], ['node', 'whisper-cli', 'node'])
+        check_engine.assert_not_called()
+        self.assertEqual(stdout.getvalue(), '')
+
+        # Clips to generate - the engine checked (its model the recipe's)
+        with unittest.mock.patch.object(trained.shutil, 'which', return_value='/bin/program'), \
+                unittest.mock.patch.object(trained.tts, 'generated', return_value=False), \
+                unittest.mock.patch.object(trained.tts, 'check_engine') as check_engine, \
+                contextlib.redirect_stdout(io.StringIO()) as stdout:
+            self.assertEqual(trained.main(['needs']), 0)
+        self.assertEqual(check_engine.call_args.args, (trained.tts.load_settings()['engine'],))
+        self.assertEqual(stdout.getvalue(), '')
+
+        # A program missing, and the engine not answering - each on a line
+        with unittest.mock.patch.object(trained.shutil, 'which', side_effect=lambda program: None if program == 'whisper-cli' else 'x'), \
+                unittest.mock.patch.object(trained.tts, 'generated', return_value=False), \
+                unittest.mock.patch.object(trained.tts, 'check_engine', side_effect=trained.tts.EngineError('Ollama isn\'t answering')), \
+                contextlib.redirect_stdout(io.StringIO()) as stdout:
+            self.assertEqual(trained.main(['needs', '--voice']), 1)
+        self.assertEqual(stdout.getvalue().splitlines(), [
+            'make train: whisper-cli isn\'t on the path - whisper.cpp (brew install whisper-cpp)',
+            'make train: Ollama isn\'t answering'
+        ])
 
     def test_main(self):
         code, stdout, _ = run_module('picovox_train.trained', ['report', self.train_dir])

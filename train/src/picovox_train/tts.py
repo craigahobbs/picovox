@@ -146,10 +146,11 @@ def book_candidates(path):
 
 # Check sentences with the front end (a worker task: (sentences, minWords, maxWords)) - [engine text or None]: a
 # sentence of minWords to maxWords words, one sentence end (its last token), whose engine text tokenizes back to its
-# tokens
+# tokens (the task's words pronounced ahead, in batches - frontend.warm: a quarter of the time)
 def check_sentences(task):
-    from .frontend import tokenize  # pylint: disable=import-outside-toplevel
+    from .frontend import tokenize, warm  # pylint: disable=import-outside-toplevel
     sentences, min_words, max_words = task
+    warm(sentences)
     results = []
     for sentence in sentences:
         result = tokenize(sentence)
@@ -268,11 +269,23 @@ def select_sentences(settings, recipe, jobs):
     return chosen
 
 
+# The selection's file - the corpus's selection-<key>.json
+def selection_path(settings, recipe):
+    return os.path.join(corpus_dir(settings), f'selection-{selection_key(settings, recipe)}.json')
+
+
+# Whether the corpus's clips are all there - its selection made, each clip's WAV (nothing to generate: no engine needed)
+def generated(settings, recipe_path=RECIPE_PATH):
+    path = selection_path(settings, read_json(recipe_path))
+    directory = corpus_dir(settings)
+    return os.path.exists(path) and all(os.path.exists(wav_path(directory, clip)) for clip in read_json(path)['clips'])
+
+
 # The selection - the corpus's selection-<key>.json, made if missing - [{id, key, voice, sex, book, text, split, coverage}]
 def selection(settings, jobs=None, recipe_path=RECIPE_PATH):
     recipe = read_json(recipe_path)
     directory = corpus_dir(settings)
-    path = os.path.join(directory, f'selection-{selection_key(settings, recipe)}.json')
+    path = selection_path(settings, recipe)
     if os.path.exists(path):
         return read_json(path)['clips']
     sentences = select_sentences(settings, recipe, jobs)
@@ -488,9 +501,10 @@ def aligner_key():
 
 
 # Texts through the front end (a worker task: [(text, readings {position: phones})]) - [{tokens, words (the words'
-# texts)}]
+# texts)}], the task's words pronounced ahead (frontend.warm)
 def tokenize_texts(items):
-    from .frontend import tokenize  # pylint: disable=import-outside-toplevel
+    from .frontend import tokenize, warm  # pylint: disable=import-outside-toplevel
+    warm([text for text, _ in items])
     results = []
     for text, readings in items:
         result = tokenize(text, readings=readings or None)
