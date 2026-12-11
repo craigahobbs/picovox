@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.0.9 (2026-12-11)
+
+- [2760819](https://github.com/craigahobbs/picovox/commit/2760819) - pronunciation: "wasn't" is "wuzn't", and "aren't" and "weren't" one syllable, as the training speech's voices say them (a listener heard "wa-ah" in "It wasn't necessary": the dictionary's first form has the vowel of "watch", the voices never say it, and every voice had learned a vowel between the two - the phoneme recognizer couldn't tell which in 52 of 72 clips of 2.0.8, and hears "wuzn't" in 71 of 72 now)
+
+- [2760819](https://github.com/craigahobbs/picovox/commit/2760819) - reading: a number that starts with its decimal point is read - ".5 grams" is "point five grams", "$.99" is "ninety nine cents", and a caliber is its digits (".45 caliber" is "forty five caliber"; 2.0.8 ended the sentence at the point: "pointing a." and "seventy five caliber")
+
+- [2760819](https://github.com/craigahobbs/picovox/commit/2760819) - reading: the heteronyms' context network is retrained with 8,091 sentences written for the readings of 83 words (the books lack some - an imperative, an error message, the noun "upset"): of an exam of 1,279 sentences written and checked blind for the heteronyms' readings, never training examples, 2.0.9 reads 1,170 (91.5%; 2.0.8: 1,091, 85.3%) - "Cold makes the metal contract", "The path winds along the cliff", "Turn up the bass", "They fished for bass all day", and "She nursed her invalid mother" are right (2.0.8 read each the other way), the probes 36 of 38 (2.0.8: 32) and the default sentences 55 of 55 (54); "The bass player arrived late" now reads the fish (2.0.8 read it right)
+
+- [2760819](https://github.com/craigahobbs/picovox/commit/2760819) - reading: "effect" has one reading (2.0.8 chose between two by context, and said "EE-fect" for the noun)
+
+- [2760819](https://github.com/craigahobbs/picovox/commit/2760819) - pronunciation: the G2P network is retrained (the paper's Section 9.15): the books' words mispronounced 0.006% (2.0.8: 0.007%) and Wikipedia's 0.091% (0.106%), held-out words' error 59.5% (58.1%); the package is 1,001 KB packed (1,000 KB)
+
 ## 2.0.8 (2026-12-10)
 
 - [218451e](https://github.com/craigahobbs/picovox/commit/218451e) - reading: an acronym said as a word is read, not spelled - "JSON" is "JAY-sawn" (2.0.7 said "J S O N" where it stood among lowercase words), and "GIF", "JPEG", "SCSI" ("scuzzy"), "GUI" ("gooey"), "NOAA", "UEFA", "CMOS", "FLAC", "WAV", "XOR", "LDAP", "FOIA", "QLED", and "JIT" (2.0.7 spelled all of them): 158 such acronyms are labeled read in the G2P's training, 66 with hand pronunciations ("YAML", "POSIX", "WYSIWYG"); the capitals regression set's words read are 54 of 54 (2.0.7: 44)
