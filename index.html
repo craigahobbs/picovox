@@ -341,7 +341,8 @@ file - a <code>Uint8Array</code> of the file's bytes.</p>
 <p>The text is split into sentences (and paragraphs, at blank lines); each sentence starts with a short pause - 0.24
 seconds, or 0.4 before a paragraph (so the text's first sentence starts with one). Numbers (four-digit numbers as years,
 1972 as &quot;nineteen seventy-two&quot;; ordinals, 1st; decades, 1970s; percentages; money, $1.50, $5 million, and $135.0B;
-times, 10:30 a.m.; simple fractions, 3/4 as &quot;three quarters&quot;), units after a number (5 km as &quot;five kilometers&quot;, 93,000 sq mi, 90 km/h,
+times, 10:30 a.m.; simple fractions, 3/4 as &quot;three quarters&quot;; a number that starts with its decimal point,
+.5 as &quot;point five&quot;, $.99 as &quot;ninety nine cents&quot;, and a caliber by its digits, &quot;.45 caliber&quot; as &quot;forty five caliber&quot;), units after a number (5 km as &quot;five kilometers&quot;, 93,000 sq mi, 90 km/h,
 240,000 km2, −5 °C, 996 KB, 2 Tbsp; &quot;3 in&quot; as &quot;three inches&quot; where &quot;in&quot; can't be the word - &quot;3 in the morning&quot; - and
 &quot;1/4 in.&quot; as &quot;one quarter of an inch&quot;, its period not ending the sentence; a recipe's &quot;C&quot; or &quot;c&quot; as cups where it can't
 be degrees - after a fraction, &quot;1/2 C butter&quot; as &quot;one half cup butter&quot;, or after a whole number to 12 before an
@@ -434,7 +435,7 @@ that runs its own synthesis loop (PicoShelf's worker does):</p>
 <tbody>
 <tr>
 <td>The package (<code>npm pack</code>)</td>
-<td>996 KB packed, 1.5 MB unpacked - the G2P network 788 KB and the voice network 421 KB of it, as base64</td>
+<td>1,001 KB packed, 1.5 MB unpacked - the G2P network 788 KB and the voice network 421 KB of it, as base64</td>
 </tr>
 <tr>
 <td>The voice network</td>
@@ -507,7 +508,9 @@ training (PyTorch, numpy, and Praat) and spaCy
 <pre class="prettyprint source lang-sh"><code>node tools/unpack.js lib/models/voiceModel.js build/voice                 # a packaged model back to its export
 node tools/speak.js -m build/voice &quot;Hello, world.&quot; -o build/hello.wav     # an exported model (&lt;voice>.json and .bin)
 node tools/packagecheck.js build/train/voiceModel.js build/train/eval/voice/multi  # a packaged model against its export (make train's)
-node tools/heteronyms.js                                                # the heteronym, names, and capitals regression sets
+node tools/heteronyms.js                                                # the heteronym, names, and capitals regression sets, and the exam
+node tools/pronounce.js &quot;He held A minor.&quot;                              # a text as the package says it: its words, their phones, the heteronyms marked
+node tools/pauses.js &quot;It was a cold, dark night.&quot;                       # each voice's pauses (ms) in a text, as shipped and as the model alone predicts them
 </code></pre>
 <p>The performance lab, <code>tools/perf/</code>, times the playback pipeline on a phone: <code>node tools/perf/server.js</code> serves the
 repository on the local network (open the printed URL on the phone, which then polls for commands), and <code>node tools/perf/send.js COMMAND '{options}'</code> runs one there and prints its result - <code>timing</code> (the network, the renderer, and
@@ -1145,13 +1148,22 @@ the shipped module's score when it was added (63/73), so it can only go up.</p>
 <p>The probes (kind <code>probe</code> in <code>train/data/heteronyms-test.json</code>): both readings of the context network's thin words -
 polish, contract, winds, bass, minute, and invalid - in 38 sentences written apart from the labels' seeds and
 collocations, so the context set's few sentences aren't the only measure of how the network generalizes (the regression
-set's sentences, the probes too, are never training examples). 1.6.8's module scores 26 of 38, 2.0's 34, 2.0.1's 32, 2.0.3's 29, 2.0.4's 33, 2.0.7's 34, 2.0.8's 32; the minimum is
+set's sentences, the probes too, are never training examples). 1.6.8's module scores 26 of 38, 2.0's 34, 2.0.1's 32, 2.0.3's 29, 2.0.4's 33, 2.0.7's 34, 2.0.8's 32, 2.0.9's 36; the minimum is
 0.7, a guard against a collapse below the seeds' spread (the context network's seed alone moves the thin words' readings - four
 seeds on the same labels scored 29 to 34), and make train's check doesn't compare the probes with the committed module's (the
 recipe's <code>heteronymKindDrop</code> has no drop for them - two draws of that spread differ by more than the other kinds' 2).
 Nor the context set (2026-11-11): its draws on one recipe in two days, the labels a few examples apart, were 52, 51, 54,
 51, and 50 of 54 - against a committed 54, a drop of 2 failed half of them; its minimum (0.85, 46 of 54) is its guard.
 On 2026-12-10's labels and 61 sentences, six seeds scored 58 to 61 (the paper's Section 9.14).</p>
+<p>The exam (<code>train/data/heteronyms-exam.json</code>, kind <code>exam</code>): 1,279 sentences, 8 for each reading of 82 heteronyms, written
+for the reading by one model and labeled blind by another (1,304 written; the 25 the labelers didn't agree with or weren't
+sure of were dropped) - never training examples (the labels hold out their windows, as the regression set's). Each is
+marked by what decides its reading (<code>decides</code>: <code>grammar</code> - 1,172 - or <code>meaning</code> - 107), where the deciding clue is
+(<code>clue</code>: <code>near</code>, within the network's three words - 955 - or <code>far</code> - 324), and whether every speaker says it so (<code>firm</code>).
+It is the measure the regression set's few sentences a word can't be: 2.0.9's module reads 1,170 (91.5%; 2.0.8's
+1,091, 85.3%) - 96.0% with the clue near, 78.1% far; 92.5% of grammar's, 80.4% of meaning's (<code>node tools/heteronyms.js --show</code> prints the slices
+and the words' misses; <code>--show-exam</code> each miss). Its minimum (0.8) is a guard; a change of the labels is judged by its
+mean over seeds (<code>picovox_train.contextcheck seeds</code> - below).</p>
 <p>The capitals regression set (<code>train/data/capitals-test.json</code>, kinds <code>acronym</code> and <code>shouted</code>): 47 sentences with a word
 in capitals that is spelled (AI, TOC, FBI, HTTPS - the letters' names) and 54 with one that is read (an emphasized word</p>
 <ul>
@@ -1207,6 +1219,31 @@ collocation's token is its example, not a measured one, and the corpus's disagre
 model's own reading errors) are reported. Two books and the regression set's sentences are held out - every source's
 examples of them, the book the independent unit - and the held-out accuracy gate (<code>picovox_train.context folds</code>)
 is cross-validated by book.</p>
+<p>A change of the labels is judged before a long training by the labels' checks (<code>picovox_train/contextcheck.py</code>;
+<code>train/RUNBOOK.md</code> Section 7 is the procedure):</p>
+<pre class="prettyprint source lang-sh"><code>PYTHONPATH=train/src build/venv-train/bin/python -B -m picovox_train.contextcheck trust --dir build/train/context    # the tag mappings against the hand labels and the audio
+PYTHONPATH=train/src build/venv-train/bin/python -B -m picovox_train.contextcheck seeds --labels DIR/labels.json --work DIR/check \
+    --out SEEDS.json -j 4                                                           # six networks of six seeds, scored
+PYTHONPATH=train/src build/venv-train/bin/python -B -m picovox_train.contextcheck compare BEFORE.json AFTER.json --target &quot;Always read the label.&quot;
+PYTHONPATH=train/src build/venv-train/bin/python -B -m picovox_train.contextcheck list --dir build/train/context --work DIR/check \
+    --out LIST.json --report LIST.md                                                # what to label next
+</code></pre>
+<p>(<code>trust</code> scores each word's tag mapping on its seed sentences and its measured tokens by tag and previous word; <code>seeds</code>
+trains four teachers and six context networks of six seeds toward them and scores each on the regression sentences;
+<code>compare</code> accepts a label change by two such checks - its target sentences right in five of six seeds, no other
+sentence wrong in three more seeds, and no mean lower by more than the spread; <code>list</code> ranks the unlabeled book windows
+where teachers of different seeds disagree by how often their word is heard, grouped by the words around it.)</p>
+<p>Where the books lack a reading or a register (novels have few imperatives and no error messages; the noun &quot;upset&quot; is 9
+of the books' 305 examples), sentences are written to order (<code>picovox_train/contextwrite.py</code>; <code>train/RUNBOOK.md</code> Section
+7 step 4):</p>
+<pre class="prettyprint source lang-sh"><code>PYTHONPATH=train/src build/venv-train/bin/python -B -m picovox_train.contextwrite brief --words bass,lead --out BRIEF.md   # the writer's brief
+PYTHONPATH=train/src build/venv-train/bin/python -B -m picovox_train.contextwrite add WRITTEN.json [--write]            # check, and add
+</code></pre>
+<p>(<code>brief</code> writes a writer's instructions - a number of sentences for each reading, spread over every grammatical frame
+the reading takes, its topics, and the listeners' registers - with each reading's phones and meaning; <code>add</code> checks the
+writer's sentences - the word once, never a regression or exam sentence's window, no window twice - prints each
+reading's meaning for review against its phones, and with <code>--write</code> adds them to <code>train/data/context-sentences.json</code>,
+which the labels read as seed sentences. The paper's Section 9.15 measured them.)</p>
 <h3>Words in capitals</h3>
 <p>A word in capitals is an acronym, spelled - &quot;AI&quot;, &quot;TOC&quot;, &quot;FBI&quot; - or a word, read - &quot;I did NOT&quot;, &quot;THE END&quot;, &quot;NASA&quot; - and
 which it is depends on whether its letters are a word: what the G2P network knows, and no rule does. So the front end
