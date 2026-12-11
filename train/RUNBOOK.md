@@ -111,32 +111,36 @@ only the counts.
 
 ## 5. What is noise and what isn't
 
-Six trainings of the context network on the same labels, another seed each (2026-12-10 - the labels with the written
-sentences; in parentheses, 2.0.8's labels):
+Six trainings of the context network on the same labels, another seed each (2026-12-11 - the labels with the far
+sentences, the window ten items each side; in parentheses, 2.0.9's labels and its window of three):
 
 | Measure | Mean | Spread (standard deviation, range) |
 | --- | --- | --- |
-| Context sentences (of 61) | 60.8 (59.8) | 0.4, 60-61 (1.1, 58-61) |
-| Probes (of 38) | 36.2 (33.8) | 1.2, 35-38 (1.3) |
-| Default sentences (of 55) | 55.0 (54.3) | 0, 55-55 (0.5) |
-| The exam (of 1,279) | 1,174.5 - 91.8% (1,080.7 - 84.5%) | 10.6, 1,158-1,191 (9.6, 1,067-1,091) |
-| The exam's clue near (955), far (324) | 920.0, 254.5 (855.3, 225.3) | 6.6, 5.6 (5.9, 5.9) |
-| The exam's grammar (1,172), meaning (107) | 1,086.2, 88.3 (1,005.5, 75.2) | 9.2, 2.1 (10.0, 3.1) |
-| Two trainings' disagreement on sentences neither saw | 2.5% of the heteronym tokens (2.2%) | - |
-| Two trainings' disagreement on the regression sentences | 6.0% (9.1%) | - |
+| Context sentences (of 61) | 60.8 (61.0) | 0.4, 60-61 (0) |
+| Probes (of 38) | 37.0 (36.0) | 0.6, 36-38 (1.0) |
+| Default sentences (of 55) | 55.0 (55.0) | 0, 55-55 (0) |
+| The exam (of 1,279) | 1,204.8 - 94.2% (1,172.7 - 91.7%) | 5.0, 1,197-1,213 (5.0) |
+| The exam's clue near (955), far (324) | 925.2, 279.7 (917.5, 255.2) | 3.6, 3.5 (2.1, 3.1) |
+| The exam's grammar (1,172), meaning (107) | 1,114.8, 90.0 (1,085.2, 87.5) | 3.8, 2.1 (4.5, 2.6) |
+| Two trainings' disagreement on sentences neither saw | 2.3% of the heteronym tokens (2.4%) | - |
+| Two trainings' disagreement on the regression sentences | 4.9% (6.1%) | - |
 
-Six more seeds of the same labels (7 to 12) scored the exam 1,168.0 (4.7), and differed from the first six by two
-seeds on 2 of the 154 regression sentences, by one on 5, and by none on 147.
+On 2026-12-10, six more seeds of one labels file (7 to 12) scored the exam 1,168.0 (4.7) against the first six's
+1,174.5, and differed from them by two seeds on 2 of the 154 regression sentences, by one on 5, and by none on 147.
 
 And the G2P network over two seeds and two label sets: book-token error 0.005-0.008%, top-10K wrong 0-1, Wikipedia
 error 0.08-0.11%, monitoring WER 41.5-43.4%, held-out WER 56.5-59.0%.
 
 So: one sentence more or less on the context or default set, two on the probes, ten on the exam (a point), or one
 sentence wrong in two more seeds of six, is the seed. The same sentence wrong in most seeds is the labels - a pattern
-with no example, or a source that labels it wrong. The sentences wrong in a quarter or more of twelve seeds now: "He
-noted every minute change" (6), "The bass swam away" (5), "They fished for bass all day" (4), and 'Choose "read aloud"
-from the menu' (3) - and 32 of the exam's in every one of six (meaning decides them, or the clue is beyond the window:
-the far sentences are 78.5%). A change of the G2P network's labels moves
+with no example, or a source that labels it wrong. The one sentence wrong in a quarter or more of six seeds now: "He
+noted every minute change" (3) - and 17 of the exam's in every one of six (the far sentences are 86.3%, the near
+96.9%). A second measure beside the exam's score - it changes no score and no gate - is the close misses (`node
+tools/heteronyms.js --show`: the module's 72 misses are 53 plain and 19 close): a miss is close when the reading
+said differs by stress alone ("transfer", "incline" - rendered, the stressed vowel a third longer, and a listener
+didn't notice it) or by a final S or Z alone ("close", "house" - hardly rendered at all), or speakers say the
+sentence either way (the exam's `firm` false); the paper's Section 9.16 measured them. A change of the G2P network's
+labels moves
 a few hundred rare words either way: 66 added pronunciations raised the Wikipedia error from 0.085% to 0.105% - the
 network is full at 128 units, and a new label displaces rare words.
 
@@ -159,7 +163,7 @@ finds the errors' causes, fixes the labels that cause them, proves the fix over 
 1. **The ledger.** For every regression sentence wrong in the committed module or in most seeds, and the 30 most
    frequent wrong words of each evaluation text (`python -m picovox_train.g2p evaluate MODULE --relabel
    train/data/g2p-relabel.json --out FILE`), name the cause: the label is wrong; the label is right and wasn't learned;
-   there is no label; or the input doesn't hold the answer (meaning outside the seven-word window). Each has its own
+   there is no label; or the input doesn't hold the answer (meaning outside the window). Each has its own
    remedy - don't add seeds against a wrong label.
 2. **The trust table.** `python -m picovox_train.contextcheck trust --dir build/train/context [--words WORD,...]
    [--out FILE]` (seconds - spaCy, so the training environment's Python): for each heteronym with hand-labeled
@@ -190,7 +194,8 @@ finds the errors' causes, fixes the labels that cause them, proves the fix over 
    and each reading's phones and meaning); give it to a writer that hasn't seen the exam (a Sonnet subagent told to
    read the brief and no other file, some ten words a writer - 800 sentences in three minutes), then `python -m
    picovox_train.contextwrite add WRITTEN.json ...` prints each reading's meaning and count and what was dropped (the
-   word not once, a regression or exam sentence's window, a window twice). **Read every meaning against its phones**
+   word not once, a regression or exam sentence's three items each side, a window twice, a reading whose meaning
+   isn't the file's - the other reading's sentences under these phones). **Read every meaning against its phones**
    - a meaning on the wrong reading is forty wrong labels - and a sample of each reading's sentences; then `--write`
    adds them to `train/data/context-sentences.json` (seeds - the labels read them with `context-labels.json`'s). On
    2026-12-10, 40 sentences a reading of 18 words raised those words' exam score from 67.4% to 81.6%, the others'
@@ -201,6 +206,29 @@ finds the errors' causes, fixes the labels that cause them, proves the fix over 
    - tell the writer to skip them); and stock phrases a writer's script had put before a third of its sentences
    ("As a rule, ..." - stripped). A reading that is a proper name ("Polish") is written inside the sentence, as the
    brief says: at a sentence's start it is the imperative's spelling.
+
+   **Far sentences, for the clue the near ones never put far.** `brief --far` writes the far sentences' brief: what
+   decides the reading is four or more words from the word, and the three words each side don't settle it (a verb
+   far from its subject, a noun at the end of a list, a tense fixed at the sentence's far end). They and the window
+   work together, neither alone (six seeds each, the exam of 1,279, 2026-12-11 - 24 far sentences a reading of the 21
+   words with the most far misses):
+
+   | Window (items each side) | 2.0.9's labels | With the far sentences |
+   | --- | --- | --- |
+   | 3 | 1,172.7 | 1,182.8 |
+   | 6 | 1,170.2 | 1,183.7 |
+   | 8 | | 1,197.5 |
+   | 10 | 1,174.2 | 1,200.5 |
+   | 14 | | 1,199.8 |
+
+   Far sentences of 36 more words raised it to 1,206.2 - and "He wrote with a lead pencil" from wrong in no seed to
+   wrong in three: the far "lead" sentences had "a lead" (the clue, the leash) and none of the metal before a noun.
+   Sixty sentences of "lead" before a noun (both readings - "lead pipe", "lead singer") put it right (wrong in one
+   seed; the exam 1,204.8). A writer's sample is read as before - one of the five gave a verb's 24 sentences the
+   noun's phones ("advocate"), found by reading two sentences of each reading; the check drops such a reading now.
+   The network's width was tried with them: half (24 units) scored the exam 1,198.8 and the context sentences 58.8
+   of 61 (48 units: 1,206.2 and 60.3 on the same labels) - at the window of three the two had scored the same - and
+   double (96 units) 1,209.3 and 60.2, within the seeds' spread: the width stays.
 5. **Prove it over seeds, before the long training.** A change of the context labels is tried on the context network
    alone: build the labels to a scratch directory (`python -m picovox_train.contextlabels labels --out DIR`, with
    `aligned.jsonl`, `aligned-tags.jsonl`, and `books.jsonl` copied from `build/train/context/`), then the seed check of

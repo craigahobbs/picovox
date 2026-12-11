@@ -82,7 +82,8 @@ class TestContextLabels(unittest.TestCase):
             file.write(text)
 
     def test_settings(self):
-        self.assertEqual(contextlabels.WINDOW, contextlabels.RECIPE['network']['window'])
+        self.assertEqual(contextlabels.WINDOW, 3)
+        self.assertGreaterEqual(contextlabels.RECIPE['network']['window'], contextlabels.HELD_WINDOW)
         self.assertIn('read', contextlabels.GATE_WORDS)
         self.assertIn('pg1342', contextlabels.HELD_OUT_BOOKS)
         self.assertIn('words', contextlabels.load_spec())
@@ -309,6 +310,14 @@ class TestContextLabels(unittest.TestCase):
             windows = contextlabels.regression_windows()
         self.assertEqual(windows, {('read', 'what', 'i', 'read', '.', '', ''), ('', '', 'their', 'lives', 'were', 'long', '.')})
         self.assertTrue(contextlabels.regression_windows())
+
+        # A wider window's held-out part is its three items each side
+        with helpers.json_files(contextlabels, {contextlabels.TEST_PATH: items, contextlabels.EXAM_PATH: []}), \
+                unittest.mock.patch.object(contextlabels, 'WINDOW', 5):
+            self.assertEqual(contextlabels.regression_windows(), windows)
+        self.assertEqual(contextlabels.held_window(['', 'i', 'read', 'what', 'i', 'read', '.', '', '', '', '']),
+                         ('read', 'what', 'i', 'read', '.', '', ''))
+        self.assertEqual(contextlabels.held_window(['i', 'read', '.']), ('i', 'read', '.'))
 
     def test_text_examples(self):
         items, sequence = contextlabels.context_items('I read it. Mr. Read.')

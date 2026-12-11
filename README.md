@@ -232,7 +232,7 @@ that runs its own synthesis loop (PicoShelf's worker does):
 
 | | |
 | --- | --- |
-| The package (`npm pack`) | 1,001 KB packed, 1.5 MB unpacked - the G2P network 788 KB and the voice network 421 KB of it, as base64 |
+| The package (`npm pack`) | 1,002 KB packed, 1.5 MB unpacked - the G2P network 788 KB and the voice network 421 KB of it, as base64 |
 | The voice network | 282,627 parameters, 7-bit weights (GPTQ) - 311 KB gzipped |
 | The G2P network | 660,714 parameters (with its spelled head's 24,866; and the heteronym context network's 47,795), 7-bit weights (GPTQ) - 596 KB gzipped |
 | Speed, Apple M3 Max (Node) | The voice network about 127x real time, the renderer about 97x; synthesis end to end (24 kHz) about 55x |
@@ -752,11 +752,13 @@ The exam (`train/data/heteronyms-exam.json`, kind `exam`): 1,279 sentences, 8 fo
 for the reading by one model and labeled blind by another (1,304 written; the 25 the labelers didn't agree with or weren't
 sure of were dropped) - never training examples (the labels hold out their windows, as the regression set's). Each is
 marked by what decides its reading (`decides`: `grammar` - 1,172 - or `meaning` - 107), where the deciding clue is
-(`clue`: `near`, within the network's three words - 955 - or `far` - 324), and whether every speaker says it so (`firm`).
-It is the measure the regression set's few sentences a word can't be: 2.0.9's module reads 1,170 (91.5%; 2.0.8's
-1,091, 85.3%) - 96.0% with the clue near, 78.1% far; 92.5% of grammar's, 80.4% of meaning's (`node tools/heteronyms.js --show` prints the slices
-and the words' misses; `--show-exam` each miss). Its minimum (0.8) is a guard; a change of the labels is judged by its
-mean over seeds (`picovox_train.contextcheck seeds` - below).
+(`clue`: `near`, within three words of it - 955 - or `far` - 324), and whether every speaker says it so (`firm`).
+It is the measure the regression set's few sentences a word can't be: the module reads 1,207 (94.4%; 2.0.9's 1,170,
+91.5%, 2.0.8's 1,091, 85.3%) - 96.8% with the clue near, 87.3% far; 95.2% of grammar's, 85.0% of meaning's (`node
+tools/heteronyms.js --show` prints the slices, the words' misses, and the misses plain and close - 53 and 19: a close
+miss differs by stress alone or a final S or Z alone, or is of a sentence speakers say either way; a measure beside
+the score, which counts every miss; `--show-exam` each miss). Its minimum (0.8) is a
+guard; a change of the labels is judged by its mean over seeds (`picovox_train.contextcheck seeds` - below).
 
 The capitals regression set (`train/data/capitals-test.json`, kinds `acronym` and `shouted`): 47 sentences with a word
 in capitals that is spelled (AI, TOC, FBI, HTTPS - the letters' names) and 54 with one that is read (an emphasized word
@@ -769,7 +771,7 @@ Some words have readings their neighbors decide - "I read it yesterday" and "I w
 lives", "a lead pipe", the noun/verb stress pairs. The G2P module also holds two small pieces for them (no word list or
 rule at runtime): the G2P takes a reading index (a learned vector added to its decoder's first state; reading 0 is the
 default) and has an ambiguity head (whether the word's reading depends on its context); for an ambiguous word, a context
-network (`picovox_train/context.py`: a character GRU over the three words and phrase-end marks each side - a
+network (`picovox_train/context.py`: a character GRU over the ten words and phrase-end marks each side - a
 capitalized word not first in its sentence marked, so "He spoke Polish" is the nationality - a bidirectional GRU, and
 a layer gated by the word itself - 47,795 parameters at 7 bits) chooses the reading. The G2P
 learns the reading input and the ambiguity head in a last stage (`picovox_train.context train-g2p`, from the trained
@@ -844,14 +846,17 @@ of the books' 305 examples), sentences are written to order (`picovox_train/cont
 
 ```sh
 PYTHONPATH=train/src build/venv-train/bin/python -B -m picovox_train.contextwrite brief --words bass,lead --out BRIEF.md   # the writer's brief
+PYTHONPATH=train/src build/venv-train/bin/python -B -m picovox_train.contextwrite brief --words close --far --out BRIEF.md  # the far sentences'
 PYTHONPATH=train/src build/venv-train/bin/python -B -m picovox_train.contextwrite add WRITTEN.json [--write]            # check, and add
 ```
 
 (`brief` writes a writer's instructions - a number of sentences for each reading, spread over every grammatical frame
-the reading takes, its topics, and the listeners' registers - with each reading's phones and meaning; `add` checks the
-writer's sentences - the word once, never a regression or exam sentence's window, no window twice - prints each
-reading's meaning for review against its phones, and with `--write` adds them to `train/data/context-sentences.json`,
-which the labels read as seed sentences. The paper's Section 9.15 measured them.)
+the reading takes, its topics, and the listeners' registers - with each reading's phones and meaning; with `--far`,
+sentences whose reading is decided four or more words from the word, which the network's window of ten words each
+side is there to read; `add` checks the writer's sentences - the word once, never a regression or exam sentence's
+three words each side, no window twice, a reading's meaning the file's - prints each reading's meaning for review
+against its phones, and with `--write` adds them to `train/data/context-sentences.json`, which the labels read as
+seed sentences. The paper's Sections 9.15 and 9.16 measured them.)
 
 ### Words in capitals
 

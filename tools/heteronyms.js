@@ -16,7 +16,9 @@
 // where its clue is - "clue": near, within three words, or far). Prints one
 // line and exits 1 when a kind's score is below its minimum (the make train gate): default 0.9, context 0.85, probe 0.7,
 // missing 0, names the shipped module's score when it was added (it can only go up), acronym 0.9, shouted 0.95, exam
-// 0.8. --show lists the misses (the exam's as its slices' scores and its words'; --show-exam lists them too).
+// 0.8. --show lists the misses (the exam's as its slices' scores, its words', and its misses plain and close - close:
+// the reading said differs by stress alone or a final S or Z alone, or speakers say the sentence either way; --show-exam
+// lists them too).
 //
 // node tools/heteronyms.js [-m modulePath] [--min-default 0.9] [--min-context 0.85] [--min-probe 0.7] [--min-missing 0]
 //     [--min-names N] [--min-acronym 0.9] [--min-shouted 0.95] [--min-exam 0.8] [--show] [--show-exam]
@@ -100,7 +102,24 @@ function resultLine(kinds, kindMinimums) {
 }
 
 
-// The exam's lines - its slices' scores (where the clue is, what decides) and the words with a miss, the most first
+// How the phones said differ from the reading's - 'stress alone' (the same phones, stressed otherwise - spoken, and
+// slight), 'S or Z alone' (the voices render the two nearly alike), or 'another sound' (the paper's Section 9.16: what
+// a listener hears of a miss). A close miss is one of the first two, or of a sentence speakers say either way (not
+// "firm") - a measure beside the exam's score, which counts every miss
+function missDifference(said, wanted) {
+    const [saidPhones, wantedPhones] = [unstressed(String(said)).split(' '), unstressed(wanted).split(' ')];
+    if (saidPhones.join(' ') === wantedPhones.join(' ')) {
+        return 'stress alone';
+    }
+    const voicing = saidPhones.length === wantedPhones.length && saidPhones.every(
+        (phone, index) => phone === wantedPhones[index] || (['S', 'Z'].includes(phone) && ['S', 'Z'].includes(wantedPhones[index]))
+    );
+    return voicing ? 'S or Z alone' : 'another sound';
+}
+
+
+// The exam's lines - its slices' scores (where the clue is, what decides), the words with a miss, the most first, and
+// the misses plain and close
 function examLines(items, misses) {
     const exam = items.filter(({kind}) => kind === 'exam');
     const missed = new Set(misses.filter(({kind}) => kind === 'exam').map(({text}) => text));
@@ -116,7 +135,20 @@ function examLines(items, misses) {
         words.set(item.word, (words.get(item.word) ?? 0) + 1);
     }
     const ranked = [...words].sort((first, second) => second[1] - first[1]).map(([word, count]) => `${word} ${count}`);
-    return exam.length ? [`exam     ${slices.join(', ')}`, `exam     misses by word: ${ranked.join(', ')}`] : [];
+    const examMisses = misses.filter(({kind}) => kind === 'exam').map(
+        (miss) => ({...miss, 'difference': missDifference(miss.phones, miss.accept[0])})
+    );
+    const count = (test) => examMisses.filter(test).length;
+    const close = [
+        `stress alone ${count(({difference}) => difference === 'stress alone')}`,
+        `S or Z alone ${count(({difference}) => difference === 'S or Z alone')}`,
+        `said either way ${count(({difference, firm}) => difference === 'another sound' && !firm)}`
+    ];
+    const plain = count(({difference, firm}) => difference === 'another sound' && firm);
+    return exam.length ? [
+        `exam     ${slices.join(', ')}`, `exam     misses by word: ${ranked.join(', ')}`,
+        `exam     misses: ${examMisses.length} - ${plain} plain, ${examMisses.length - plain} close (${close.join(', ')})`
+    ] : [];
 }
 
 

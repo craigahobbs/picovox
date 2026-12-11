@@ -65,7 +65,7 @@
             "spelled": {"hidden": 96, "weight": 1.0, "batch": 1536, "shortCounts": {"2": 20, "3": 1}, "synthetic": 6000, "alpha": 0.5}
         },
         "network": {
-            "window": 3, "maxChars": 12, "embed": 16, "hidden": 48, "layer": 64, "dropout": 0.1, "steps": 8000, "batch": 256,
+            "window": 10, "maxChars": 12, "embed": 16, "hidden": 48, "layer": 64, "dropout": 0.1, "steps": 8000, "batch": 256,
             "lr": 0.003, "warmup": 300, "weightDecay": 0.01, "quantSteps": 2000, "quantLr": 0.0005, "seed": 1, "threads": 2,
             "seedRepeat": 4, "balance": 0.3, "itemDropout": 0.15, "teachers": 4, "distill": 0.8, "transferShare": 0.5
         },

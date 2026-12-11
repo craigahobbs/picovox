@@ -68,6 +68,10 @@ SETTINGS = RECIPE['labels']
 # The context window - WINDOW items each side of the word (words, and phrase ends as marks)
 WINDOW = RECIPE['network']['window']
 
+# The held-out windows - HELD_WINDOW items each side of the word: an example that shares them with a regression or exam
+# sentence never trains, whatever is beyond them (the exam's near and far clues are within and beyond them, too)
+HELD_WINDOW = 3
+
 # The context gate's words (context.py) - their aligned readings are examples though they're curated (the gate's
 # held-out accuracy is theirs)
 GATE_WORDS = set(RECIPE['gate']['words'])
@@ -331,9 +335,16 @@ def regression_items():
     return items
 
 
-# The held-out examples' windows - the regression set's
+# A window's held-out part - its HELD_WINDOW items each side of the word
+def held_window(window):
+    middle = len(window) // 2
+    side = min(HELD_WINDOW, middle)
+    return tuple(window[middle - side:middle + side + 1])
+
+
+# The held-out examples' windows (their held-out parts) - the regression set's
 def regression_windows():
-    return {tuple(window) for _, window in regression_items()}
+    return {held_window(window) for _, window in regression_items()}
 
 
 # The examples of a text's words (its context_items) - [(offset, word, reading in dictionary order)] - [{window, word,
@@ -505,7 +516,7 @@ def labels_command(args):
             for example in text_examples(items, sequence, [(offset, seed['word'], reading)]):
                 examples.append({**example, 'source': 'seed', 'split': 'train', 'group': 'seed'})
     held_out = regression_windows()
-    examples = [example for example in examples if tuple(example['window']) not in held_out]
+    examples = [example for example in examples if held_window(example['window']) not in held_out]
 
     # The ambiguous words - an alternate reading common enough in the examples; their readings in the G2P's order (the
     # default first, then by the aligned readers' counts, else dictionary order)
@@ -539,10 +550,11 @@ def labels_command(args):
                             'source': example['source'], 'split': example['split'], 'group': example['group']})
     # The transfer windows - each ambiguous word's book windows that aren't examples (or the regression set's), the first
     # MAX_TRANSFER by a hash order
-    known = held_out | {tuple(example['window']) for example in examples}
+    known = {tuple(example['window']) for example in examples}
     transfer_windows = []
     for word in sorted(ambiguous):
-        windows = [transfer[word][key] for key in sorted(transfer[word]) if tuple(transfer[word][key]) not in known]
+        windows = [window for window in (transfer[word][key] for key in sorted(transfer[word]))
+                   if tuple(window) not in known and held_window(window) not in held_out]
         transfer_windows.extend(windows[:MAX_TRANSFER])
     with open(os.path.join(args.out, 'labels.json'), 'w', encoding='utf-8') as file:
         json.dump({'words': ambiguous, 'examples': labeled, 'transfer': transfer_windows}, file)

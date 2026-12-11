@@ -30,7 +30,8 @@ PicoShelf (a separate repository). (The first, rule-based formant synthesizer an
   comparison - on the regression sentences and the exam (`train/data/heteronyms-exam.json`: sentences written for each
   heteronym's readings and checked blind, never training examples) - the tag mappings' trust table, and the labeling
   list (`train/RUNBOOK.md` Section 7), `contextwrite.py` - the written sentences: seed sentences written to order for
-  each reading by the module's brief and checked by it (`train/data/context-sentences.json`), `readings.py`,
+  each reading by the module's brief (`--far`: sentences whose reading is decided far from the word - the context
+  window is ten items each side) and checked by it (`train/data/context-sentences.json`), `readings.py`,
   `spelled.py` - the words in capitals: the G2P's
   spelled head's labels (`train/data/g2p-capitals.json` - the common words that are acronyms alone, and the acronyms said as words),
   `measure.py` - the heteronym tokens' readings
@@ -146,6 +147,8 @@ the python-build skill before running its tests, lint, or coverage, or changing 
   platform's (a test builds its expected path with `os.path.join`), the file locks are `filelock.py`'s (`fcntl` doesn't
   exist there - both platforms' branches are tested on each, by the modules' `WINDOWS`), and there the tests' corpora
   are read, not memory-mapped (`data.MMAP_MODE`, set in `tests/__init__.py` - a mapped file can't be removed).
+- The tests' context window is three items each side, whatever the recipe's (`tests/__init__.py` sets
+  `context.WINDOW` and `contextlabels.WINDOW`) - their sentences' windows are written out.
 - The test environment (`train/build/venv/`) installs `train/pyproject.toml`'s dependencies - pinned as
   `train/requirements.txt` pins them (`tests/test_package.py` checks); `make train` uses `build/venv-train` and
   `PYTHONPATH=train/src`.

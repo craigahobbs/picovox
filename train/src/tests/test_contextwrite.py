@@ -66,6 +66,21 @@ class TestContextWrite(unittest.TestCase):
             {'word': 'read', 'phones': 'R IY1 D', 'meaning': ''}, {'word': 'read', 'phones': 'R EH1 D', 'meaning': ''}
         ])
 
+        self.assertIn('sees up to 3 words on each side of the heteronym, within one sentence.\n', stdout)
+        self.assertIn('- One sentence, 3 to 18 words, ordinary punctuation', stdout)
+        self.assertIn('About a quarter of each reading\'s sentences are short (3 to 6 words).\n', stdout)
+        self.assertNotIn('The far rule', stdout)
+
+        # The far sentences' brief
+        status, stdout, _ = self.run_command('brief', '--words', 'bass', '--far')
+        self.assertEqual(status, 0)
+        self.assertIn('within one sentence. Its other\nsentences have what decides a reading within three words', stdout)
+        self.assertIn('- The far rule - the point of these sentences.', stdout)
+        self.assertIn('  still certain, rewrite it.\n- One sentence, 10 to 26 words, ordinary punctuation', stdout)
+        self.assertIn('third person).\n', stdout)
+        self.assertNotIn('are short', stdout)
+        self.assertLessEqual(max(len(line) for line in stdout[:stdout.index('The words:')].split('\n')), 120)
+
         # To a file; a word that isn't a candidate
         path = os.path.join(self.directory, 'brief.md')
         self.assertEqual(self.run_command('brief', '--words', 'lead', '--out', path), (0, '', ''))
@@ -79,11 +94,13 @@ class TestContextWrite(unittest.TestCase):
         self.assertIsNone(contextwrite.sentence_window('bass', 'He caught a fish.'))
 
     def test_add(self):
-        # A writer's readings - a reading of the file (its meaning kept), a new one, a word and phones that aren't a
-        # candidate's reading; sentences dropped: the word twice, a regression sentence's window, the file's window, and a
-        # window twice (whitespace around a text removed)
+        # A writer's readings - a reading of the file (its meaning the file's), a new one, a word and phones that aren't a
+        # candidate's reading, and a reading with another meaning than the file's (the other reading's sentences);
+        # sentences dropped: the word twice, a regression sentence's window, the file's window, and a window twice
+        # (whitespace around a text removed)
         written = self.write_json('written.json', [
-            {'word': 'bass', 'phones': 'B AE1 S', 'meaning': 'a fish, again', 'texts': [
+            {'word': 'bass', 'phones': 'B AE1 S', 'meaning': 'the low sound', 'texts': ['The bass shook the floor.', 'More bass.']},
+            {'word': 'bass', 'phones': 'B AE1 S', 'meaning': 'the fish', 'texts': [
                 'Sea bass tastes best grilled.', 'The bass ate a bass.', 'He caught a bass.', 'The bass swam under the dock.',
                 ' Sea bass tastes best grilled. '
             ]},
@@ -95,11 +112,11 @@ class TestContextWrite(unittest.TestCase):
         status, stdout, _ = self.run_command('add', written)
         self.assertEqual(status, 0)
         self.assertEqual(stdout.split('\n'), [
-            'bass B AE1 S: 1 added to 1 - a fish, again',
+            'bass B AE1 S: 1 added to 1 - the fish',
             'bass B EY1 S: 1 added to 0 - the low sound',
             'read R EH1 D: 1 added to 0 - ',
-            '3 sentences of 3 readings; dropped: 1 a regression or exam sentence\'s window, 2 a window the sentences have already, '
-            '3 not a candidate heteronym\'s reading, 1 the word isn\'t in it exactly once',
+            '3 sentences of 3 readings; dropped: 2 a meaning that isn\'t the reading\'s, 1 a regression or exam sentence\'s window, '
+            '2 a window the sentences have already, 3 not a candidate heteronym\'s reading, 1 the word isn\'t in it exactly once',
             ''
         ])
         with open(self.sentences, encoding='utf-8') as file:
@@ -121,8 +138,9 @@ class TestContextWrite(unittest.TestCase):
 
         # Again - every sentence is the file's; none dropped of none
         status, stdout, _ = self.run_command('add', written)
-        self.assertIn('0 sentences of 3 readings; dropped: 1 a regression or exam sentence\'s window, 5 a window the sentences have '
-                      'already, 3 not a candidate heteronym\'s reading, 1 the word isn\'t in it exactly once\n', stdout)
+        self.assertIn('0 sentences of 3 readings; dropped: 2 a meaning that isn\'t the reading\'s, 1 a regression or exam sentence\'s '
+                      'window, 5 a window the sentences have already, 3 not a candidate heteronym\'s reading, 1 the word isn\'t in it '
+                      'exactly once\n', stdout)
         status, stdout, _ = self.run_command('add', self.write_json('none.json', []))
         self.assertEqual((status, stdout), (0, '0 sentences of 0 readings; dropped: none\n'))
 

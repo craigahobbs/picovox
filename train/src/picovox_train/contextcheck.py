@@ -495,7 +495,8 @@ def book_windows(directory, labels, words, limit=None):
     """The ambiguous words' windows in the training books (books.jsonl, not the held-out books) that aren't labeled
     (an example's or a regression sentence's) - ({window tuple: {word, count, tags, mapped (slots), snippet}}, {word:
     its tokens in the books}); limit - the books file's first records only"""
-    known = contextlabels.regression_windows() | {tuple(example['window']) for example in labels['examples']}
+    held = contextlabels.regression_windows()
+    known = {tuple(example['window']) for example in labels['examples']}
     windows = {}
     tokens = collections.Counter()
     with open(os.path.join(directory, 'books.jsonl'), encoding='utf-8') as file:
@@ -509,7 +510,7 @@ def book_windows(directory, labels, words, limit=None):
                     continue
                 tokens[item] += 1
                 key = tuple(contextlabels.context_window(sequence, index))
-                if key in known:
+                if key in known or contextlabels.held_window(key) in held:
                     continue
                 entry = windows.get(key)
                 if entry is None:

@@ -18,8 +18,8 @@ The front end and the G2P:
   (picovox_train.context export writes lib/models/g2pModel.js); contextlabels.py - their labels (train/data/context-labels.json);
   contextcheck.py - the labels' checks (train/RUNBOOK.md Section 7): the seed check of a labels file and the comparison
   of two (a label change's acceptance), the tag mappings' trust table, and the labeling list;
-  contextwrite.py - the written sentences (train/data/context-sentences.json): the writer's brief, and the check of the
-  sentences a writer returns;
+  contextwrite.py - the written sentences (train/data/context-sentences.json): the writer's brief (and the far
+  sentences' - a reading decided far from its word), and the check of the sentences a writer returns;
   readings.py - the dictionary's variants clustered into readings, how two readings are told apart in the audio, the
   measured words and the corpus's coverage of them, and the shared phone helpers
 - spelled.py - the words in capitals: the labels of the G2P's spelled head (context.py trains it in the reading stage) -
