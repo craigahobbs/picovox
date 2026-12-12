@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.0.10 (2026-12-11)
+
+- [b9a5ffc](https://github.com/craigahobbs/picovox/commit/b9a5ffc) - reading: the heteronyms' context network reads ten words and phrase-end marks each side of the word (2.0.9: three), and is trained with 2,794 more written sentences - 2,734 whose reading is decided far from the word, and 60 of "lead" before a noun: of an exam of 1,279 blind-checked sentences it reads 95.2% (2.0.9: 91.5%) - 88.6% of those whose clue is far from the word (78.1%) - and the probes 38 of 38 (36: "He noted every minute change" is "my-NOOT" now); the reading costs 0.07 s more per 1,000 words without a JIT
+
+- [396d8f4](https://github.com/craigahobbs/picovox/commit/396d8f4) - pronunciation: both networks are trained from nothing (make superclean, then make -j train - new training speech): the G2P network's figures are 2.0.9's to the digit (the books' words mispronounced 0.006%, Wikipedia's 0.091%), and the heteronyms' readings measured in the new speech reproduce the 102 relabeled words
+
+- [396d8f4](https://github.com/craigahobbs/picovox/commit/396d8f4) - voices: the voice network is retrained on the new training speech - within the gate's tolerances of the voices it replaces: Whisper word error rate 1.41% (was 1.03%), the gap to its source 2,103 (was 2,074, against the same speech - a training seed's spread), and blind A/B listening heard no difference (6 trials of 6); the package is 1,002 KB packed (1,001 KB)
+
+- [c6a9b2f](https://github.com/craigahobbs/picovox/commit/c6a9b2f) - training: make train checks what it needs before its first stage (Node, whisper.cpp's whisper-cli, and - with training speech to generate - Ollama and its model), and the training speech's sentences are chosen in a quarter of the time (their words pronounced in the G2P network's batches); a run from nothing takes 2 hours 33 minutes on an M3 Max (2 hours 58 before)
+
+- [b9a5ffc](https://github.com/craigahobbs/picovox/commit/b9a5ffc) - tools: node tools/heteronyms.js --show counts the exam's misses plain and close (a close miss differs by stress alone or a final S or Z alone, or is of a sentence speakers say either way - the shipped module's 61 are 45 and 16), and python -m picovox_train.contextwrite brief --far is the brief for sentences decided far from the word
+
 ## 2.0.9 (2026-12-11)
 
 - [2760819](https://github.com/craigahobbs/picovox/commit/2760819) - pronunciation: "wasn't" is "wuzn't", and "aren't" and "weren't" one syllable, as the training speech's voices say them (a listener heard "wa-ah" in "It wasn't necessary": the dictionary's first form has the vowel of "watch", the voices never say it, and every voice had learned a vowel between the two - the phoneme recognizer couldn't tell which in 52 of 72 clips of 2.0.8, and hears "wuzn't" in 71 of 72 now)
