@@ -111,19 +111,25 @@ only the counts.
 
 ## 5. What is noise and what isn't
 
-Six trainings of the context network on the same labels, another seed each (2026-12-11 - the labels with the far
-sentences, the window ten items each side; in parentheses, 2.0.9's labels and its window of three):
+Six trainings of the context network on the same labels, another seed each (2026-12-11 - the shipped training speech's
+labels, 2.0.10's: `build/check/seeds-round9.json`; in parentheses, the same recipe's labels of the training speech
+before it):
 
 | Measure | Mean | Spread (standard deviation, range) |
 | --- | --- | --- |
-| Context sentences (of 61) | 60.8 (61.0) | 0.4, 60-61 (0) |
-| Probes (of 38) | 37.0 (36.0) | 0.6, 36-38 (1.0) |
+| Context sentences (of 61) | 60.7 (60.8) | 0.5, 60-61 (0.4) |
+| Probes (of 38) | 37.5 (37.0) | 0.5, 37-38 (0.6) |
 | Default sentences (of 55) | 55.0 (55.0) | 0, 55-55 (0) |
-| The exam (of 1,279) | 1,204.8 - 94.2% (1,172.7 - 91.7%) | 5.0, 1,197-1,213 (5.0) |
-| The exam's clue near (955), far (324) | 925.2, 279.7 (917.5, 255.2) | 3.6, 3.5 (2.1, 3.1) |
-| The exam's grammar (1,172), meaning (107) | 1,114.8, 90.0 (1,085.2, 87.5) | 3.8, 2.1 (4.5, 2.6) |
-| Two trainings' disagreement on sentences neither saw | 2.3% of the heteronym tokens (2.4%) | - |
-| Two trainings' disagreement on the regression sentences | 4.9% (6.1%) | - |
+| The exam (of 1,279) | 1,207.7 - 94.4% (1,204.8 - 94.2%) | 7.3, 1,194-1,218 (5.0) |
+| The exam's clue near (955), far (324) | 924.7, 283.0 (925.2, 279.7) | 4.0, 5.0 (3.6, 3.5) |
+| The exam's grammar (1,172), meaning (107) | 1,118.5, 89.2 (1,114.8, 90.0) | 4.8, 2.6 (3.8, 2.1) |
+| Two trainings' disagreement on sentences neither saw | 2.3% of the heteronym tokens (2.3%) | - |
+| Two trainings' disagreement on the regression sentences | 4.7% (4.9%) | - |
+
+The training speech is a draw too - the engine isn't deterministic, and the labels read its measured readings: a third
+speech (the first of 2026-12-11's two runs from nothing) read the exam 1,204.5 over six seeds (9.9, 1,186-1,220). Three
+speeches' means are within three sentences; a seed's module is anywhere in a range 16 to 34 sentences wide (the shipped
+module, the recipe's seed, reads 1,218 - its speech's best of six).
 
 On 2026-12-10, six more seeds of one labels file (7 to 12) scored the exam 1,168.0 (4.7) against the first six's
 1,174.5, and differed from them by two seeds on 2 of the 154 regression sentences, by one on 5, and by none on 147.
@@ -131,11 +137,11 @@ On 2026-12-10, six more seeds of one labels file (7 to 12) scored the exam 1,168
 And the G2P network over two seeds and two label sets: book-token error 0.005-0.008%, top-10K wrong 0-1, Wikipedia
 error 0.08-0.11%, monitoring WER 41.5-43.4%, held-out WER 56.5-59.0%.
 
-So: one sentence more or less on the context or default set, two on the probes, ten on the exam (a point), or one
+So: one sentence more or less on the context or default set, two on the probes, fifteen on the exam (a point), or one
 sentence wrong in two more seeds of six, is the seed. The same sentence wrong in most seeds is the labels - a pattern
 with no example, or a source that labels it wrong. The one sentence wrong in a quarter or more of six seeds now: "He
-noted every minute change" (3) - and 17 of the exam's in every one of six (the far sentences are 86.3%, the near
-96.9%). A second measure beside the exam's score - it changes no score and no gate - is the close misses (`node
+noted every minute change" (2) - and 18 of the exam's in every one of six (the far sentences are 87.3%, the near
+96.8%). A second measure beside the exam's score - it changes no score and no gate - is the close misses (`node
 tools/heteronyms.js --show`: the module's 61 misses are 45 plain and 16 close): a miss is close when the reading
 said differs by stress alone ("transfer", "incline" - rendered, the stressed vowel a third longer, and a listener
 didn't notice it) or by a final S or Z alone ("close", "house" - hardly rendered at all), or speakers say the
