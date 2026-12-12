@@ -136,7 +136,7 @@ sentence wrong in two more seeds of six, is the seed. The same sentence wrong in
 with no example, or a source that labels it wrong. The one sentence wrong in a quarter or more of six seeds now: "He
 noted every minute change" (3) - and 17 of the exam's in every one of six (the far sentences are 86.3%, the near
 96.9%). A second measure beside the exam's score - it changes no score and no gate - is the close misses (`node
-tools/heteronyms.js --show`: the module's 72 misses are 53 plain and 19 close): a miss is close when the reading
+tools/heteronyms.js --show`: the module's 61 misses are 45 plain and 16 close): a miss is close when the reading
 said differs by stress alone ("transfer", "incline" - rendered, the stressed vowel a third longer, and a listener
 didn't notice it) or by a final S or Z alone ("close", "house" - hardly rendered at all), or speakers say the
 sentence either way (the exam's `firm` false); the paper's Section 9.16 measured them. A change of the G2P network's

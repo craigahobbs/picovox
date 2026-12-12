@@ -1390,6 +1390,26 @@ label: the exam counts every miss, as before. It is a second measure beside it, 
 when the reading said differs by stress alone or a final S or Z alone, or speakers say the sentence either way, and
 plain otherwise. The module's 72 are 53 plain and 19 close (12, 4, and 3; `node tools/heteronyms.js --show`).
 
+**From nothing, twice (2.0.10).** The round's module came of the stages that read the labels; `make superclean` and
+`make -j train` then trained both networks from nothing - new training speech, the engine's - and again, and the
+second run's are the shipped ones. The G2P network came out the same both times, to the digit of every figure of
+Section 9.15's table (its training reads none of the speech), and the relabeling reproduced its 102 committed words
+from each speech. The context network is the part the speech moves:
+
+| | The round's module | The first run | The second (shipped) |
+| --- | --- | --- | --- |
+| The exam (1,279) | 1,207 (94.4%) | 1,221 (95.5%) | 1,218 (95.2%) |
+| The exam's clue near, far | 96.8%, 87.3% | | 97.5%, 88.6% |
+| The exam's grammar, meaning | 95.2%, 85.0% | | 96.0%, 86.9% |
+| Probes (38) | 36 | 37 | 38 |
+| Default, context sentences | 55, 61 | 55, 61 | 55, 61 |
+| The exam's misses, plain and close | 53, 19 | | 45, 16 |
+
+Neither run's labels are better than the round's: six seeds of the first run's read the exam 1,204.5 (sd 9.9 - 1,186
+to 1,220), the round's 1,204.8 (sd 5.0). Each run's module is its seed's draw from that, both drawn high, and a draw
+34 sentences wide is the next thing to narrow - the exam's score of one module says less than its mean. (The voice,
+from the same two runs: Section 13.11.)
+
 ## 10. Reproducible training: `make train`
 
 ### 10.1 One recipe, one command
@@ -2308,6 +2328,22 @@ nondeterminism, not on the models. The relabeling's, on the generation before (N
 reproduced exactly - but a word with thin evidence crosses the significance line between two generations of the speech
 (Phonon accepts a seed, and two takes with one seed differ as much as two without) - and now fails only when a committed
 word is contradicted, a word the speech adds reported. The probes', on this run, is Section 13.3's.
+
+**From nothing, twice (December 11).** `make superclean` and `make -j train`, and again, the second run's models
+installed (2.0.10) - each run its own training speech, 29,499 clips (49.5 hours). Both gates passed both times: the
+voice's word error rate 1.16% and 1.41% against the shipped voice's 1.03%, its gap to that run's speech 0.7% and 1.4%
+wider than the shipped voice's (2,103 against 2,088, and against 2,074 - a seed's spread is 1.3%), and no audible
+difference in a blind A/B (6 trials of 6 the same); the G2P's network the same to the digit, its heteronyms as Section
+9.16 has them. The runs took 2 hours 58 minutes and 2 hours 33: the speech 80 minutes and 69 (its sentences chosen in 9
+minutes and 2.5, its clips spoken in 47 and 46 - 54 times real time at 8 requests or 24, the engine's limit - and
+aligned in 20 and 19), the readings 10 and 5, the voice's two stages 77 and 73, the G2P's chain done half an hour and
+22 minutes before the voice. The first stopped 93 minutes in - the listener panel's program wasn't installed - and
+was run again from there; `make train` now checks what it needs before its first stage. And the front end had met each
+sentence's words one at a time, a word alone many times its share of one of the G2P network's batches: a task's words
+are pronounced ahead (`frontend.warm` - the selection's check a quarter of its time, its results the same). The graphics
+processor was 94% busy through the voice's stages and 99% through the alignment, and the heat had no clear cost: the
+thermal pressure was heavy for 18% of the first run and 40% of the second, whose stage A's steps were the faster (0.158
+s against 0.174).
 
 ## 14. Limitations and future work
 
