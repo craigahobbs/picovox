@@ -1259,6 +1259,157 @@ the earlier trainings' range (56.5 to 59.0% over two seeds and two label sets), 
 recognizer's vote on the shipped module's speech: "wasn't" is "wuzn't" in 71 of 72 clips, "aren't" one syllable in 67,
 "weren't" in 66.
 
+### 9.16 Far clues: a wider window and the sentences that teach it
+
+The exam's remaining misses were the sentences whose clue is far from the word (Section 9.15: 78.8% right, the near
+96.1%) - "The provinces would, if taxes rose any further, rebel", "I am, for the first time in years, content", "The
+gates at the north entrance of the park close at sunset". Of the 73 exam sentences wrong in four or more of six
+seeds, 53 were far ones. Two remedies were at hand, and each had
+been tried alone: a wider window (Section 9.15's sweep: nothing), and more sentences.
+
+**Far sentences.** The written sentences (Section 9.15) were written for a network that saw three items each side, and
+a writer asked for natural sentences puts the clue beside the word: "to close", "the minute", "will read". So a second
+brief (`picovox_train.contextwrite brief --far`) asks for the opposite - in every sentence, what decides the reading
+is four or more words from the word, and the three words before and after it don't settle it: a verb far from its
+subject ("The shops along the river road in our town object to the new parking rules"), a parenthetical before the
+verb, a noun or adjective at the end of a list, a tense fixed at the sentence's far end, a meaning's telling word
+across the sentence. Twenty-four a reading, 10 to 26 words each. The writers report where the rule can't be kept - a
+noun's article, the "to" of an infinitive - and those sentences are kept: they are still sentences of the reading.
+
+**The window and the sentences together.** Six networks of six seeds toward four teachers, as shipped, each cell - the
+exam's 1,279 sentences, and (in parentheses) its 324 far ones; the far sentences here are the first batch's 1,006, of
+the 21 words with the most far misses:
+
+| Window (items each side) | 2.0.9's labels | With the far sentences |
+| --- | --- | --- |
+| 3 | 1,172.7 (255.2) | 1,182.8 (262.3) |
+| 6 | 1,170.2 (252.7) | 1,183.7 (265.3) |
+| 8 | | 1,197.5 (274.3) |
+| 10 | 1,174.2 (255.8) | 1,200.5 (277.7) |
+| 14 | | 1,199.8 (277.3) |
+
+The seeds' standard deviation is 2 to 11 sentences of the exam. A wider window without the sentences is nothing, again;
+the sentences under the old window are ten sentences (the network learns what near words go with a far clue); the two
+together are 28 - and the step is between six items and eight, where the window reaches a subject behind a phrase or a
+parenthetical (a comma is an item). Eight, ten, and fourteen are the same; the window is ten. The words without far
+sentences gained too (their far sentences 85.3% to 88.3%): the frames are shared. More sentences can't stand in for
+the window - the clue has to be in the input - and the window can't stand in for the sentences: the books' and the
+near sentences' labels are decided nearby, so a network shown more learns nothing from it.
+
+The window is a number in the module: the weights are the same 47,795 (a GRU runs over as many items as it is given),
+and the package's code is unchanged. Its cost was measured where the package's speed matters (Section 12.4), without a
+JIT, on 12,496 words of the books: the context network runs for 12.6 words of a thousand, 11.1 ms each (5.3 at three
+items) - 1.0% of the front end's time (0.4%), 0.14 s for some six minutes of speech.
+
+**The test sentences, held out by their near items.** The labels hold out every regression and exam sentence's window.
+With ten items each side, the whole window of a book's sentence rarely equals a test sentence's, and "her eyes filled
+with tears" from a novel would train beside the test's "Her eyes filled with tears." So a window is held out by its
+three items each side (`contextlabels.HELD_WINDOW` - the window the tests were written under): no example shares those
+with a test sentence, whatever is beyond them.
+
+**The rest of the words, a regression, and a writer's error.** Far sentences of 36 more words (1,722; every word with
+three or more exam misses in six seeds) raised the exam to 1,206.2 and the far sentences to 283.0 - and the
+comparison (Section 9.15's rule) rejected them: "He wrote with a lead pencil", wrong in no seed before, was wrong in
+three. The far sentences of "lead" had "a lead" the clue and the leash ("gave the detectives a lead") and none of the
+metal before a noun. Sixty sentences of "lead" before a noun, both readings ("lead pipe", "lead singer" - 29 and 30
+different nouns), put it right: wrong in one seed, the comparison accepts. And reading two sentences of each of the
+114 readings found one writer's error: the verb "advocate"'s 24 sentences under the noun's phones. The check now
+drops a reading whose meaning isn't the file's for those phones (a writer copies the meaning it is given).
+
+**Over seeds, and the width.** The final labels (10,885 written sentences of 83 words - 2,728 far - with the window of
+ten), six seeds, against 2.0.9's:
+
+| | 2.0.9's labels, window 3 | Far sentences, window 10 |
+| --- | --- | --- |
+| Exam (1,279) | 91.7% (sd 0.39) | 94.2% (0.39) |
+| Near, far | 96.1%, 78.8% | 96.9%, 86.3% |
+| Grammar, meaning | 92.6%, 81.8% | 95.1%, 84.1% |
+| Exam sentences wrong in every seed | 32 | 17 |
+| Default sentences (55) | 55.0 | 55.0 |
+| Context sentences (61) | 61.0 | 60.8 |
+| Probes (38) | 36.0 | 37.0 |
+| Two networks' disagreement on the regression sentences | 6.1% | 4.9% |
+
+With a window of three, a network of half the width (24 units, 15,683 parameters) had scored the same as the shipped
+48, and a cut was planned. Not now: on the far labels at ten items, 24 units score the exam 1,198.8 (48 units, the same
+labels: 1,206.2) and the context sentences 58.8 of 61 (60.3) - two of them wrong in every seed. There is more to learn
+from ten items, and it takes the units. And no more than these: 96 units (163,859 parameters, three and a half times
+the module's context network) score the exam 1,209.3 (sd 8.1 - 48 units' is 4.0) and the context sentences 60.2. The
+width stays.
+
+**Trained.** The stages that read the labels trained once (the G2P network is 2.0.9's - its numbers are unchanged):
+
+| | 2.0.9's module | Trained |
+| --- | --- | --- |
+| The exam (1,279) | 1,170 (91.5%) | 1,207 (94.4%) |
+| The exam's clue near, far | 96.0%, 78.1% | 96.8%, 87.3% |
+| The exam's grammar, meaning | 92.5%, 80.4% | 95.2%, 85.0% |
+| Default, context sentences | 55 of 55, 61 of 61 | 55, 61 |
+| Probes | 36 of 38 | 36 |
+| Names, acronyms spelled, words in capitals read | 84 of 89, 47 of 47, 54 of 54 | 84, 47, 54 |
+| Module | 787,843 bytes (595,916 gzipped) | 787,759 (595,845) |
+
+The probes are 36 both times, and not the same 36: "The bass player arrived late" and "He noted every minute change"
+are read now, and "Wet ropes contract as they dry" and "The bass swam away" - each wrong in one seed of six - are not.
+Fourteen exam sentences wrong in five or six seeds before are wrong in one or none ("The provinces would, if taxes
+rose any further, rebel", "I am, for the first time in years, content", "Sow, boar, and piglets all share the same
+barn in winter"). Seventeen are still wrong in every seed, and they say what the labels lack next: a plural subject,
+a phrase, and a verb that is also a common noun or adjective ("The gates at the north entrance of the park close at
+sunset", "Sensors mounted along the length of the bridge record vibrations around the clock") - where the words
+beside the heteronym are exactly a noun phrase's - and meanings with no telling word nearby ("She found a tear,
+about an inch long, in the lining of her coat").
+
+**What a listener hears of a miss.** The exam scores phones, and a listener hears the voice. Each of the module's 72
+exam misses was rendered in four voices twice - the word forced to the reading said, and to the reading wanted - and
+the word compared in the synthesizer's parameters (70 of them: two are a reduced form, not a reading). The largest
+change of any of the word's vowels, the median by how the two readings differ:
+
+| The readings differ by | Misses | Duration | Pitch | Level | F1, F2 |
+| --- | --- | --- | --- | --- | --- |
+| A full vowel or a consonant ("bass", "row", "live") | 23 | 10% | 1.0 semitones | 2.5 dB | 52%, 17% |
+| Stress, with a vowel reduced ("contract", "produce") | 31 | 43% | 1.7 | 2.0 | 32%, 20% |
+| Stress alone ("transfer", "incline", "permit") | 12 | 27% | 1.3 | 3.3 | 8%, 11% |
+| S or Z alone ("close", "abuse", "house") | 4 | 12% | 0.2 | 0.4 | 1%, 1% |
+
+Stress alone is spoken: the vowel that gains the stress is 17 to 53% longer against the one that loses it (a third or
+more in nine of the twelve; a listener needs a fifth or so), and the one of 17% is 6 dB louder against it. The phoneme
+recognizer can't say so (its phones are the same); the parameters can. S against Z is the exception. The fricative has
+the same length and the same noise either way; its voicing is 5 to 10 dB apart - an S's 13 to 17 dB under the vowel's,
+a Z's 6 to 11 - and the vowel before it a tenth longer for Z (speakers make it as much as half again as long).
+The recognizer, asked which it hears in the four
+misses as the package says them, hears the reading wanted in three and can't say in the fourth - none as the phones
+said; of "close" in six sentences and twelve voices it hears every S and Z as labeled where the next word begins
+with a consonant ("close to the fire", "close the gates") and a Z in 7 of 12 of the S of "Main Street close early".
+The measurements say what is rendered, not what is noticed. A listener given ten of the misses, each as the package
+says it and then as the exam wants it, called wrong the three of another vowel ("row", "live") or of the stress with
+its vowel ("content" the noun for the adjective), and fine the rest: the two of S or Z, the three of stress alone
+("transport", "incline", "permit" - the 17 to 53% of duration is there, and wasn't heard), and one of the stress with
+its vowel that the exam marks as said either way ("compound" the verb: 129 of the exam's sentences are so marked,
+`firm` false, and 6 of the 72 misses are theirs). One listener and one voice - so it changes no score, no gate, and no
+label: the exam counts every miss, as before. It is a second measure beside it, the close misses: a miss is close
+when the reading said differs by stress alone or a final S or Z alone, or speakers say the sentence either way, and
+plain otherwise. The module's 72 are 53 plain and 19 close (12, 4, and 3; `node tools/heteronyms.js --show`).
+
+**From nothing, twice (2.0.10).** The round's module came of the stages that read the labels; `make superclean` and
+`make -j train` then trained both networks from nothing - new training speech, the engine's - and again, and the
+second run's are the shipped ones. The G2P network came out the same both times, to the digit of every figure of
+Section 9.15's table (its training reads none of the speech), and the relabeling reproduced its 102 committed words
+from each speech. The context network is the part the speech moves:
+
+| | The round's module | The first run | The second (shipped) |
+| --- | --- | --- | --- |
+| The exam (1,279) | 1,207 (94.4%) | 1,221 (95.5%) | 1,218 (95.2%) |
+| The exam's clue near, far | 96.8%, 87.3% | | 97.5%, 88.6% |
+| The exam's grammar, meaning | 95.2%, 85.0% | | 96.0%, 86.9% |
+| Probes (38) | 36 | 37 | 38 |
+| Default, context sentences | 55, 61 | 55, 61 | 55, 61 |
+| The exam's misses, plain and close | 53, 19 | | 45, 16 |
+
+Neither run's labels are better than the round's: six seeds of the first run's read the exam 1,204.5 (sd 9.9 - 1,186
+to 1,220), the round's 1,204.8 (sd 5.0). Each run's module is its seed's draw from that, both drawn high, and a draw
+34 sentences wide is the next thing to narrow - the exam's score of one module says less than its mean. (The voice,
+from the same two runs: Section 13.11.)
+
 ## 10. Reproducible training: `make train`
 
 ### 10.1 One recipe, one command
@@ -2177,6 +2328,22 @@ nondeterminism, not on the models. The relabeling's, on the generation before (N
 reproduced exactly - but a word with thin evidence crosses the significance line between two generations of the speech
 (Phonon accepts a seed, and two takes with one seed differ as much as two without) - and now fails only when a committed
 word is contradicted, a word the speech adds reported. The probes', on this run, is Section 13.3's.
+
+**From nothing, twice (December 11).** `make superclean` and `make -j train`, and again, the second run's models
+installed (2.0.10) - each run its own training speech, 29,499 clips (49.5 hours). Both gates passed both times: the
+voice's word error rate 1.16% and 1.41% against the shipped voice's 1.03%, its gap to that run's speech 0.7% and 1.4%
+wider than the shipped voice's (2,103 against 2,088, and against 2,074 - a seed's spread is 1.3%), and no audible
+difference in a blind A/B (6 trials of 6 the same); the G2P's network the same to the digit, its heteronyms as Section
+9.16 has them. The runs took 2 hours 58 minutes and 2 hours 33: the speech 80 minutes and 69 (its sentences chosen in 9
+minutes and 2.5, its clips spoken in 47 and 46 - 54 times real time at 8 requests or 24, the engine's limit - and
+aligned in 20 and 19), the readings 10 and 5, the voice's two stages 77 and 73, the G2P's chain done half an hour and
+22 minutes before the voice. The first stopped 93 minutes in - the listener panel's program wasn't installed - and
+was run again from there; `make train` now checks what it needs before its first stage. And the front end had met each
+sentence's words one at a time, a word alone many times its share of one of the G2P network's batches: a task's words
+are pronounced ahead (`frontend.warm` - the selection's check a quarter of its time, its results the same). The graphics
+processor was 94% busy through the voice's stages and 99% through the alignment, and the heat had no clear cost: the
+thermal pressure was heavy for 18% of the first run and 40% of the second, whose stage A's steps were the faster (0.158
+s against 0.174).
 
 ## 14. Limitations and future work
 

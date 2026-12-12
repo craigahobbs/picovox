@@ -199,10 +199,11 @@ make train's training speech (<code>train/data/train.json</code>'s <code>tts</co
 pitch, tract, or rate adjustments of their own - except that every voice's source is 5 dB darker than the network
 predicts it (<code>lib/synthesis.js</code> <code>sourceShelf</code>): in blind A/B listening (1.6.6) the network's source sounded tinny, and
 darker it was less tinny and never less natural. On the listener panel's texts the voices have a Whisper word error
-rate of 0.9-1.2% (1.06% over the twelve) and a gap to their TTS source of 2,054 (fdL12 - the listener panel) - the same
-within a training seed's spread as 2.0.1's, which they replaced (0.98% and 2,068; a blind A/B heard no difference in 6
-trials of 6). 2.0.1's scored a mean UTMOS of 4.42, 2.0.0's 4.31 (and 1.13%), and the voices before 2.0 4.13 and 1.36%
-(a blind A/B preferred 2.0's voices in all 15 trials).</p>
+rate of 1.41% over the twelve and a gap to their TTS source of 2,103 (fdL12 - the listener panel): 2.0.10's, of a run
+from nothing, within the gate's tolerances of the voices they replaced (November's - 1.03% and 2,074 against the same
+speech, a gap 1.4% narrower, a training seed's spread; a blind A/B heard no difference in 6 trials of 6, as it had
+between those and 2.0.1's). 2.0.1's scored a mean UTMOS of 4.42, 2.0.0's 4.31 (and 1.13%), and the voices before 2.0
+4.13 and 1.36% (a blind A/B preferred 2.0's voices in all 15 trials).</p>
 <h3><code>styles()</code></h3>
 <p>The speaking styles - <code>[{key, label, kind, description}]</code>, neutral (the default) first. Any style goes with any voice:</p>
 <table>
@@ -435,7 +436,7 @@ that runs its own synthesis loop (PicoShelf's worker does):</p>
 <tbody>
 <tr>
 <td>The package (<code>npm pack</code>)</td>
-<td>1,001 KB packed, 1.5 MB unpacked - the G2P network 788 KB and the voice network 421 KB of it, as base64</td>
+<td>1,002 KB packed, 1.5 MB unpacked - the G2P network 788 KB and the voice network 421 KB of it, as base64</td>
 </tr>
 <tr>
 <td>The voice network</td>
@@ -463,8 +464,8 @@ that runs its own synthesis loop (PicoShelf's worker does):</p>
 </tr>
 </tbody>
 </table>
-<p>The voices have a Whisper word error rate of 1.06% on the listener panel's texts, and a gap to their TTS source of
-2,054 (fdL12) - see <a href="#the-listener-panel">the listener panel</a>.</p>
+<p>The voices have a Whisper word error rate of 1.41% on the listener panel's texts, and a gap to their TTS source of
+2,103 (fdL12) - see <a href="#the-listener-panel">the listener panel</a>.</p>
 <h2>How the models are trained</h2>
 <p>Both networks are trained from scratch by <code>make train</code>, which rebuilds <code>lib/models/g2pModel.js</code> and
 <code>lib/models/voiceModel.js</code> from a clean checkout. The voice network learns from training speech that make train
@@ -472,8 +473,9 @@ generates: Project Gutenberg sentences spoken by a local TTS model (Gradium's Ph
 for each of the package's twelve), aligned and checked with our own phoneme recognizer, then the small model that ships
 trained through a differentiable copy of the synthesizer. The G2P network
 learns from the CMU Pronouncing Dictionary (downloaded, pinned; it is not used at runtime), its heteronyms' readings
-measured in the training speech. The whole run takes about 85 minutes on an M3 Max (the training speech generated once,
-then cached - generating and aligning it the first time adds about an hour and a half). See <a href="#make-train">make train</a>
+measured in the training speech. The whole run takes about 80 minutes on an M3 Max (the training speech generated once,
+then cached - generating and aligning it the first time adds about an hour and a quarter: 2 hours 33 minutes from
+nothing). See <a href="#make-train">make train</a>
 below, and the paper, <a href="paper/paper.md">PicoVox: Realistic Neural Speech Synthesis in Under 1 MB of
 JavaScript</a>, for the methods and results.</p>
 <h2>PicoShelf</h2>
@@ -682,7 +684,7 @@ time (<code>picovox_train/gpulock.py</code> - two at once each run at about half
 <tbody>
 <tr>
 <td>tts-corpus - the training speech: the local TTS model's clips (<code>picovox_train.tts generate</code> - Ollama) and their CTC alignment (<code>tts align</code>), in <code>downloads/tts/</code></td>
-<td>GPU - about 40 and 26 minutes the first time, a minute cached</td>
+<td>GPU - about 46 and 19 minutes the first time, a minute cached</td>
 <td><code>lib/models/g2pModel.js</code>, the dictionary, the recognizer</td>
 </tr>
 <tr>
@@ -692,7 +694,7 @@ time (<code>picovox_train/gpulock.py</code> - two at once each run at about half
 </tr>
 <tr>
 <td>data-tts - the voices' training data (<code>picovox_train.tts build</code>, <code>build/train/data/tts/</code> - the clips' checks): built once for its inputs and cached with the training speech (<code>downloads/tts/.../build-KEY/</code> - the key a hash of the selection, the alignments, the readings, the recipe's <code>tts</code>, the G2P module, and the build's own code - not the trainer's), hard-linked into the run</td>
-<td>CPU (every core) - ~9 min to build, seconds cached</td>
+<td>CPU (every core) - ~2 min to build, seconds cached</td>
 <td>tts-readings</td>
 </tr>
 <tr>
@@ -732,8 +734,8 @@ time (<code>picovox_train/gpulock.py</code> - two at once each run at about half
 </tr>
 </tbody>
 </table>
-<p>The critical path - the training speech (generated and aligned once - about an hour and a half the first time, a minute
-or two cached), the voices' data (9 minutes), stage A (30) and B (23), the gate, the package - took 69 minutes on
+<p>The critical path - the training speech (generated and aligned once - about an hour and a quarter the first time, a
+minute or two cached), the voices' data (9 minutes), stage A (30) and B (23), the gate, the package - took 69 minutes on
 an M3 Max on full power (94 W; the training speech cached; 2026-11-03), with the G2P chain beside it - the voice's
 stages 63 minutes from the data build to the gate, against the distillation's 71 the day before (see <a href="#training-the-voice-model">Training the voice
 model</a>; a GPU step's time varies with the machine's heat - stage A's steps took 0.112-0.120 s
@@ -741,10 +743,21 @@ that day, the teacher A's 0.086 the day before); the voices' data is now cached 
 which takes its 9 minutes off the next run. With the perceptual loss (2.0.1), stage A takes about 46 minutes and B 37
 (2026-11-05). On the reviewed pipeline (2026-11-08 - the paper's Section 13.11), the path from the readings to the
 gate took 84 minutes: the readings 8, the data 2, the shipped model's evaluation 2, stage A 38 and B 33, the gate 2 -
-the voice's stages beside the whole G2P chain (its cross-validation 20 minutes, from 55). (Before 2.0, on the human
+the voice's stages beside the whole G2P chain (its cross-validation 20 minutes, from 55). From nothing (2026-12-11 -
+<code>make superclean</code>, then <code>make -j train</code>, twice): 2 hours 58 minutes, then 2 hours 33 - the training speech 69 minutes
+(its sentences chosen in 2.5, its clips spoken in 46 - 54 times real time, the engine's limit: 8 requests at once or 24</p>
+<ul>
+<li>and aligned in 19), the readings 5, the data 2, the shipped model's evaluation 2, stage A 40 and B 34, the gate 2;
+the G2P chain beside it (its network 49 minutes beside the clips, the context network 45 beside stage A) was done 22
+minutes before the voice. The first of the two took 25 minutes more: it stopped 93 minutes in for a program it needed
+(make train checks its needs first now), and the front end met each sentence's words one at a time - 9 minutes to
+choose the sentences, 10 for the readings (<code>frontend.warm</code> pronounces a task's words ahead in the G2P network's
+batches). The thermal pressure was heavy for 18% of the first run and 40% of the second, which began as the first
+ended, and stage A's steps took 0.174 s in the first and 0.158 s in the second. (Before 2.0, on the human
 corpora, it took 71 minutes.) The package's manifest records its provenance: the commit, the recipe's and the training
 data's hashes, and the gate's scores. <code>python -m picovox_train.smoke</code> runs every stage's entry point for a few steps on
-the CPU.</p>
+the CPU.</li>
+</ul>
 <p>The trained voice - the module the gate scored, stage B's last checkpoint exported and packaged as the package stage
 ships it - is rendered for listening when its evaluation finishes, in its own CPU stage (<code>tools/trainsamples.js</code>): it
 speaks <code>train/data/train.json</code>'s <code>samples</code> texts (Moby-Dick's opening, a dialogue, and heteronyms) in six of the
@@ -788,7 +801,10 @@ once (one fold alone, two threads, took 134). On a quiet M3 Max the chain was 59
 reading stage, the context network, and the folds one after another (23 minutes) - and is now about the network's 30
 plus the reading stage and the check (the labels, the context network, and the folds finish beside the network - with
 the context network's four teachers, each fold's too, they took 26 minutes standalone).</p>
-<p><code>make train</code> first checks the power (<code>tools/trainpower.sh</code>, macOS laptops): the run keeps the GPU busy for hours, and
+<p><code>make train</code> first checks what a run needs that the repository doesn't hold (<code>picovox_train.trained needs</code> - a run from
+nothing found the listener panel's program missing an hour and a half in): Node and, for the voice, whisper.cpp's
+<code>whisper-cli</code> on the path, and - with clips of the training speech still to generate - Ollama answering, its model the
+recipe's. Then it checks the power (<code>tools/trainpower.sh</code>, macOS laptops): the run keeps the GPU busy for hours, and
 an M3 Max under it draws about 85 W, so on battery or an adapter under 90 W (<code>TRAIN_MIN_WATTS</code>) it says so and, at a
 terminal, waits for Enter - plug in a bigger adapter first (Apple's 96 W or 140 W - a 14-inch MacBook Pro negotiates
 about 94 W from either). <code>TRAIN_POWER_CHECK=0</code> skips it. Even on full power, a 14-inch M3 Max throttles: about 2.5
@@ -1159,11 +1175,13 @@ On 2026-12-10's labels and 61 sentences, six seeds scored 58 to 61 (the paper's 
 for the reading by one model and labeled blind by another (1,304 written; the 25 the labelers didn't agree with or weren't
 sure of were dropped) - never training examples (the labels hold out their windows, as the regression set's). Each is
 marked by what decides its reading (<code>decides</code>: <code>grammar</code> - 1,172 - or <code>meaning</code> - 107), where the deciding clue is
-(<code>clue</code>: <code>near</code>, within the network's three words - 955 - or <code>far</code> - 324), and whether every speaker says it so (<code>firm</code>).
-It is the measure the regression set's few sentences a word can't be: 2.0.9's module reads 1,170 (91.5%; 2.0.8's
-1,091, 85.3%) - 96.0% with the clue near, 78.1% far; 92.5% of grammar's, 80.4% of meaning's (<code>node tools/heteronyms.js --show</code> prints the slices
-and the words' misses; <code>--show-exam</code> each miss). Its minimum (0.8) is a guard; a change of the labels is judged by its
-mean over seeds (<code>picovox_train.contextcheck seeds</code> - below).</p>
+(<code>clue</code>: <code>near</code>, within three words of it - 955 - or <code>far</code> - 324), and whether every speaker says it so (<code>firm</code>).
+It is the measure the regression set's few sentences a word can't be: the module reads 1,218 (95.2%; 2.0.9's 1,170,
+91.5%, 2.0.8's 1,091, 85.3%) - 97.5% with the clue near, 88.6% far; 96.0% of grammar's, 86.9% of meaning's; a
+training's draw - six seeds of one training speech's labels read 1,186 to 1,220 (<code>node tools/heteronyms.js --show</code> prints the slices, the words' misses, and the misses plain and close - 45 and 16: a close
+miss differs by stress alone or a final S or Z alone, or is of a sentence speakers say either way; a measure beside
+the score, which counts every miss; <code>--show-exam</code> each miss). Its minimum (0.8) is a
+guard; a change of the labels is judged by its mean over seeds (<code>picovox_train.contextcheck seeds</code> - below).</p>
 <p>The capitals regression set (<code>train/data/capitals-test.json</code>, kinds <code>acronym</code> and <code>shouted</code>): 47 sentences with a word
 in capitals that is spelled (AI, TOC, FBI, HTTPS - the letters' names) and 54 with one that is read (an emphasized word</p>
 <ul>
@@ -1175,7 +1193,7 @@ in capitals that is spelled (AI, TOC, FBI, HTTPS - the letters' names) and 54 wi
 lives&quot;, &quot;a lead pipe&quot;, the noun/verb stress pairs. The G2P module also holds two small pieces for them (no word list or
 rule at runtime): the G2P takes a reading index (a learned vector added to its decoder's first state; reading 0 is the
 default) and has an ambiguity head (whether the word's reading depends on its context); for an ambiguous word, a context
-network (<code>picovox_train/context.py</code>: a character GRU over the three words and phrase-end marks each side - a
+network (<code>picovox_train/context.py</code>: a character GRU over the ten words and phrase-end marks each side - a
 capitalized word not first in its sentence marked, so &quot;He spoke Polish&quot; is the nationality - a bidirectional GRU, and
 a layer gated by the word itself - 47,795 parameters at 7 bits) chooses the reading. The G2P
 learns the reading input and the ambiguity head in a last stage (<code>picovox_train.context train-g2p</code>, from the trained
@@ -1237,13 +1255,16 @@ where teachers of different seeds disagree by how often their word is heard, gro
 of the books' 305 examples), sentences are written to order (<code>picovox_train/contextwrite.py</code>; <code>train/RUNBOOK.md</code> Section
 7 step 4):</p>
 <pre class="prettyprint source lang-sh"><code>PYTHONPATH=train/src build/venv-train/bin/python -B -m picovox_train.contextwrite brief --words bass,lead --out BRIEF.md   # the writer's brief
+PYTHONPATH=train/src build/venv-train/bin/python -B -m picovox_train.contextwrite brief --words close --far --out BRIEF.md  # the far sentences'
 PYTHONPATH=train/src build/venv-train/bin/python -B -m picovox_train.contextwrite add WRITTEN.json [--write]            # check, and add
 </code></pre>
 <p>(<code>brief</code> writes a writer's instructions - a number of sentences for each reading, spread over every grammatical frame
-the reading takes, its topics, and the listeners' registers - with each reading's phones and meaning; <code>add</code> checks the
-writer's sentences - the word once, never a regression or exam sentence's window, no window twice - prints each
-reading's meaning for review against its phones, and with <code>--write</code> adds them to <code>train/data/context-sentences.json</code>,
-which the labels read as seed sentences. The paper's Section 9.15 measured them.)</p>
+the reading takes, its topics, and the listeners' registers - with each reading's phones and meaning; with <code>--far</code>,
+sentences whose reading is decided four or more words from the word, which the network's window of ten words each
+side is there to read; <code>add</code> checks the writer's sentences - the word once, never a regression or exam sentence's
+three words each side, no window twice, a reading's meaning the file's - prints each reading's meaning for review
+against its phones, and with <code>--write</code> adds them to <code>train/data/context-sentences.json</code>, which the labels read as
+seed sentences. The paper's Sections 9.15 and 9.16 measured them.)</p>
 <h3>Words in capitals</h3>
 <p>A word in capitals is an acronym, spelled - &quot;AI&quot;, &quot;TOC&quot;, &quot;FBI&quot; - or a word, read - &quot;I did NOT&quot;, &quot;THE END&quot;, &quot;NASA&quot; - and
 which it is depends on whether its letters are a word: what the G2P network knows, and no rule does. So the front end
