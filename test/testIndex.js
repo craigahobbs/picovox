@@ -581,7 +581,7 @@ test('package, exports', async () => {
     // The package metadata
     const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
     assert.equal(pkg.name, 'picovox');
-    assert.equal(pkg.description, 'PicoVox - realistic speech synthesis in pure JavaScript, under 1 MB');
+    assert.equal(pkg.description, 'PicoVox - realistic speech synthesis in pure JavaScript, about a megabyte');
     assert.equal(pkg.type, 'module');
     assert.equal(pkg.main, './lib/index.js');
     assert.deepEqual(pkg.files, ['lib/**/*']);

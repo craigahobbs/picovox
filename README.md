@@ -3,16 +3,16 @@
 [![npm](https://img.shields.io/npm/v/picovox)](https://www.npmjs.com/package/picovox)
 [![GitHub](https://img.shields.io/github/license/craigahobbs/picovox)](https://github.com/craigahobbs/picovox/blob/main/LICENSE)
 
-**PicoVox - realistic speech synthesis in pure JavaScript, under 1 MB.**
+**PicoVox - realistic speech synthesis in pure JavaScript, about a megabyte.**
 
-**The paper:** [PicoVox: Realistic Neural Speech Synthesis in Under 1 MB of JavaScript](https://craigahobbs.github.io/picovox/paper/) -
+**The paper:** [PicoVox: Realistic Neural Speech Synthesis in About a Megabyte of JavaScript](https://craigahobbs.github.io/picovox/paper/) -
 how PicoVox's networks are designed, trained, and evaluated.
 
 PicoVox speaks English text with twelve natural-sounding male and female voices, entirely on your device - in the
 browser or in Node. There is no recorded speech, no server, no WebAssembly, and no runtime dependencies: a small
 grapheme-to-phoneme network pronounces every word, a small neural network (283K parameters) predicts interpretable
 source-filter synthesizer parameters every 5 ms, and a JavaScript synthesizer with an LF glottal source renders them.
-The whole package - code and both networks - is under 1 MB.
+The whole package - code and both networks - is about a megabyte.
 
 [PicoShelf](https://craigahobbs.github.io/picoshelf/), every public-domain book read aloud right in your browser, is
 built on PicoVox.
@@ -256,7 +256,7 @@ learns from the CMU Pronouncing Dictionary (downloaded, pinned; it is not used a
 measured in the training speech. The whole run takes about 80 minutes on an M3 Max (the training speech generated once,
 then cached - generating and aligning it the first time adds about an hour and a quarter: 2 hours 33 minutes from
 nothing). See [make train](#make-train)
-below, and the paper, [PicoVox: Realistic Neural Speech Synthesis in Under 1 MB of
+below, and the paper, [PicoVox: Realistic Neural Speech Synthesis in About a Megabyte of
 JavaScript](paper/paper.md), for the methods and results.
 
 

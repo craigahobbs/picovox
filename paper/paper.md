@@ -1,4 +1,4 @@
-# PicoVox: Realistic Neural Speech Synthesis in Under 1 MB of JavaScript
+# PicoVox: Realistic Neural Speech Synthesis in About a Megabyte of JavaScript
 
 Craig A. Hobbs, with Claude (Anthropic)
 
@@ -1639,9 +1639,9 @@ The options are the voice, the speaking style (or `'auto'`, expressive reading -
 and Node. The package's audio is bit-identical to the
 audiobook player's own synthesis path, from which it was extracted (76 cases). Version 1.6.1's tarball holds 22 files,
 774,472 bytes compressed and 1,211,095 unpacked; its two generated model modules are 419,475 bytes (the G2P and context
-networks, 316 KB gzipped) and 554,315 bytes (the voice, 385 KB gzipped), the rest is code and the README. "Under 1 MB"
-is the package as downloaded, and the two models as a static host serves them gzipped; the raw model modules are
-about 0.97 MB together.
+networks, 316 KB gzipped) and 554,315 bytes (the voice, 385 KB gzipped), the rest is code and the README. "About a megabyte"
+is the package as downloaded: this version's 774 KB grew to 1,002 KB by version 2.0.10, with the larger pronunciation
+network of Section 9.13.
 
 ### 12.2 Speed and streaming
 

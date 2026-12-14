@@ -5,7 +5,7 @@ Notes for coding agents working in this repository.
 ## Project overview
 
 PicoVox (the npm package `picovox`, github.com/craigahobbs/picovox) -
-realistic speech synthesis in pure JavaScript, under 1 MB - is a from-scratch speech synthesizer: a small
+realistic speech synthesis in pure JavaScript, about a megabyte - is a from-scratch speech synthesizer: a small
 grapheme-to-phoneme network pronounces every word, a small neural network speaks interpretable source-filter
 synthesizer parameters, and a JavaScript synthesizer renders them (no recorded speech, no runtime dependencies). This
 repository is the package and the training pipeline that makes its models. The audiobook app built on it is

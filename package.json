@@ -2,7 +2,7 @@
     "type": "module",
     "name": "picovox",
     "version": "2.0.10",
-    "description": "PicoVox - realistic speech synthesis in pure JavaScript, under 1 MB",
+    "description": "PicoVox - realistic speech synthesis in pure JavaScript, about a megabyte",
     "keywords": [
         "speech",
         "speech-synthesis",
