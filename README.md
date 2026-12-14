@@ -366,6 +366,16 @@ chosen from twenty candidates by checks written first - and it ranks 2.0.0's voi
 retrained voice in all twelve voices, as blind listening did (the paper's Section 13.9). It decides between recipes;
 the seeds' spread is about 1.3% of it.
 
+**The plain measures** are of the same clips, each voice against its source, in units a listener would name - what a
+recognizer's features are built to ignore. *Presence* is the long-term spectrum's level from 1.6 to 4 kHz, the voice's
+less the source's (dB - below 0, muffled; `bands` has every third-octave band, `balance` their mean distance).
+*Steady* is how alike one pitch period is to the next above 1 kHz - the correlation of two periods with the two a
+period later in the 1-2, 2-4, and 4-8 kHz bands, as a harmonics-to-noise ratio, the voice's less the source's (dB -
+below 0, a fuzz on the voice). *Pitch spread* is the standard deviation of the voiced frames' pitch in semitones, over
+the source's (below 100%, flatter), and *duration* the speech's length over the source's. Two takes of the source's own
+clips differ by about 0.3 dB of a band and 0.1 to 0.4 dB of steadiness. The gate's evaluation reports them
+(`eval/<name>/result.json`'s `gap`), as do make train's report and the dashboard; they don't gate.
+
 **Intelligibility.** `picovox_train/panel.py` is the panel's scoring and make train's gate (`picovox_train.panel eval`
 and `gate`): an exported model speaks a fixed evaluation set, `tools/panel-texts.json` - six Harvard sentences, six narrative
 passages from public-domain books with dialogue (Austen, Melville, Dickens, Doyle, Potter, Grahame), two questions, and

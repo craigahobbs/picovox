@@ -1105,7 +1105,7 @@ function gateState(gate, data) {
     const panel = (result) => {
         const measures = result.panel || {};
         return `WER ${Number.isFinite(measures.wer) ? measures.wer.toFixed(2) : '-'}% · ` +
-            `gap ${Number.isFinite(measures.gap) ? measures.gap.toFixed(0) : '-'} · ` +
+            `gap ${Number.isFinite(measures.gap) ? measures.gap.toFixed(0) : '-'} · ${measures.plain ? `${measures.plain} · ` : ''}` +
             `${result.parameters?.toLocaleString()} parameters · module ` +
             `${Math.round((result.size?.moduleBytes ?? 0) / 1024)} KB (${Math.round((result.size?.moduleGzipBytes ?? 0) / 1024)} KB gzip)`;
     };

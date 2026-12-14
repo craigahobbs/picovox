@@ -140,7 +140,7 @@ VOICES = {'female': {'voice': 'Harper', 'sex': 'female'}, 'male': {'voice': 'Tre
 SETTINGS = {**PANEL, 'speakers': ['female', 'male']}
 
 # A fake gap (quality.gap's result)
-GAP = {'model': None, 'perVoice': 3, 'clips': 4, 'fdL12': 2000.0, 'fdL6': 1500.0,
+GAP = {'model': None, 'perVoice': 3, 'clips': 4, 'fdL12': 2000.0, 'fdL6': 1500.0, 'presence': -0.52, 'steady': -1.5, 'pitchSpread': 0.8,
        'voices': {'female': {'fdL12': 2100.0, 'fdL6': 1600.0}, 'male': {'fdL12': 1900.0, 'fdL6': 1400.0}}}
 
 
@@ -204,7 +204,7 @@ class TestEvaluation(unittest.TestCase):
         out_dir = os.path.join(panel.EVAL_DIR, 'voice')
         module_path = os.path.join(out_dir, 'voiceModel.js')
         self.assertEqual(calls, [(module_path, os.path.join(out_dir, 'gap'), 3, 3)])
-        self.assertEqual(result['panel'], {'wer': 2.0, 'gap': 2000.0})
+        self.assertEqual(result['panel'], {'wer': 2.0, 'gap': 2000.0, 'plain': 'presence -0.5 dB, steady -1.5 dB, pitch spread 80%'})
         self.assertEqual(result['gap']['voices'], GAP['voices'])
         export_dir = os.path.join(self.root, 'voice-export')
         with helpers.captured():
@@ -250,7 +250,7 @@ class TestEvaluation(unittest.TestCase):
         self.assertEqual(result['parameters'], export.parameter_count(model))
         self.assertEqual(result['size'], {'moduleBytes': len(text.encode('utf-8')),
                                           'moduleGzipBytes': package.module_size(text)['gzipBytes']})
-        self.assertEqual(result['panel'], {'wer': 2.0, 'gap': 2000.0})
+        self.assertEqual(result['panel'], {'wer': 2.0, 'gap': 2000.0, 'plain': 'presence -0.5 dB, steady -1.5 dB, pitch spread 80%'})
 
     def test_cached_result_path(self):
         # A module's cached result - in the training speech's directory, keyed by the module's bytes and the settings
@@ -281,7 +281,7 @@ class TestEvaluation(unittest.TestCase):
             self.assertEqual(settings, SETTINGS)
             calls.append((name, checkpoint, whisper_workers, jobs))
             result = {'name': name, 'parameters': 10, 'size': {'moduleBytes': 100, 'moduleGzipBytes': 90}, 'seconds': 1.0,
-                      'panel': {'wer': 1.5, 'gap': 2051.4}}
+                      'panel': {'wer': 1.5, 'gap': 2051.4, 'plain': 'presence -2.6 dB, steady -2.3 dB, pitch spread 79%'}}
             os.makedirs(os.path.join(panel.EVAL_DIR, name), exist_ok=True)
             with open(os.path.join(panel.EVAL_DIR, name, 'result.json'), 'w', encoding='utf-8') as file:
                 json.dump(result, file)
@@ -292,26 +292,28 @@ class TestEvaluation(unittest.TestCase):
             status, output = self.run_main('eval', 'baseline=lib/models/voiceModel.js')
             self.assertEqual(status, 0)
             self.assertIn('baseline: evaluating lib/models/voiceModel.js', output)
-            self.assertIn('baseline: 10 parameters, module 100 bytes (90 gzip); WER 1.50%, gap 2051 (1 s)', output)
+            measured = 'WER 1.50%, gap 2051, presence -2.6 dB, steady -2.3 dB, pitch spread 79% (1 s)'
+            self.assertIn(f'baseline: 10 parameters, module 100 bytes (90 gzip); {measured}', output)
             self.assertEqual(cached_path.call_args.args, (os.path.join(ROOT, 'lib/models/voiceModel.js'), SETTINGS))
             with open(cached, encoding='utf-8') as file:
-                self.assertEqual(json.load(file)['panel'], {'wer': 1.5, 'gap': 2051.4})
+                self.assertEqual(json.load(file)['panel']['gap'], 2051.4)
             shutil.rmtree(panel.EVAL_DIR)
             status, output = self.run_main('eval', 'shipped=lib/models/voiceModel.js')
             self.assertEqual(status, 0)
             self.assertIn('shipped: lib/models/voiceModel.js is evaluated (', output)
-            self.assertIn('shipped: 10 parameters, module 100 bytes (90 gzip); WER 1.50%, gap 2051 (1 s)', output)
+            self.assertIn(f'shipped: 10 parameters, module 100 bytes (90 gzip); {measured}', output)
             self.assertEqual(panel.load_result('shipped')['name'], 'shipped')
             status, output = self.run_main('eval', f'voice={self.checkpoint}', '--whisper-workers', '3', '-j', '2')
             self.assertEqual(status, 0)
-            self.assertIn('WER 1.50%, gap 2051 (1 s)', output)
+            self.assertIn(measured, output)
         self.assertEqual(calls, [('baseline', 'lib/models/voiceModel.js', 6, 8), ('voice', self.checkpoint, 3, 2)])
 
     def write_result(self, name, wer, gap):
         os.makedirs(os.path.join(panel.EVAL_DIR, name), exist_ok=True)
         with open(os.path.join(panel.EVAL_DIR, name, 'result.json'), 'w', encoding='utf-8') as file:
             json.dump({'name': name, 'parameters': 100, 'size': {'moduleBytes': 200, 'moduleGzipBytes': 150},
-                       'panel': {'wer': wer, 'gap': gap}, 'panelSpeed': {'realTimeTotal': 30.0}}, file)
+                       'panel': {'wer': wer, 'gap': gap, 'plain': 'presence -0.5 dB, steady -1.5 dB, pitch spread 80%'},
+                       'panelSpeed': {'realTimeTotal': 30.0}}, file)
 
     def test_gate(self):
         # Within the tolerance - passed (the word error rate a point worse, the gap 2% above)
@@ -327,7 +329,8 @@ class TestEvaluation(unittest.TestCase):
         self.assertEqual(voice['within'], {'wer': True, 'gap': True})
         self.assertEqual((basis['name'], basis['gap'], basis['realTimeTotal']), ('baseline', 2000.0, 30.0))
         self.assertNotIn('within', basis)
-        self.assertIn('baseline: 100 parameters, 200 bytes (150 gzip), WER 1.10%, gap 2000, real time 30.0x', output)
+        self.assertEqual(basis['plain'], 'presence -0.5 dB, steady -1.5 dB, pitch spread 80%')
+        self.assertIn(f'baseline: 100 parameters, 200 bytes (150 gzip), WER 1.10%, gap 2000, {basis["plain"]}, real time 30.0x', output)
         self.assertIn('gate: voice passed - WER 2.10% (baseline 1.10%), gap 2040 (baseline 2000, +2.0%) '
                       '(tolerance: WER +1.0, gap +2%)', output)
 

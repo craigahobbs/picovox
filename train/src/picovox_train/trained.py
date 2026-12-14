@@ -87,7 +87,8 @@ def module_size(path):
     return f'{size["bytes"]:,} bytes ({size["gzipBytes"] / 1000:.0f} KB gzipped)'
 
 
-# The voice's lines - its size and the gate's panel scores against the shipped model (TRAIN_DIR/eval/summary.json)
+# The voice's lines - its size and the gate's panel scores against the shipped model (TRAIN_DIR/eval/summary.json), with
+# the plain measures against the source (quality.py - its spectrum's presence, its steadiness, its pitch's spread)
 def voice_lines(train_dir, path):
     with open(path, encoding='utf-8') as file:
         parameters = re.search(r'"parameterCount":(\d+)', file.read())
@@ -101,6 +102,8 @@ def voice_lines(train_dir, path):
             lines.append(f'the listener panel: WER {voice["wer"]:.2f}% (shipped {shipped["wer"]:.2f}%, '
                          f'{voice["wer"] - shipped["wer"]:+.2f}), gap to the source {voice["gap"]:.0f} (shipped {shipped["gap"]:.0f}, '
                          f'{100 * (voice["gap"] / shipped["gap"] - 1):+.1f}%)')
+            if 'plain' in voice and 'plain' in shipped:
+                lines.append(f'against the source: {voice["plain"]} (shipped: {shipped["plain"]})')
             tolerance = summary['tolerance']
             lines.append(f'the gate: {"passed" if summary["passed"] else "FAILED"} (WER at most {tolerance["wer"]} points '
                          f'above the shipped model\'s, the gap at most {100 * tolerance["gap"]:g}% above)')

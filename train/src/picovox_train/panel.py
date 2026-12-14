@@ -18,7 +18,8 @@ model is spoken by the browser path, tools/speak.js, and by the package's, tools
 - evaluate_model - a checkpoint (exported, 7-bit - export.py, as NN_EVAL_DIR/<name>/multi.json and multi.bin, which make
   train's package stage packages - and packaged, package.py, as NN_EVAL_DIR/<name>/voiceModel.js) or a packaged module
   (unpacked - tools/unpack.js) spoken and scored, and the module's gap to its source (quality.py - each voice's fdL12
-  over the training speech's held-out clips, the package speaking) - NN_EVAL_DIR/<name>/result.json
+  over the training speech's held-out clips, the package speaking - with the plain measures of the same clips: the
+  spectrum's balance, the voice's steadiness, the pitch's spread) - NN_EVAL_DIR/<name>/result.json
 - eval and gate - make train's: the shipped model (the baseline - a module's result is cached in the training speech's
   directory, keyed by the module and the evaluation's inputs, so a shipped model is evaluated once) and the trained
   voice evaluated, and the gate - the voice within the recipe's tolerance of the baseline (NN_EVAL_DIR/summary.json;
@@ -176,6 +177,7 @@ def evaluate_model(name, checkpoint, settings, whisper_workers=6, jobs=8):
     result.update(score_model(model_path, out_dir, settings, whisper_workers))
     result['gap'] = quality.gap(module_path, os.path.join(out_dir, 'gap'), settings['gap']['perVoice'], jobs)
     result['panel']['gap'] = result['gap']['fdL12']
+    result['panel']['plain'] = quality.plain_line(result['gap'])
     result['seconds'] = round(time.time() - start, 1)
     with open(os.path.join(out_dir, 'result.json'), 'w', encoding='utf-8') as file:
         json.dump(result, file, indent=1)
@@ -220,17 +222,17 @@ def evaluate(args):
             os.replace(cached + '.part', cached)
     measures = result['panel']
     log_line(f'{name}: {result["parameters"]} parameters, module {result["size"]["moduleBytes"]} bytes '
-             f'({result["size"]["moduleGzipBytes"]} gzip); WER {measures["wer"]:.2f}%, gap {measures["gap"]:.0f} '
-             f'({result["seconds"]:.0f} s)')
+             f'({result["size"]["moduleGzipBytes"]} gzip); WER {measures["wer"]:.2f}%, gap {measures["gap"]:.0f}, '
+             f'{measures["plain"]} ({result["seconds"]:.0f} s)')
     return 0
 
 
-# A result's summary row
+# A result's summary row (plain - the gap's plain measures in a line, quality.plain_line's)
 def summary_row(result):
     measures = result['panel']
     return {'name': result['name'], 'parameters': result['parameters'], 'moduleBytes': result['size']['moduleBytes'],
             'moduleGzipBytes': result['size']['moduleGzipBytes'], 'wer': measures['wer'], 'gap': measures['gap'],
-            'realTimeTotal': result['panelSpeed']['realTimeTotal']}
+            'plain': measures['plain'], 'realTimeTotal': result['panelSpeed']['realTimeTotal']}
 
 
 # The gate subcommand - an evaluated model within the recipe's tolerance of another (EVAL_DIR/summary.json): its word
@@ -246,7 +248,7 @@ def gate(args):
         json.dump(summary, file, indent=1)
     for row in summary['rows']:
         log_line(f'{row["name"]}: {row["parameters"]} parameters, {row["moduleBytes"]} bytes ({row["moduleGzipBytes"]} gzip), '
-                 f'WER {row["wer"]:.2f}%, gap {row["gap"]:.0f}, real time {row["realTimeTotal"]:.1f}x')
+                 f'WER {row["wer"]:.2f}%, gap {row["gap"]:.0f}, {row["plain"]}, real time {row["realTimeTotal"]:.1f}x')
     failed = [key for key, within in voice['within'].items() if not within]
     log_line(f'gate: {args.model} {"passed" if passed else "FAILED (" + ", ".join(failed) + ")"} - WER {voice["wer"]:.2f}% '
              f'({args.against} {basis["wer"]:.2f}%), gap {voice["gap"]:.0f} ({args.against} {basis["gap"]:.0f}, '

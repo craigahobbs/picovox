@@ -47,7 +47,8 @@ PicoShelf (a separate repository). (The first, rule-based formant synthesizer an
   `rng.py`, `spectral.py`), the model and its training (`model.py`, `trainmulti.py`, `losses.py`, `perceptual.py`,
   `discriminator.py`, `quant.py`, `optim.py` - the training step's options), export (`export.py`, `package.py`),
   the listener panel and make train's gate (`panel.py` - Whisper's word error rate, and the gap - `quality.py`: each
-  voice's distance from its TTS source clips in the recognizer's features, fdL12), and the pipeline's tools
+  voice's distance from its TTS source clips in the recognizer's features, fdL12, and the plain measures of the same
+  clips against the source - the spectrum's balance, the voice's steadiness, the pitch's spread), and the pipeline's tools
   (`gpulock.py`, `filelock.py` - a file's exclusive lock on POSIX and Windows, `smoke.py`, `stepcheck.py`,
   `trained.py` - make train's check of its needs, its report, and make train-install).
   `picovox_train/__init__.py` documents each module. `make train` runs it from its source (`PYTHONPATH=train/src`) in
@@ -162,8 +163,12 @@ the python-build skill before running its tests, lint, or coverage, or changing 
   imports nothing but its own modules (`test/testIndex.js` checks).
 - Voice changes are judged by measurement: the gap to the source (`picovox_train.quality gap` - fdL12, each voice's
   distance from its TTS source clips in the pinned recognizer's layer 12; the paper's Section 13.9 chose it) decides,
-  Whisper's word error rate (`picovox_train.panel eval`) is the guardrail, and blind A/B listening in the voice lab
-  (`tools/voicelab/` - forced choices, with repeats) is the human check; compare averages over several seeds.
+  Whisper's word error rate (`picovox_train.panel eval`) is the guardrail, the plain measures against the source say
+  what a recognizer ignores (`picovox_train.quality`'s - presence: the spectrum from 1.6 to 4 kHz, dB; steady: how
+  alike one pitch period is to the next above 1 kHz, dB; pitch spread - each the source's when 0 dB or 100%), and blind
+  A/B listening in the voice lab (`tools/voicelab/` - forced choices, with repeats) is the human check; compare
+  averages over several seeds. The source is the target: a voice is measured against its source's clips, never
+  against other speech.
 - Refactors must leave the audio bit-identical - compare a hash of the package's audio (`lib/synthesis.js`
   `sentenceBlocks` over `tools/panel-texts.json`, both voices, and `synthesize` over multi-paragraph texts) before and
   after - and the trainer exact (`picovox_train/stepcheck.py` before and after). The generated models must still

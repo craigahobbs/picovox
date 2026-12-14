@@ -83,7 +83,8 @@ The pipeline's tools:
 - smoke.py - every training entry point for a few steps on the CPU (the pipeline's smoke test)
 - quality.py - the gap: each voice's distance from its source clips (the training speech) in the pinned wav2vec2
   recognizer's features (fdL12, the Frechet distance of its layer 12's frames, the package speaking - voice training's
-  quality measure, and the gate's)
+  quality measure, and the gate's), and the plain measures of the same clips - what a recognizer ignores: the
+  spectrum's balance, the voice's steadiness from one pitch period to the next, the pitch's spread, and the duration
 - stepcheck.py - the trainer's step-0 losses on fixed batches, exactly, to check a change leaves training unchanged
 - gpulock.py - a command run holding the GPU lock (make train's GPU stages one at a time)
 - filelock.py - a file's exclusive lock, on POSIX and Windows (the GPU lock, the training speech's build lock)
