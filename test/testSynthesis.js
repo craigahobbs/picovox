@@ -4,7 +4,7 @@
 import {concatBlocks, render} from '../lib/render.js';
 import {
     createSentenceRenderer, defaultSampleRate, defaultVoice, maxCommaPause, modelLoader, outputGain, paragraphPause, sentenceBlocks,
-    sentenceFrames, sentencePause, softLimit, sourceShelf, styleSettings, styleTable, textBlocks, voiceSettings,
+    sentenceFrames, sentencePause, softLimit, styleSettings, styleTable, textBlocks, voiceSettings,
     voiceSpeaker, voiceTable
 } from '../lib/synthesis.js';
 import {speechText, splitSentences} from '../lib/sentences.js';
@@ -123,10 +123,9 @@ test('voiceSpeaker', () => {
 
 
 test('voiceSettings', () => {
-    // A voice - its speaker, the source shelf correction, and the comma's longest pause
-    assert.deepEqual(voiceSettings(model, 'male'), {'speaker': 0, 'transforms': [{'shelf': sourceShelf}], maxCommaPause});
-    assert.deepEqual(voiceSettings(model, 'helen'), {'speaker': 3, 'transforms': [{'shelf': -5}], 'maxCommaPause': 0.3});
-    assert.equal(sourceShelf, -5);
+    // A voice - its speaker and the comma's longest pause
+    assert.deepEqual(voiceSettings(model, 'male'), {'speaker': 0, maxCommaPause});
+    assert.deepEqual(voiceSettings(model, 'helen'), {'speaker': 3, 'maxCommaPause': 0.3});
     assert.equal(maxCommaPause, 0.3);
     assert.throws(() => voiceSettings(model, 'nobody'), {'message': 'Unknown voice "nobody"'});
 });
@@ -152,7 +151,7 @@ test('styles', () => {
 
 
 test('sentenceFrames, styles', () => {
-    // A styled voice's frames are its speaker's, at the style's rate, with the voice's transforms and then the style's
+    // A styled voice's frames are its speaker's, at the style's rate, with the style's transforms
     const text = 'Get out of my house!';
     for (const [voice, style] of [['helen', 'fearful'], ['male', 'whisper'], ['david', 'angry']]) {
         const {chunks, eq} = sentenceFrames(model, text, {voice, style, 'rate': 1.2});
@@ -160,7 +159,7 @@ test('sentenceFrames, styles', () => {
         const styled = styleSettings(style);
         const options = {'speaker': voiced.speaker, 'rate': 1 / (1.2 * styled.rate)};
         const expected = speakFrames(model, text, options);
-        const frames = applyTransforms(expected.frames, [...voiced.transforms, ...styled.transforms]);
+        const frames = applyTransforms(expected.frames, styled.transforms);
         const spoken = [...chunks].flat().map((frame) => Array.from(frame));
         assert.deepEqual(spoken, frames.map((frame) => Array.from(frame)), `${voice} ${style}`);
         assert.deepEqual(eq, expected.eq);
@@ -191,7 +190,7 @@ test('sentenceFrames, pitch range', () => {
     const spoken = [...chunks];
     assert.equal(spoken.length, 1);
     const expected = speakFrames(model, text, {'speaker': voiced.speaker, 'rate': 1 / styled.rate});
-    const frames = applyTransforms(expected.frames, [...voiced.transforms, ...styled.transforms]);
+    const frames = applyTransforms(expected.frames, styled.transforms);
     assert.deepEqual(spoken[0].map((frame) => Array.from(frame)), frames.map((frame) => Array.from(frame)));
 
     // No speech - no chunks
@@ -218,28 +217,25 @@ test('textBlocks, auto', () => {
 
 
 test('sentenceFrames, voices', () => {
-    // A voice's frames are its speaker's spoken at the listener's rate, with its transforms
+    // A voice's frames are its speaker's spoken at the listener's rate
     const text = 'The birch canoe slid on the smooth planks.';
     for (const key of ['helen', 'david']) {
         const {chunks, eq} = sentenceFrames(model, text, {'voice': key, 'rate': 1.1});
-        const {speaker, transforms} = voiceSettings(model, key);
+        const {speaker} = voiceSettings(model, key);
         const expected = speakFrames(model, text, {speaker, 'rate': 1 / 1.1});
-        assert.deepEqual([...chunks].flat().map((frame) => Array.from(frame)),
-            applyTransforms(expected.frames, transforms).map((frame) => Array.from(frame)), key);
+        assert.deepEqual([...chunks].flat().map((frame) => Array.from(frame)), expected.frames.map((frame) => Array.from(frame)), key);
         assert.deepEqual(eq, expected.eq);
     }
 
-    // A voice is its speaker with the source shelf correction, exactly
-    const {transforms} = voiceSettings(model, 'female');
-    assert.deepEqual(transforms, [{'shelf': sourceShelf}]);
+    // A voice is its speaker, exactly - no transforms of its own
     const voiced = sentenceFrames(model, text, {'voice': 'female'});
     const spoken = sentenceFrames(model, text, {'speaker': voiceSpeaker(model, 'female')});
     assert.deepEqual([...voiced.chunks].flat().map((frame) => Array.from(frame)),
-        applyTransforms([...spoken.chunks].flat(), transforms).map((frame) => Array.from(frame)));
+        [...spoken.chunks].flat().map((frame) => Array.from(frame)));
 
     // sentenceBlocks and textBlocks take the voice too
     assert(sameSamples(concatBlocks([...sentenceBlocks(model, text, {'voice': 'female', 'seed': 2})]),
-        directSentence(text, {'speaker': voiceSpeaker(model, 'female'), transforms, 'seed': 2})));
+        directSentence(text, {'speaker': voiceSpeaker(model, 'female'), 'seed': 2})));
     assert(concatBlocks([...textBlocks(model, 'Hello there.', {'voice': 'amy'})]).some((value) => value !== 0));
 });
 

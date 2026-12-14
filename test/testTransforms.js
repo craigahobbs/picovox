@@ -2,7 +2,7 @@
 // https://github.com/craigahobbs/picovox/blob/main/LICENSE
 
 import {FLOOR_DB, NAMES, PARAMETERS} from '../lib/params.js';
-import {applyTransforms, frication, level, pitchRange, pitchScale, press, shelf, whisper} from '../lib/transforms.js';
+import {applyTransforms, frication, level, pitchRange, pitchScale, press, whisper} from '../lib/transforms.js';
 import {strict as assert} from 'node:assert';
 import test from 'node:test';
 
@@ -103,14 +103,6 @@ test('transforms.frication', () => {
 });
 
 
-test('transforms.shelf', () => {
-    // The source shelf raised or lowered, nothing else
-    const before = frame({'shelf': 12});
-    assert.deepEqual(changes(before, shelf([before], -5)[0]), {'shelf': [12, 7]});
-    assert.deepEqual(changes(before, shelf([before], 0)[0]), {});
-});
-
-
 test('transforms.applyTransforms', () => {
     const frames = [frame(), frame({'f0': 200})];
 
@@ -118,11 +110,11 @@ test('transforms.applyTransforms', () => {
     assert.equal(applyTransforms(frames), frames);
     assert.equal(applyTransforms(frames, []), frames);
 
-    // Each in turn, in a transform's fixed order (pitch, whisper, press, level, frication, shelf)
+    // Each in turn, in a transform's fixed order (pitch, whisper, press, level, frication)
     const shaped = whisper(pitchScale(frames, 1.1), {'intensity': 0.5});
-    const expected = shelf(frication(level(press(shaped, 2), -4), 1), -5);
+    const expected = frication(level(press(shaped, 2), -4), 1);
     const applied = applyTransforms(frames, [
-        {'shelf': -5, 'frication': 1, 'level': -4, 'press': 2, 'whisper': 0.5, 'pitchScale': 1.1}
+        {'frication': 1, 'level': -4, 'press': 2, 'whisper': 0.5, 'pitchScale': 1.1}
     ]);
     assert.deepEqual(applied.map((item) => Array.from(item)), expected.map((item) => Array.from(item)));
     assert.deepEqual(applyTransforms(frames, [{'pitchRange': 1.5}]).map((item) => Array.from(item)),

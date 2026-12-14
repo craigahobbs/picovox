@@ -113,9 +113,7 @@ The built-in voices - `[{key, label, sex, description}]`, the default first:
 Each voice is one row of the voice model's speaker table, learned from one voice of the local TTS model that speaks
 make train's training speech (`train/data/train.json`'s `tts` voices - see [the training speech](#the-training-speech));
 `test/voices.json` is their design record. The voices are the model's speakers as it speaks them - no blends, and no
-pitch, tract, or rate adjustments of their own - except that every voice's source is 5 dB darker than the network
-predicts it (`lib/synthesis.js` `sourceShelf`): in blind A/B listening (1.6.6) the network's source sounded tinny, and
-darker it was less tinny and never less natural. On the listener panel's texts the voices have a Whisper word error
+pitch, tract, rate, or brightness adjustments of their own. On the listener panel's texts the voices have a Whisper word error
 rate of 1.41% over the twelve and a gap to their TTS source of 2,103 (fdL12 - the listener panel): 2.0.10's, of a run
 from nothing, within the gate's tolerances of the voices they replaced (November's - 1.03% and 2,074 against the same
 speech, a gap 1.4% narrower, a training seed's spread; a blind A/B heard no difference in 6 trials of 6, as it had
@@ -223,7 +221,7 @@ that runs its own synthesis loop (PicoShelf's worker does):
 | `lib/model.js` | The voice network - text to parameter frames (`speakFrames`, `streamFrames`) in a speaker's voice |
 | `lib/render.js` | The source-filter synthesizer - parameter frames to samples, streaming (`createRenderer`, `render`) |
 | `lib/lf.js`, `lib/rng.js`, `lib/fft.js`, `lib/params.js` | The LF glottal pulse, the counter-based noise, the FFT, the parameter set |
-| `lib/transforms.js` | Voice and style transforms of parameter frames (pitch, pitch range, whisper, press, level, source shelf, frication) |
+| `lib/transforms.js` | Voice and style transforms of parameter frames (pitch, pitch range, whisper, press, level, frication) |
 | `lib/package.js` | The generated model modules' loader (`loadPackagedModel`) |
 | `lib/wav.js` | WAV encoding (`encodeWav`) |
 | `lib/models/g2pModel.js`, `lib/models/voiceModel.js` | The generated models (`make train`) |
@@ -330,7 +328,7 @@ another app (PicoShelf, with its `?timing&log=URL` timeline posted to `build/per
 G2P network as the package pronounces (`-r` rate, `-s` seed, `--params` the parameter frames, `--rate` the duration
 multiplier, `--batch` a list of items); `-m` also takes a packaged module (`lib/models/voiceModel.js`). The
 multi-speaker model takes a speaker (`--speaker`, an id of its manifest's speakers - one per voice, in `voices()`'s
-order: 0 is male, the default); the voices' source shelf and the styles are `lib/synthesis.js`'s, not the tool's.
+order: 0 is male, the default); the styles are `lib/synthesis.js`'s, not the tool's.
 
 The training dashboard, `tools/dashboard/`, follows `make train` as it runs: serve the repository (`python3 -m
 http.server`) and open http://localhost:8000/tools/dashboard/ (with `?train=DIR` for a run in another `TRAIN_DIR` -
