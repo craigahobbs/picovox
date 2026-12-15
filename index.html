@@ -45,13 +45,14 @@
     <section>
         <article><h1>PicoVox</h1>
 <p><a href="https://www.npmjs.com/package/picovox"><img src="https://img.shields.io/npm/v/picovox" alt="npm"></a>
-<a href="https://github.com/craigahobbs/picovox/blob/main/LICENSE"><img src="https://img.shields.io/github/license/craigahobbs/picovox" alt="GitHub"></a></p>
+<a href="https://github.com/craigahobbs/picovox/blob/main/LICENSE"><img src="https://img.shields.io/github/license/craigahobbs/picovox" alt="GitHub"></a>
+<a href="https://craigahobbs.github.io/responsible-maintenance/"><img src="https://craigahobbs.github.io/responsible-maintenance/badge.svg" alt="Responsible Maintenance"></a></p>
 <p><strong>PicoVox - realistic speech synthesis in pure JavaScript, about a megabyte.</strong></p>
 <p><strong>The paper:</strong> <a href="https://craigahobbs.github.io/picovox/paper/">PicoVox: Realistic Neural Speech Synthesis in About a Megabyte of JavaScript</a> -
 how PicoVox's networks are designed, trained, and evaluated.</p>
 <p>PicoVox speaks English text with twelve natural-sounding male and female voices, entirely on your device - in the
 browser or in Node. There is no recorded speech, no server, no WebAssembly, and no runtime dependencies: a small
-grapheme-to-phoneme network pronounces every word, a small neural network (283K parameters) predicts interpretable
+grapheme-to-phoneme network pronounces every word, a small neural network (281K parameters) predicts interpretable
 source-filter synthesizer parameters every 5 ms, and a JavaScript synthesizer with an LF glottal source renders them.
 The whole package - code and both networks - is about a megabyte.</p>
 <p><a href="https://craigahobbs.github.io/picoshelf/">PicoShelf</a>, every public-domain book read aloud right in your browser, is
@@ -196,14 +197,19 @@ rate resamples each block apart, and the blocks' joins click. Under Node,
 <p>Each voice is one row of the voice model's speaker table, learned from one voice of the local TTS model that speaks
 make train's training speech (<code>train/data/train.json</code>'s <code>tts</code> voices - see <a href="#the-training-speech">the training speech</a>);
 <code>test/voices.json</code> is their design record. The voices are the model's speakers as it speaks them - no blends, and no
-pitch, tract, rate, or brightness adjustments of their own. On the listener panel's texts the voices have a Whisper word error
-rate of 0.96% over the twelve and a gap to their TTS source of 2,104 (fdL12 - the listener panel); against their
-source's own clips their spectrum's presence is 0.5 dB under, their steadiness 0.9 dB under, their pitch 91% as spread,
-and their speech as long (the plain measures). They replace 2.0.10's, which listeners heard as muffled and under a
-fuzz, and which measured, on the same speech, 1.41% and 2,059, their steadiness 1.6 dB under and their pitch 80% as
-spread: December 2026's recipe trains the source's pitch movement and pace, and a steadier voice - at 2.2% of the gap,
-a trade the recognizer's distance and the direct measures of the sound judged oppositely (see <a href="#the-listener-panel">the listener
-panel</a>, and the paper's Section 13.12). 2.0.10's were November's recipe run from nothing (1.03% and
+pitch, tract, rate, or brightness adjustments of their own; one setting a voice is measured from its source after the
+training - its hiss depth, how far the frication noise under its vowels is lowered (1.3 to 9 dB - see <a href="#training-the-voice-model">training the
+voice model</a>). On the listener panel's texts the voices have a Whisper word error
+rate of 0.88% over the twelve and a gap to their TTS source of 2,117 (fdL12 - the listener panel); against their
+source's own clips their spectrum's presence is 0.5 dB under, their steadiness 0.2 dB under, their pitch 95% as spread,
+and their speech as long (the plain measures). They replace 2.0.11's, which measured, on the same speech, 0.96% and
+2,104, their steadiness 0.9 dB under and their pitch 91% as spread: the pitch tracks the training teaches now follow
+the source's emphasis (a pitch tracker's ceiling under it had taught it an octave low), and each voice's hiss under its
+vowels - the remaining fuzz - is measured against its source and lowered (the paper's Section 13.13). 2.0.11's were
+December 2026's recipe, after 2.0.10's - which listeners heard as muffled and under a fuzz, and which measured 1.41% and
+2,059, their steadiness 1.6 dB under and their pitch 80% as spread: the source's pitch movement and pace, and a
+steadier voice - at 2.2% of the gap, a trade the recognizer's distance and the direct measures of the sound judged
+oppositely (see <a href="#the-listener-panel">the listener panel</a>, and the paper's Section 13.12). 2.0.10's were November's recipe run from nothing (1.03% and
 2,074 against November's speech - a blind A/B heard no difference in 6 trials of 6, as it had between those and
 2.0.1's). 2.0.1's scored a mean UTMOS of 4.42, 2.0.0's 4.31 (and 1.13%), and the voices before 2.0
 4.13 and 1.36% (a blind A/B preferred 2.0's voices in all 15 trials).</p>
@@ -439,7 +445,7 @@ that runs its own synthesis loop (PicoShelf's worker does):</p>
 <tbody>
 <tr>
 <td>The package (<code>npm pack</code>)</td>
-<td>1,001 KB packed, 1.5 MB unpacked - the G2P network 788 KB and the voice network 418 KB of it, as base64</td>
+<td>1,002 KB packed, 1.5 MB unpacked - the G2P network 788 KB and the voice network 419 KB of it, as base64</td>
 </tr>
 <tr>
 <td>The voice network</td>
@@ -467,8 +473,8 @@ that runs its own synthesis loop (PicoShelf's worker does):</p>
 </tr>
 </tbody>
 </table>
-<p>The voices have a Whisper word error rate of 1.41% on the listener panel's texts, and a gap to their TTS source of
-2,103 (fdL12) - see <a href="#the-listener-panel">the listener panel</a>.</p>
+<p>The voices have a Whisper word error rate of 0.88% on the listener panel's texts, and a gap to their TTS source of
+2,117 (fdL12) - see <a href="#the-listener-panel">the listener panel</a>.</p>
 <h2>How the models are trained</h2>
 <p>Both networks are trained from scratch by <code>make train</code>, which rebuilds <code>lib/models/g2pModel.js</code> and
 <code>lib/models/voiceModel.js</code> from a clean checkout. The voice network learns from training speech that make train
@@ -487,8 +493,8 @@ book (Project Gutenberg and Standard Ebooks), read aloud by PicoVox in the brows
 (<a href="https://github.com/craigahobbs/picoshelf">source</a>).</p>
 <h2>Development</h2>
 <p>This repository is the package (<code>lib/</code>, <code>test/</code>) and the training pipeline that makes its models (<code>train/</code>,
-<code>tools/</code>, the paper in <code>paper/</code>). The package is developed with
-<a href="https://github.com/craigahobbs/javascript-build#readme">javascript-build</a>, and the training's Python code with
+<code>tools/</code>, the paper in <code>paper/</code>). The package is developed using
+<a href="https://github.com/craigahobbs/javascript-build#readme">javascript-build</a>, and the training's Python code using
 <a href="https://github.com/craigahobbs/python-build#readme">python-build</a>:</p>
 <pre class="prettyprint source lang-sh"><code>make commit      # the package's unit tests (100% coverage), lint, and API documentation (jsdoc) - and the training's gate
 make test        # the package's unit tests (TEST='name' runs one)
@@ -869,6 +875,17 @@ frame, the 5 ms frame between interpolated (the config's <code>interpolate</code
 learned to alternate them, a 100 Hz flutter of the formants), and noise under the voiced sonorants is capped
 (<code>sonorant-noise</code> - aspiration above 46 dB under the voicing, <code>sonorant-noise-db</code>, and frication above 58). Either
 alone moves the fuzz to the other; a penalty on the frames' second differences in the head's place cost twice the gap.</p>
+<p>What describes the source is measured from the source, voice by voice - never a constant tuned to one source's mean
+(the paper's Section 13.13). Each voice's pitch is tracked between a floor and a ceiling of its own (<code>tts.pitch_range</code> -
+0.75 times the first quartile of its pitch and twice the third: a ceiling under a voice's highest pitch tracks its
+emphasis an octave low, and the network learns the flatter pitch it is taught). And each voice's <em>hiss depth</em> is
+measured after the training (<code>picovox_train/calibrate.py</code>, the recipe's <code>voice</code> <code>hiss</code>): the network speaks frication
+noise under its vowels and other sonorants that its source doesn't have - the losses reward it, a cap in the training
+moves it elsewhere, and how much differs by voice - so the package lowers the frication of the sonorant tokens' frames
+by the speaker's depth (the manifest's speakers' <code>hiss</code>, dB, and its <code>sonorants</code>; <code>lib/model.js</code>). The gate's
+evaluation calibrates a checkpoint: the package speaks 40 validation clips a voice at 0, 3, 6, and 9 dB, and the
+voice's depth is the first at which it is as steady as its source's clips of the same texts - 9 dB the limit, where a
+dB of steadiness costs a voice more of the gap than it costs the source's own clips.</p>
 <p>The recipe's other parts were put to the same test in November 2026 (the paper's Section 13.11), each retrained against
 seed controls and judged by the gap: the critic earns its time (stage B without it measured 2,104 and 2,135 against the
 controls' 2,067 and 2,093, for a step 31% faster); the perceptual loss's recognizer in bfloat16 gained nothing and ran
