@@ -93,12 +93,15 @@ PicoShelf (a separate repository). (The first, rule-based formant synthesizer an
 ## javascript-build
 
 This is a [javascript-build](https://github.com/craigahobbs/javascript-build#readme) package. Read the javascript-build
-skill before running tests, lint, coverage, or changing the Makefile:
+skill before running tests, lint, or coverage, changing the Makefile, adding or upgrading a dependency, optimizing or
+simplifying code, or preparing a release:
 [`../javascript-build/SKILL.md`](../javascript-build/SKILL.md) if that file exists, otherwise
 [https://raw.githubusercontent.com/craigahobbs/javascript-build/main/SKILL.md](https://raw.githubusercontent.com/craigahobbs/javascript-build/main/SKILL.md).
 
 Local Makefile overrides:
 
+- `GHPAGES_SRC` - `build/site/` (`make site`: the API documentation, the paper at `/paper/`, and make train's pinned
+  book texts at `/books/`)
 - `LINT_ARGS` - also `tools/` (not the generated `lib/models/`)
 
 - `commit` - also runs the training package's gate (`commit-train`: `make -C train commit`, after `make parity`); `make
@@ -137,7 +140,8 @@ recipe. Follow it when asked to improve, retrain, or judge the voice.
 ## python-build (train/)
 
 The training package, `train/`, is a [python-build](https://github.com/craigahobbs/python-build#readme) package. Read
-the python-build skill before running its tests, lint, or coverage, or changing `train/Makefile`:
+the python-build skill before running its tests, lint, or coverage, changing `train/Makefile`, adding or upgrading a
+dependency, optimizing or simplifying code, or preparing a release:
 [`../python-build/SKILL.md`](../python-build/SKILL.md) if that file exists, otherwise
 [https://raw.githubusercontent.com/craigahobbs/python-build/main/SKILL.md](https://raw.githubusercontent.com/craigahobbs/python-build/main/SKILL.md).
 `train/Makefile` copies python-build's files from `../../python-build` when it exists (`PYTHON_BUILD_DIR`).
@@ -166,6 +170,15 @@ the python-build skill before running its tests, lint, or coverage, or changing 
   `train/requirements.txt` pins them (`tests/test_package.py` checks); `make train` uses `build/venv-train` and
   `PYTHONPATH=train/src`.
 
+## Responsible Maintenance
+
+This project follows [Responsible Maintenance](https://craigahobbs.github.io/responsible-maintenance/): 100% unit test
+coverage, minimal total dependencies, pedantic static analysis, and no unused code. The javascript-build and
+python-build skills say how each is carried out here. After a meaningful code change, run their profile-guided
+optimization loop and then their simplification loop - the project's own procedures take precedence here
+("Conventions": a refactor leaves the audio bit-identical and the trainer exact, and a speed change is judged without a
+JIT, by `tools/perf/speed.js`).
+
 ## Conventions
 
 - Code style: 4-space indent, single-quoted strings, single-quoted object keys, a short comment above each function and
@@ -186,7 +199,7 @@ the python-build skill before running its tests, lint, or coverage, or changing 
   recipe, no worse than the shipped voice in any), not a recipe's judge. The source is the target: a voice is measured against its source's clips, never
   against other speech.
 - Refactors must leave the audio bit-identical - compare a hash of the package's audio (`lib/synthesis.js`
-  `sentenceBlocks` over `tools/panel-texts.json`, both voices, and `synthesize` over multi-paragraph texts) before and
+  `sentenceBlocks` over `tools/panel-texts.json`, every voice, and `synthesize` over multi-paragraph texts) before and
   after - and the trainer exact (`picovox_train/stepcheck.py` before and after). The generated models must still
   reproduce byte for byte from their checkpoints (`picovox_train.export` + `picovox_train.package`;
   `picovox_train.context export` for the G2P).

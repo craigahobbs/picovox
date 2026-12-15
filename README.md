@@ -2,6 +2,7 @@
 
 [![npm](https://img.shields.io/npm/v/picovox)](https://www.npmjs.com/package/picovox)
 [![GitHub](https://img.shields.io/github/license/craigahobbs/picovox)](https://github.com/craigahobbs/picovox/blob/main/LICENSE)
+[![Responsible Maintenance](https://craigahobbs.github.io/responsible-maintenance/badge.svg)](https://craigahobbs.github.io/responsible-maintenance/)
 
 **PicoVox - realistic speech synthesis in pure JavaScript, about a megabyte.**
 
@@ -278,8 +279,8 @@ book (Project Gutenberg and Standard Ebooks), read aloud by PicoVox in the brows
 ## Development
 
 This repository is the package (`lib/`, `test/`) and the training pipeline that makes its models (`train/`,
-`tools/`, the paper in `paper/`). The package is developed with
-[javascript-build](https://github.com/craigahobbs/javascript-build#readme), and the training's Python code with
+`tools/`, the paper in `paper/`). The package is developed using
+[javascript-build](https://github.com/craigahobbs/javascript-build#readme), and the training's Python code using
 [python-build](https://github.com/craigahobbs/python-build#readme):
 
 ```sh
