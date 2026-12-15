@@ -2027,7 +2027,7 @@ pattern, not the spread.
 The model loses its style table and its blends. Each voice key is one row of a twelve-row speaker table, `male` (row 0)
 the default; the teacher has 931,619 parameters and the distilled student 282,627 (305,035 before, with 328 speaker rows
 and a style table). The voices are the TTS voices as the model learned them, with no pitch, tract, or rate adjustments
-of their own - only the -5 dB source shelf every voice has had since 1.6.6.
+of their own - only the -5 dB source shelf every voice has had since 1.6.6 (removed in Section 13.12).
 
 Without CREMA-D the four emotions became transforms, as angry already was. Their transforms are the former emotion
 embeddings' measured effects on the parameter frames - the mean change in pitch, pitch range, pulse, frication, level,
@@ -2345,8 +2345,91 @@ processor was 94% busy through the voice's stages and 99% through the alignment,
 thermal pressure was heavy for 18% of the first run and 40% of the second, whose stage A's steps were the faster (0.158
 s against 0.174).
 
+### 13.12 The voice against its source, in plain measures
+
+A listener of audiobooks read by the 2.0.10 voices reported them muffled on one speaker system, tinny on headphones,
+and under a light fuzz "that surges with the voice" on all. The gate's two measures are recognizers, built to ignore
+what a spectrum's balance and a little noise do to speech, and one listener's ear is one listener's. So each voice was
+measured against its source's clips of the same texts in units a listener would name (`picovox_train.quality`'s plain
+measures, over the gap's 40 clips a voice): *presence* - the long-term spectrum from 1.6 to 4 kHz, the voice's less the
+source's; *steady* - how alike one pitch period is to the next above 1 kHz, as a harmonics-to-noise ratio, less the
+source's; and the pitch's *spread* and the speech's *duration* over the source's. Two takes of the source differ by
+about 0.3 dB of a band and 0.1 to 0.4 dB of steadiness. The source is the only reference: no other speech is measured.
+
+**Muffled** was the -5 dB source shelf every voice had worn since 1.6.6 (Section 13.4): with it all twelve voices were
+2 to 3.5 dB under their source from 1.6 to 4 kHz, and without it within about 1 dB (the mean -0.5 dB), the gap smaller
+in 12 of 12. The shelf is removed - a voice is its speaker as the network speaks it.
+
+**Flat and fast.** The voices' pitch was 80% as spread as their source's (69 to 89% by voice) and their speech 2 to 3%
+shorter. Both are the losses' minima: the L1 loss on log F0 is least at the median contour, which is flatter than any
+one reading, and the MSE of log durations at the geometric mean, which is shorter than the mean. The recipe adds a loss
+on each clip's pitch spread (the standard deviation of the voiced frames' log F0, the network's against the
+recording's, weight 2) and replaces the durations' loss with the gamma deviance, least at the mean:
+
+| (the gate's 40 clips a voice) | Pitch spread | Duration | Balance | fd L12 | WER |
+| --- | --- | --- | --- | --- | --- |
+| The recipe before (two seeds) | 80%, 80% | 98%, 97% | 0.77, 0.74 dB | 2,019, 2,034 | 1.18%, 1.18% |
+| With both (the same seeds) | 93%, 93% | 100%, 100% | 0.58, 0.59 dB | 2,002, 2,016 | 1.11%, 1.28% |
+
+Every voice's pitch is wider, both seeds (12 of 12), and the spectrum's balance improves with it: the bands between
+the women's first harmonics, 3 to 5 dB weak before, fill as the pitch moves.
+
+**The fuzz** is voiced sound that differs from one pitch period to the next: the voices measured 1.6 dB less steady
+than their source, in 12 of 12. The network made it two ways. The decoder's head spoke two 5 ms parameter frames per
+10 ms frame (Section 5.2) and had learned to alternate them - in a steady vowel F3 and F4 jumped 100 to 200 Hz and B4
+doubled, every other frame: a 100 Hz flutter of the spectrum, in every release since 1.6.8. And noise - aspiration and
+frication - sat under the voiced sonorants' harmonics. Either alone can be closed in training, and the fuzz moves to
+the other: a head that speaks one frame per decoder frame, the frame between interpolated, raised the aspiration
+4.5 dB; caps on the sonorants' noise left the flutter. A render-time filter of the flutter failed the gap measure
+outright (+5 to 8%): the network leans on the flutter for about half of its spectrum's shape.
+
+| (seed 1 unless two are given) | Steady | fd L12 | WER | Pitch spread |
+| --- | --- | --- | --- | --- |
+| The recipe with the prosody losses (two seeds) | -1.77, -1.86 dB | 2,002, 2,016 | 1.11%, 1.28% | 93%, 93% |
+| The interpolating head alone (without the prosody losses) | -1.00 dB | 2,097 | 1.06% | 79% |
+| The noise caps alone (without the prosody losses) | -1.36 dB | 2,090 | 1.36% | 80% |
+| A penalty on the frames' second differences, and the caps | -0.90 dB | 2,165 | 1.18% | 92% |
+| **The interpolating head and the caps (two seeds)** | **-0.89, -0.78 dB** | **2,086, 2,112** | **0.81%, 1.16%** | **90%, 91%** |
+
+The caps penalize, in the sonorants' voiced frames, aspiration above 46 dB under the voicing and frication above 58.
+Together with the head they close about half of the steadiness gap, both seeds (steadier in 9 and 11 of 12 voices),
+the words as well recognized - and the gap measure is 4.2 and 4.8% farther, three times its seeds' spread.
+
+**Two measures disagreeing.** Until here the gap decided between recipes (Section 13.9). Here it and a direct measure
+of the sound point opposite ways, and one listener's ear is no arbiter, so the disagreement itself was taken apart.
+First, the recognizer rewards the alternation: the shipped voices' sound with only the alternation cancelled (the two
+alternating spectra's renderings averaged) is 3% farther, though the source does not alternate - consecutive pitch
+periods of the source are more alike than the voices' in every band from 300 Hz to 8 kHz, and a voice with the head
+and the caps has periods as alike as the source's (0.79 against 0.80 from 1 to 2 kHz, where the recipe before measured
+0.68), with the source's own peakedness within the period, not a buzz. Second, the trade was calibrated on the source: voice-shaped noise added
+above 1 kHz to the source's own clips, at levels 3 dB apart, costs steadiness and fd L12 together (0.76 dB and 164
+points at one level, 1.32 dB and 273 at the next, 2.13 dB and 470 at the third - about 200 points per dB). On that
+scale the voices' fuzz falls by about 4.5 dB of noise level, and the 90 points paid are what a third of a dB of
+steadiness costs the source. An alternation every 5 ms also puts energy 100 Hz either side of every harmonic - sound
+that is not harmonic with the voice and rises and falls with it, at a modulation rate heard as roughness: the fuzz
+"that surges with the voice". So the direct measure outranks the recognizer's distance here, and the recipe takes the
+trade. The rule this leaves: every measure against the source decides, none alone; where two disagree, show what the
+disagreement is made of, and calibrate it on the source's own clips.
+
+`make train` of the recipe (seed 1): WER 0.96%, the gap 2,104, presence -0.5 dB, steady -0.9 dB, pitch spread 91%, the
+speech as long as the source's - against the shipped voices' 1.41%, 2,059, -0.5 dB, -1.6 dB, 80%, and 97% on the same
+speech. The gap is 2.2% above the shipped voices', over the gate's 2%: the voice was installed as this section's
+decision, not by the gate. And the gate changed, for what it is - a retraining's check, the same recipe trained again
+and no worse - to hold the plain measures too: a trained voice fails if its presence, steadiness, pitch spread, or
+duration is farther from the source's own than the shipped voice's by more than a tolerance (0.3 dB, 0.3 dB, 5%, 2% -
+about twice what two seeds differ by). Before, a muffled or fuzzier voice passed it. The network is 280,547 parameters
+(the head half as wide) in 418 KB.
+
+A per-clip fit of the synthesizer's parameters under the same constraints (Section 13.6's method, with a penalty on
+the frames' second differences and no noise in the sonorants) reaches steadiness -0.75 dB at a gap of 990, where the
+network measures 2,123 on those clips and the unconstrained fit 739: the synthesizer has steadier and closer voices
+than the network has learned, and what the network cannot yet predict from the text is the rest of the gap.
+
 ## 14. Limitations and future work
 
+- **The voices' measures can disagree.** The steadier voices of Section 13.12 are closer to their source by every direct
+  measure of the sound and farther in the recognizer's features; the calibration that settled it is on the source's
+  own clips, not on listeners. The voices remain 0.9 dB less steady than their source, and 9% flatter in pitch.
 - One human listener has rated the voices; the human results are indicative only. The shipped voices' listening is
   blind A/B against the voices they replace (fifteen trials for 2.0), not an absolute rating.
 - **The training speech is one TTS model's.** The voices can be no better than Phonon's, and its reading errors and

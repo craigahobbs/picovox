@@ -194,16 +194,13 @@ test('streamFrames', () => {
 });
 
 
-test('speakFrames, interpolate', () => {
-    // A model whose head speaks one frame a decoder frame (config.interpolate - here the package's model, its head's first
-    // frame): the frame after each is halfway to the next (in the parameters' scales - a log parameter's, the geometric
-    // mean), and a sentence's last frames are its last decoder frame's
-    const model = {...multi, 'config': {...multi.config, 'interpolate': true}};
+test('speakFrames, the head\'s frames', () => {
+    // The package's head speaks one frame a decoder frame (config.interpolate): the frame after each is halfway to the
+    // next (in the parameters' scales - a log parameter's, the geometric mean), and a sentence's last frames are its last
+    // decoder frame's
+    assert.equal(multi.config.interpolate, true);
     const text = 'It was the best of times, it was the worst of times. It was the age of wisdom.';
-    const {frames, sentences: spoken} = speakFrames(model, text, {'speaker': 0});
-    const whole = speakFrames(multi, text, {'speaker': 0});
-    assert.equal(frames.length, whole.frames.length);
-    assert.deepEqual(spoken, whole.sentences);
+    const {frames, sentences: spoken} = speakFrames(multi, text, {'speaker': 0});
     const isLog = PARAMETERS.map(({scale}) => scale === 'log');
     const fixed = new Set([NAMES.indexOf('jitter'), NAMES.indexOf('shimmer')]);
     const close = (value, expected) => Math.abs(value - expected) <= 1e-9 * Math.max(1, Math.abs(expected));
@@ -215,12 +212,10 @@ test('speakFrames, interpolate', () => {
             const frame = frames[start + index];
             const next = frames[start + Math.min(index + 2, count - 2)];
             const halfway = Array.from(frame, (value, ix) => (isLog[ix] ? Math.sqrt(value * next[ix]) : 0.5 * (value + next[ix])));
-            assert.deepEqual(Array.from(frame), Array.from(whole.frames[start + index]));
             const between = Array.from(frames[start + index + 1]);
             assert(between.every((value, ix) => fixed.has(ix) || close(value, halfway[ix])), `frame ${index + 1}`);
         }
-        // (the frames differ - the model's own second frames aren't halfway)
-        assert.notDeepEqual(Array.from(frames[start + 1]), Array.from(whole.frames[start + 1]));
+        assert.notDeepEqual(Array.from(frames[start + 1]), Array.from(frames[start]));
         assert.deepEqual(Array.from(frames[start + count - 1]), Array.from(frames[start + count - 2]));
         start += count;
     }
@@ -229,7 +224,34 @@ test('speakFrames, interpolate', () => {
     assert.deepEqual(Array.from(frames[start]), Array.from(frames[start - 1]));
 
     // The chunks are the same frames, wherever a chunk ends
-    assert.deepEqual(plain([...streamFrames(model, text, {'speaker': 0}).chunks].flat()), plain(frames));
+    assert.deepEqual(plain([...streamFrames(multi, text, {'speaker': 0}).chunks].flat()), plain(frames));
+
+    // A head of two frames a decoder frame (an exported model without config.interpolate - the voices through 2.0.10) -
+    // here the package's head twice, its second frame's pitch higher: each decoder frame's first frame is the package's,
+    // and its second the same but its pitch
+    const {'data': weight, 'shape': [count, width]} = multi.tensors['head.weight'];
+    const bias = multi.tensors['head.bias'].data;
+    const twice = (data) => data.constructor.from([...data, ...data]);
+    const pitch = NAMES.indexOf('f0');
+    const biasTwice = twice(bias);
+    biasTwice[count + pitch] += 0.5;
+    const config = {...multi.config};
+    delete config.interpolate;
+    const model = {...multi, config, 'tensors': {
+        ...multi.tensors,
+        'head.weight': {'data': twice(weight), 'shape': [2 * count, width]},
+        'head.bias': {'data': biasTwice, 'shape': [2 * count]}
+    }};
+    const two = speakFrames(model, text, {'speaker': 0});
+    assert.equal(two.frames.length, frames.length);
+    for (let index = 0; index + 1 < frames.length; index += 2) {
+        const first = Array.from(two.frames[index]);
+        const second = Array.from(two.frames[index + 1]);
+        assert.deepEqual(first, Array.from(frames[index]));
+        assert(second[pitch] > first[pitch]);
+        assert.deepEqual(second.toSpliced(pitch, 1), first.toSpliced(pitch, 1));
+    }
+    assert.deepEqual(plain([...streamFrames(model, text, {'speaker': 0}).chunks].flat()), plain(two.frames));
 });
 
 

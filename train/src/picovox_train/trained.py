@@ -106,7 +106,8 @@ def voice_lines(train_dir, path):
                 lines.append(f'against the source: {voice["plain"]} (shipped: {shipped["plain"]})')
             tolerance = summary['tolerance']
             lines.append(f'the gate: {"passed" if summary["passed"] else "FAILED"} (WER at most {tolerance["wer"]} points '
-                         f'above the shipped model\'s, the gap at most {100 * tolerance["gap"]:g}% above)')
+                         f'above the shipped model\'s, the gap at most {100 * tolerance["gap"]:g}% above, and no plain measure '
+                         'farther from the source by more than its tolerance)')
     return lines
 
 

@@ -227,21 +227,32 @@ def evaluate(args):
     return 0
 
 
-# A result's summary row (plain - the gap's plain measures in a line, quality.plain_line's)
+# The gate's plain measures (quality.py's, of the gap's clips) - each one's value of the source itself, and its unit in
+# the gate's line: a voice's distance from its source in a measure is its value's distance from the source's
+PLAIN_SOURCE = {'presence': 0.0, 'steady': 0.0, 'pitchSpread': 1.0, 'duration': 1.0}
+PLAIN_UNITS = {'presence': ' dB', 'steady': ' dB', 'pitchSpread': '', 'duration': ''}
+
+
+# A result's summary row (plain - the gap's plain measures in a line, quality.plain_line's; and the gate's, each)
 def summary_row(result):
     measures = result['panel']
     return {'name': result['name'], 'parameters': result['parameters'], 'moduleBytes': result['size']['moduleBytes'],
             'moduleGzipBytes': result['size']['moduleGzipBytes'], 'wer': measures['wer'], 'gap': measures['gap'],
-            'plain': measures['plain'], 'realTimeTotal': result['panelSpeed']['realTimeTotal']}
+            'plain': measures['plain'], **{name: result['gap'].get(name) for name in PLAIN_SOURCE},
+            'realTimeTotal': result['panelSpeed']['realTimeTotal']}
 
 
 # The gate subcommand - an evaluated model within the recipe's tolerance of another (EVAL_DIR/summary.json): its word
-# error rate at most tolerance wer points above the basis's, and its gap at most the tolerance's share above; the exit
-# status 1 if not
+# error rate at most tolerance wer points above the basis's, its gap at most the tolerance's share above, and each plain
+# measure (PLAIN_SOURCE - what the gap's recognizer ignores) at most its tolerance farther from the source than the
+# basis's (a measure either lacks isn't judged); the exit status 1 if not
 def gate(args):
     tolerance = load_config(args.config)['tolerance']
     voice, basis = summary_row(load_result(args.model)), summary_row(load_result(args.against))
     voice['within'] = {'wer': voice['wer'] <= basis['wer'] + tolerance['wer'], 'gap': voice['gap'] <= basis['gap'] * (1 + tolerance['gap'])}
+    for name, source in PLAIN_SOURCE.items():
+        if voice[name] is not None and basis[name] is not None:
+            voice['within'][name] = abs(voice[name] - source) <= abs(basis[name] - source) + tolerance[name]
     passed = all(voice['within'].values())
     summary = {'name': args.model, 'against': args.against, 'tolerance': tolerance, 'rows': [voice, basis], 'passed': passed}
     with open(os.path.join(EVAL_DIR, 'summary.json'), 'w', encoding='utf-8') as file:
@@ -252,7 +263,8 @@ def gate(args):
     failed = [key for key, within in voice['within'].items() if not within]
     log_line(f'gate: {args.model} {"passed" if passed else "FAILED (" + ", ".join(failed) + ")"} - WER {voice["wer"]:.2f}% '
              f'({args.against} {basis["wer"]:.2f}%), gap {voice["gap"]:.0f} ({args.against} {basis["gap"]:.0f}, '
-             f'{100 * (voice["gap"] / basis["gap"] - 1):+.1f}%) (tolerance: WER +{tolerance["wer"]}, gap +{100 * tolerance["gap"]:g}%)')
+             f'{100 * (voice["gap"] / basis["gap"] - 1):+.1f}%) (tolerance: WER +{tolerance["wer"]}, gap +{100 * tolerance["gap"]:g}%, ' +
+             ', '.join(f'{name} {tolerance[name]:g}{unit}' for name, unit in PLAIN_UNITS.items()) + ' from the source)')
     return 0 if passed else 1
 
 

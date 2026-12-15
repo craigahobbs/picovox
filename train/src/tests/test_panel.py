@@ -135,7 +135,8 @@ class TestPanelScore(unittest.TestCase):
 
 
 # The evaluation's recipe - a tiny panel section, and the training speech's voices (their keys the panel's speakers)
-PANEL = {'rate': 16000, 'gap': {'perVoice': 3}, 'tolerance': {'wer': 1.0, 'gap': 0.02}}
+PANEL = {'rate': 16000, 'gap': {'perVoice': 3},
+         'tolerance': {'wer': 1.0, 'gap': 0.02, 'presence': 0.3, 'steady': 0.3, 'pitchSpread': 0.05, 'duration': 0.02}}
 VOICES = {'female': {'voice': 'Harper', 'sex': 'female'}, 'male': {'voice': 'Trevor', 'sex': 'male'}}
 SETTINGS = {**PANEL, 'speakers': ['female', 'male']}
 
@@ -308,17 +309,19 @@ class TestEvaluation(unittest.TestCase):
             self.assertIn(measured, output)
         self.assertEqual(calls, [('baseline', 'lib/models/voiceModel.js', 6, 8), ('voice', self.checkpoint, 3, 2)])
 
-    def write_result(self, name, wer, gap):
+    def write_result(self, name, wer, gap, **plain):
         os.makedirs(os.path.join(panel.EVAL_DIR, name), exist_ok=True)
+        measures = {'presence': -0.5, 'steady': -1.5, 'pitchSpread': 0.8, 'duration': 0.97, **plain}
         with open(os.path.join(panel.EVAL_DIR, name, 'result.json'), 'w', encoding='utf-8') as file:
             json.dump({'name': name, 'parameters': 100, 'size': {'moduleBytes': 200, 'moduleGzipBytes': 150},
                        'panel': {'wer': wer, 'gap': gap, 'plain': 'presence -0.5 dB, steady -1.5 dB, pitch spread 80%'},
-                       'panelSpeed': {'realTimeTotal': 30.0}}, file)
+                       'gap': {'fdL12': gap, **measures}, 'panelSpeed': {'realTimeTotal': 30.0}}, file)
 
     def test_gate(self):
-        # Within the tolerance - passed (the word error rate a point worse, the gap 2% above)
+        # Within the tolerance - passed (the word error rate a point worse, the gap 2% above, and each plain measure its
+        # tolerance farther from the source, or about - on either side of it)
         self.write_result('baseline', 1.10, 2000.0)
-        self.write_result('voice', 2.10, 2040.0)
+        self.write_result('voice', 2.10, 2040.0, presence=0.8, steady=-1.8, pitchSpread=1.24, duration=0.96)
         status, output = self.run_main('gate', 'voice', '--against', 'baseline')
         self.assertEqual(status, 0)
         with open(os.path.join(panel.EVAL_DIR, 'summary.json'), encoding='utf-8') as file:
@@ -326,13 +329,16 @@ class TestEvaluation(unittest.TestCase):
         self.assertEqual((summary['name'], summary['against'], summary['passed']), ('voice', 'baseline', True))
         self.assertEqual(summary['tolerance'], PANEL['tolerance'])
         voice, basis = summary['rows']
-        self.assertEqual(voice['within'], {'wer': True, 'gap': True})
+        self.assertEqual(voice['within'], {'wer': True, 'gap': True, 'presence': True, 'steady': True, 'pitchSpread': True,
+                                           'duration': True})
+        self.assertEqual((voice['steady'], basis['steady'], basis['pitchSpread']), (-1.8, -1.5, 0.8))
         self.assertEqual((basis['name'], basis['gap'], basis['realTimeTotal']), ('baseline', 2000.0, 30.0))
         self.assertNotIn('within', basis)
         self.assertEqual(basis['plain'], 'presence -0.5 dB, steady -1.5 dB, pitch spread 80%')
         self.assertIn(f'baseline: 100 parameters, 200 bytes (150 gzip), WER 1.10%, gap 2000, {basis["plain"]}, real time 30.0x', output)
         self.assertIn('gate: voice passed - WER 2.10% (baseline 1.10%), gap 2040 (baseline 2000, +2.0%) '
-                      '(tolerance: WER +1.0, gap +2%)', output)
+                      '(tolerance: WER +1.0, gap +2%, presence 0.3 dB, steady 0.3 dB, pitchSpread 0.05, duration 0.02 from the source)',
+                      output)
 
         # Outside it - failed (exit status 1), each failed measure named
         self.write_result('voice', 2.20, 2041.0)
@@ -343,6 +349,21 @@ class TestEvaluation(unittest.TestCase):
         status, output = self.run_main('gate', 'voice', '--against', 'baseline')
         self.assertEqual(status, 1)
         self.assertIn('gate: voice FAILED (gap) - ', output)
+
+        # A plain measure farther from the source than its tolerance allows - failed, whatever the gap; nearer, passed;
+        # and a measure either result lacks isn't judged
+        self.write_result('voice', 1.10, 1900.0, steady=-1.9, pitchSpread=0.7)
+        status, output = self.run_main('gate', 'voice', '--against', 'baseline')
+        self.assertEqual(status, 1)
+        self.assertIn('gate: voice FAILED (steady, pitchSpread) - ', output)
+        self.write_result('voice', 1.10, 2000.0, presence=0.1, steady=-0.2, pitchSpread=1.0, duration=1.0)
+        self.assertEqual(self.run_main('gate', 'voice', '--against', 'baseline')[0], 0)
+        self.write_result('voice', 1.10, 2000.0, steady=None, pitchSpread=0.7)
+        self.write_result('baseline', 1.10, 2000.0, pitchSpread=None)
+        status, output = self.run_main('gate', 'voice', '--against', 'baseline')
+        self.assertEqual(status, 0)
+        with open(os.path.join(panel.EVAL_DIR, 'summary.json'), encoding='utf-8') as file:
+            self.assertEqual(json.load(file)['rows'][0]['within'], {'wer': True, 'gap': True, 'presence': True, 'duration': True})
 
     def test_module_main(self):
         code, stdout, _ = helpers.run_module('picovox_train.panel', ['--help'])

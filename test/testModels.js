@@ -7,7 +7,7 @@ import test from 'node:test';
 
 
 // The trained voice model's parameter count (the speaker and equalizer tables included)
-const PARAMETER_COUNT = 282627;
+const PARAMETER_COUNT = 280547;
 
 
 test('models.voiceModel', () => {

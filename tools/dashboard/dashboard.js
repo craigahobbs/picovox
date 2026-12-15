@@ -1131,7 +1131,9 @@ function gateState(gate, data) {
     }
     const row = (summary.rows || []).find((item) => item.name === summary.name);
     const within = row?.within ? Object.entries(row.within).map(([key, value]) => `${key} ${value ? '✓' : '✕'}`).join(' · ') : '';
-    const tolerance = summary.tolerance ? `tolerance: WER +${summary.tolerance.wer}, gap +${100 * summary.tolerance.gap}%` : '';
+    const plain = ['presence', 'steady', 'pitchSpread', 'duration'].filter((name) => name in (summary.tolerance || {}))
+        .map((name) => `, ${name} ${summary.tolerance[name]}`).join('');
+    const tolerance = summary.tolerance ? `tolerance: WER +${summary.tolerance.wer}, gap +${100 * summary.tolerance.gap}%${plain}` : '';
     return {'status': summary.passed ? 'done' : 'failed', 'label': summary.passed ? 'passed' : 'failed',
         'line': `${within} · ${tolerance}`};
 }

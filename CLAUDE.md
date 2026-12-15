@@ -161,13 +161,17 @@ the python-build skill before running its tests, lint, or coverage, or changing 
   120). The API's exports have JSDoc comments (`make doc`).
 - The package is NN-only at runtime: every word is pronounced by the G2P network - no dictionary, no rules - and it
   imports nothing but its own modules (`test/testIndex.js` checks).
-- Voice changes are judged by measurement: the gap to the source (`picovox_train.quality gap` - fdL12, each voice's
-  distance from its TTS source clips in the pinned recognizer's layer 12; the paper's Section 13.9 chose it) decides,
-  Whisper's word error rate (`picovox_train.panel eval`) is the guardrail, the plain measures against the source say
+- Voice changes are judged by measurement, every measure against the source: the gap (`picovox_train.quality gap` -
+  fdL12, each voice's distance from its TTS source clips in the pinned recognizer's layer 12; the paper's Section 13.9
+  chose it), Whisper's word error rate (`picovox_train.panel eval` - the guardrail), and the plain measures, which say
   what a recognizer ignores (`picovox_train.quality`'s - presence: the spectrum from 1.6 to 4 kHz, dB; steady: how
-  alike one pitch period is to the next above 1 kHz, dB; pitch spread - each the source's when 0 dB or 100%), and blind
-  A/B listening in the voice lab (`tools/voicelab/` - forced choices, with repeats) is the human check; compare
-  averages over several seeds. The source is the target: a voice is measured against its source's clips, never
+  alike one pitch period is to the next above 1 kHz, dB; pitch spread; duration - each the source's when 0 dB or 100%);
+  blind A/B listening in the voice lab (`tools/voicelab/` - forced choices, with repeats) is the human check; compare
+  averages over several seeds. No measure decides alone: where they disagree, find what the disagreement is made of
+  and calibrate it on the source's own clips (a known change made to them, measured by both) - a direct measure of
+  the sound outranks the recognizer's distance once the cause is shown (the paper's Section 13.12: the recognizer
+  rewards the 5 ms flutter the source doesn't have). make train's gate holds them all - a retraining's check (the same
+  recipe, no worse than the shipped voice in any), not a recipe's judge. The source is the target: a voice is measured against its source's clips, never
   against other speech.
 - Refactors must leave the audio bit-identical - compare a hash of the package's audio (`lib/synthesis.js`
   `sentenceBlocks` over `tools/panel-texts.json`, both voices, and `synthesize` over multi-paragraph texts) before and

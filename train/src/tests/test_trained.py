@@ -91,7 +91,8 @@ class TestTrained(unittest.TestCase):
                       output)
         self.assertIn('    against the source: presence -0.4 dB, steady -0.2 dB, pitch spread 98% (shipped: presence -0.6 dB, '
                       'steady -1.5 dB, pitch spread 79%)\n', output)
-        self.assertIn('    the gate: passed (WER at most 1.0 points above the shipped model\'s, the gap at most 2% above)', output)
+        self.assertIn('    the gate: passed (WER at most 1.0 points above the shipped model\'s, the gap at most 2% above, and no '
+                      'plain measure farther from the source by more than its tolerance)', output)
         self.assertIn('g2pModel.js: identical to ', output)
         self.assertIn('(below its header)', output)
         self.assertIn('Next: the training dashboard', output)
