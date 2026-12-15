@@ -85,7 +85,7 @@ class TestProvenance(unittest.TestCase):
                 file.write('{}')
             scores = os.path.join(directory, 'result.json')
             with open(scores, 'w', encoding='utf-8') as file:
-                json.dump({'panel': {'mos': 3.123456, 'wer': 2.5}}, file)
+                json.dump({'panel': {'wer': 2.5, 'gap': 2051.43216, 'plain': 'presence -0.5 dB, steady -1.5 dB, pitch spread 80%'}}, file)
             recipe = os.path.join(ROOT, 'train', 'data', 'train.json')
             with unittest.mock.patch('subprocess.run', side_effect=run):
                 result = package.provenance(recipe, [data_dir + '/'], scores)
@@ -93,7 +93,7 @@ class TestProvenance(unittest.TestCase):
             'commit': 'abc123', 'dirty': True,
             'recipe': {'path': 'train/data/train.json', 'sha256': package.file_sha256(recipe)},
             'data': {'tts': hashlib.sha256(b'{}').hexdigest()},
-            'scores': {'mos': 3.1235, 'wer': 2.5}
+            'scores': {'wer': 2.5, 'gap': 2051.4322}
         })
         outputs['status'] = ''
         with unittest.mock.patch('subprocess.run', side_effect=run):

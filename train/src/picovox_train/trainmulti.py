@@ -18,8 +18,9 @@ build/nn/data/tts/ (tts.py) - a local TTS model's voices, each speaker's row in 
 compares below each utterance's own band - the rendering and the recording are both low-passed at 0.95 of the
 recording's bandwidth before the losses - and the spectral losses stop at --max-hz (the synthesizer's harmonic taper).
 
-The losses are losses.py's (the multi-resolution STFT and log-mel loss, durations, log F0, formant order, smoothness,
-frication band) plus:
+The losses are losses.py's (the multi-resolution STFT and log-mel loss, durations - --duration-loss: the MSE of logs, or
+the gamma deviance, least at the mean duration - log F0, each clip's pitch spread at --f0-spread-weight, formant order,
+smoothness, frication band) plus:
 
 - the perceptual loss (perceptual.py, --perceptual-weight and --perceptual-crops) - the first crops of each step against
   their recordings in the pinned wav2vec2 phoneme recognizer's features
@@ -504,8 +505,8 @@ def argument_parser():
     parser.add_argument('--warmup', type=int)
     parser.add_argument('--duration-weight', type=float)
     parser.add_argument('--f0-weight', type=float)
-    parser.add_argument('--f0-spread-weight', type=float, default=0.0, help="the pitch spread loss's weight (0, off)")
-    parser.add_argument('--duration-loss', choices=['log', 'mean'], default='log',
+    parser.add_argument('--f0-spread-weight', type=float, help="the pitch spread loss's weight (0, off)")
+    parser.add_argument('--duration-loss', choices=['log', 'mean'],
                         help="the durations' loss - the MSE of logs, or the gamma deviance (least at the mean duration)")
     parser.add_argument('--smooth-weight', type=float)
     parser.add_argument('--perceptual-weight', type=float, help='the perceptual loss\'s weight (perceptual.py - 0, off)')

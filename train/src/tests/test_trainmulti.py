@@ -247,7 +247,7 @@ class TestHelpers(unittest.TestCase):
         self.assertEqual(audio.shape, target.shape)
         self.assertEqual(set(stats), {'b1', 'b2', 'b3', 'ahRel', 'afRel'})
         expected = (losses['spectral'] + losses['durPhone'] + losses['durPause'] + losses['durPaused'] + 2 * losses['f0'] +
-                    losses['order'] + 0.05 * losses['smooth'] + losses['band'] + losses['sonorantAf'] +
+                    2 * losses['f0Spread'] + losses['order'] + 0.05 * losses['smooth'] + losses['band'] + losses['sonorantAf'] +
                     losses['eqSmooth'] + 5 * losses['perceptual'])
         self.assertAlmostEqual(float(losses['total'].detach()), float(expected.detach()), places=4)
         self.assertTrue(all(torch.isfinite(value) for value in losses.values()))
@@ -355,7 +355,8 @@ class TestMain(unittest.TestCase):
         self.assertIn('data: 4 utterances, val 2', DATA.last_log)
 
     def test_prosody_losses(self):
-        # The pitch spread loss in the total at its weight, and the durations' gamma deviance (--duration-loss mean)
+        # The pitch spread loss in the total at its weight, and the durations' gamma deviance (--duration-loss mean) - the
+        # recipe's, against the trainer without them
         with DATA.patched():
             corpus = trainmulti.Corpus('tts', 'train')
         synth = dsynth.DSynth(24000)
@@ -365,7 +366,8 @@ class TestMain(unittest.TestCase):
         def batch_losses(**overrides):
             torch.manual_seed(1)
             model = MultiModel(helpers.tiny_config(), priors=trainmulti.MULTI_PRIORS)
-            settings = trainmulti.default_settings(crop=0.1, perceptual_weight=0.0, **overrides)
+            settings = trainmulti.default_settings(
+                **{'crop': 0.1, 'perceptual_weight': 0.0, 'f0_spread_weight': 0.0, 'duration_loss': 'log', **overrides})
             losses = trainmulti.batch_losses(model, synth, batch, settings, numpy.random.default_rng(1), 5, sonorants)[0]
             return {name: value.detach() for name, value in losses.items()}
         plain = batch_losses()
@@ -378,7 +380,7 @@ class TestMain(unittest.TestCase):
         self.assertEqual(float(mean['f0']), float(plain['f0']))
         settings = trainmulti.argument_parser().parse_args(['--name', 'x', '--f0-spread-weight', '2', '--duration-loss', 'mean'])
         self.assertEqual((settings.f0_spread_weight, settings.duration_loss), (2.0, 'mean'))
-        self.assertEqual((trainmulti.default_settings().f0_spread_weight, trainmulti.default_settings().duration_loss), (0.0, 'log'))
+        self.assertEqual((trainmulti.default_settings().f0_spread_weight, trainmulti.default_settings().duration_loss), (2.0, 'mean'))
 
     def test_perceptual_weight(self):
         # The perceptual loss (perceptual.py - a fake's) on the first --perceptual-crops crops, in the total; loaded once a device; off at 0

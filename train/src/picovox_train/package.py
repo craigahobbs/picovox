@@ -122,7 +122,7 @@ def module_text(manifest, weights):
     ])
 
 
-# The provenance of a packaged model - {commit, dirty, recipe, data, scores}
+# The provenance of a packaged model - {commit, dirty, recipe, data, scores - the panel's numbers (not its line of text)}
 def provenance(recipe=None, data_dirs=(), scores=None):
     git = ['git', '-C', ROOT]
     result = {'commit': subprocess.run(git + ['rev-parse', 'HEAD'], capture_output=True, text=True, check=True).stdout.strip(),
@@ -135,7 +135,7 @@ def provenance(recipe=None, data_dirs=(), scores=None):
                           for directory in data_dirs}
     if scores:
         panel = read_json(scores)['panel']
-        result['scores'] = {key: round(value, 4) for key, value in panel.items()}
+        result['scores'] = {key: round(value, 4) for key, value in panel.items() if not isinstance(value, str)}
     return result
 
 
