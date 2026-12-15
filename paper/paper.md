@@ -10,18 +10,19 @@ rule-based synthesizer, the teacher and its distillation, the human recordings),
 ## Abstract
 
 We build American English text-to-speech that runs entirely on the listener's device - in a web browser or in Node -
-from a package of about a megabyte (1,001 KB as npm's compressed tarball; 1.5 MB unpacked), with no server, no
+from a package of about a megabyte (1,002 KB as npm's compressed tarball; 1.5 MB unpacked), with no server, no
 recorded speech, no WebAssembly, and no runtime dependencies. A neural network of 281K parameters predicts the 32
 interpretable parameters of a classic source-filter synthesizer every 5 ms, trained end to end through a
 differentiable copy of the synthesizer; a rule-based version of the same synthesizer, calibrated against measurements
 of 43 human speakers, had been rated 1-2 out of 5 for naturalness. The network is trained directly on about 50 hours
 of speech that a local text-to-speech model generates at train time in twelve voices - no human recordings, and no
 larger teacher: the distillation the first versions used was matched without it. The source model is the target, and
-each voice is measured against its source's clips of the same texts: a 0.96% Whisper word error rate, a distance in a
+each voice is measured against its source's clips of the same texts: a 0.88% Whisper word error rate, a distance in a
 phoneme recognizer's features, and plain measures a listener would name - the spectrum's presence within 0.5 dB of the
-source's, the pitch 91% as spread, the speech as long, and the voiced sound 0.9 dB less steady. Where the recognizer
+source's, the pitch 95% as spread, the speech as long, and the voiced sound 0.2 dB less steady. Where the recognizer
 and a plain measure disagreed, the disagreement was taken apart and calibrated on the source's own clips, not settled
-by ear. The package synthesizes about 55 times faster than real time in Node, and 2.5 to 3.4 times real time where
+by ear; and what describes a voice's source - how high it speaks, how steady it is - is measured from that source,
+voice by voice, not tuned by hand. The package synthesizes about 55 times faster than real time in Node, and 2.5 to 3.4 times real time where
 JavaScript is interpreted without a JIT (as Safari does on a phone for any page served over plain http). Every word is
 pronounced by a neural grapheme-to-phoneme network of 661K parameters - a 48K-parameter context network of it reads
 heteronyms from their sentence, 95.2% of a 1,279-sentence exam written for their readings - in place of a 3.6 MB
@@ -57,7 +58,8 @@ rebuilds every model from scratch; Section 11, how its time came down from 114 t
 (picovox on npm) and the audiobook player built on it (PicoShelf); and Section 13, the switch from human recordings
 to speech a local TTS model generates at train time - and from there the present method: a better source model would
 replace this one, so the voices are judged only by how closely they emulate their source, the gap measured
-(Section 13.9), trained against (13.10), and taken apart into what a listener hears (13.12).
+(Section 13.9), trained against (13.10), taken apart into what a listener hears (13.12), and its causes found before a
+training is spent on them (13.13).
 
 
 ## 2. System overview
