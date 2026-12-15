@@ -2520,6 +2520,19 @@ depths of a voice differ by at most 2.6 dB, in the same order (the three lowest 
 point - the gate is a retraining's check, the same recipe trained again (Section 13.12), and this is a recipe's
 change, decided by the price. The depths cost the module half a kilobyte and the package one subtraction a frame.
 
+`make train` of the recipe (seed 1 again, and a third network: its losses equal the first training's to seven digits
+at step 50 and part from there - the cause wasn't found - so its weights differ as another seed's do): the depths 1.3
+to 6.0 dB for seven voices and the limit for five, WER 0.88%, the
+gap 2,117, presence -0.5 dB, steady -0.17 dB (the worst voice -1.02), pitch spread 95%, the speech as long as the
+source's - against 2.0.11's 0.96%, 2,104, -0.5 dB, -0.88 dB, and 91% on the same speech, nearer the source's
+steadiness in 11 of 12 voices and its pitch spread in 11 of 12. It passes the gate, and is installed: 280,547
+parameters in 419 KB, the package 1,002 KB.
+
+Adopting it found a fault in `make train` itself. The first run in the shipped voice's training directory trained
+nothing: both stages resumed at their last step, because a checkpoint was known by its arguments and its starting
+weights, and neither had changed - the data had. The data's build now writes its key (the hash of everything it read)
+in its index, a checkpoint records the index it was trained on, and a run on other data starts over.
+
 What this section changes in the method: a number that describes the source - how steady each voice is, how high it
 speaks - is measured from the source, voice by voice, in `make train`, and is never a constant tuned on one source's
 mean. The pitch ceiling was the second kind and the hiss depth is the first; the noise caps' levels and the jitter
@@ -2530,7 +2543,7 @@ mean. The pitch ceiling was the second kind and the hiss depth is the first; the
 - **The voices' measures can disagree.** The steadier voices of Section 13.12 are closer to their source by every direct
   measure of the sound and farther in the recognizer's features; the calibration that settled it is on the source's
   own clips, not on listeners. After Section 13.13 the voices remain 0.2 dB less steady than their source (the three
-  lowest men's 0.5 to 1.0 dB), and 6% flatter in pitch.
+  lowest men's 0.6 to 1.0 dB), and 5% flatter in pitch.
 - One human listener has rated the voices; the human results are indicative only. The shipped voices' listening is
   blind A/B against the voices they replace (fifteen trials for 2.0), not an absolute rating.
 - **The training speech is one TTS model's.** The voices can be no better than Phonon's, and its reading errors and

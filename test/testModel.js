@@ -260,11 +260,14 @@ test('speakFrames, a speaker\'s hiss depth', () => {
     // (manifest.sonorants) and nothing else - a decoder frame's by the depth, the frame between halfway to the next's
     const text = 'She sells sea shells. The zoo is far.';
     const sonorants = multi.manifest.vocab.filter((token) => (/\d$/u).test(token) || ['L', 'M', 'N', 'NG', 'R', 'W', 'Y'].includes(token));
-    const speakers = multi.manifest.speakers.map((speaker) => (speaker.id === 0 ? {...speaker, 'hiss': 6} : speaker));
+    // (the model without its own depths - bare - and with the first speaker's alone)
+    const bareSpeakers = multi.manifest.speakers.map((speaker) => ({...speaker, 'hiss': undefined}));
+    const bare = {...multi, 'manifest': {...multi.manifest, 'speakers': bareSpeakers}};
+    const speakers = bareSpeakers.map((speaker) => (speaker.id === 0 ? {...speaker, 'hiss': 6} : speaker));
     const model = {...multi, 'manifest': {...multi.manifest, sonorants, speakers}};
     const hiss = NAMES.indexOf('af');
     for (const remap of [multi.remap, new Map([[multi.manifest.vocab.indexOf('S'), multi.manifest.vocab.indexOf('IY1')]])]) {
-        const {frames, sentences: spoken} = speakFrames({...multi, remap}, text, {'speaker': 0});
+        const {frames, sentences: spoken} = speakFrames({...bare, remap}, text, {'speaker': 0});
         const quiet = speakFrames({...model, remap}, text, {'speaker': 0});
         assert.deepEqual(quiet.sentences, spoken);
         assert.equal(quiet.frames.length, frames.length);
@@ -292,9 +295,9 @@ test('speakFrames, a speaker\'s hiss depth', () => {
     }
 
     // A speaker without a depth (and a depth of none) speaks as the network does
-    assert.deepEqual(plain(speakFrames(model, text, {'speaker': 1}).frames), plain(speakFrames(multi, text, {'speaker': 1}).frames));
+    assert.deepEqual(plain(speakFrames(model, text, {'speaker': 1}).frames), plain(speakFrames(bare, text, {'speaker': 1}).frames));
     const none = {...model, 'manifest': {...model.manifest, 'speakers': speakers.map((speaker) => ({...speaker, 'hiss': 0}))}};
-    assert.deepEqual(plain(speakFrames(none, text, {'speaker': 0}).frames), plain(speakFrames(multi, text, {'speaker': 0}).frames));
+    assert.deepEqual(plain(speakFrames(none, text, {'speaker': 0}).frames), plain(speakFrames(bare, text, {'speaker': 0}).frames));
 });
 
 

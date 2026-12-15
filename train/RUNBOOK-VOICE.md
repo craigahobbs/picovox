@@ -3,8 +3,9 @@
 Instructions for an agent (Claude in Claude Code) asked to improve, retrain, or judge the voice module
 (`lib/models/voiceModel.js` - the network that speaks the synthesizer's parameters for twelve voices). Read `CLAUDE.md`
 first; this file doesn't repeat it. The pronunciation module has its own runbook (`RUNBOOK.md`). The numbers here were
-measured on 2026-12-15 (an M3 Max, the speech corpus `phonon-58f58601e4e8`, picovox 2.0.11's voice); measure again
-before relying on one that decides something.
+measured on 2026-12-15 (an M3 Max, the speech corpus `phonon-58f58601e4e8`; the voice is that day's training, with
+its pitch ceiling and hiss depths - 2.0.11's measured 0.96%, 2,104, -0.9 dB of steadiness, and 91% of the pitch
+spread); measure again before relying on one that decides something.
 
 ## 1. Rules
 
@@ -34,13 +35,13 @@ Every measure is of the package speaking the gate's held-out clips' texts (40 a 
 source's own clips of them (`picovox_train.quality`, `picovox_train.panel`). `make train-voice` ends with all of them
 (`build/train/eval/voice/result.json`, the report's lines).
 
-| Measure | What it is | The source's own | Two seeds differ by | 2.0.11 |
+| Measure | What it is | The source's own | Two seeds differ by | The voice |
 | --- | --- | --- | --- | --- |
-| gap (fdL12) | The Frechet distance of the clips' frames in the pinned recognizer's layer 12 | A second take of the source: about 1,500 | 1.3% | 2,104 |
-| WER | Whisper's word error rate on the panel's texts - the guardrail | - | 0.2 to 0.4 points | 0.96% |
+| gap (fdL12) | The Frechet distance of the clips' frames in the pinned recognizer's layer 12 | A second take of the source: about 1,500 | 1.3% | 2,117 |
+| WER | Whisper's word error rate on the panel's texts - the guardrail | - | 0.2 to 0.4 points | 0.88% |
 | presence | The long-term spectrum from 1.6 to 4 kHz, dB under or over the source's | 0 (two takes: 0.3 dB a band) | 0.1 dB | -0.5 dB |
-| steady | How alike one pitch period is to the next above 1 kHz, as a harmonics-to-noise ratio, dB - below 0, a fuzz on the voice | 0 (two takes: 0.1 to 0.4 dB) | 0.1 to 0.2 dB | -0.9 dB |
-| pitch spread | The voiced frames' pitch's standard deviation over the source's | 1 | 1 point | 91% |
+| steady | How alike one pitch period is to the next above 1 kHz, as a harmonics-to-noise ratio, dB - below 0, a fuzz on the voice | 0 (two takes: 0.1 to 0.4 dB) | 0.1 to 0.2 dB | -0.2 dB |
+| pitch spread | The voiced frames' pitch's standard deviation over the source's | 1 | 1 point | 95% |
 | duration | The speech's length over the source's | 1 | 1 point | 100% |
 
 No measure decides alone. The gap's recognizer ignores a spectrum's balance and rewards some things the source doesn't
@@ -133,7 +134,13 @@ make -j train-voice TRAIN_DIR=build/exp/NAME-2 TRAIN_VOICE_ARGS='--seed 2 --f0-s
 
 1. Put the settings in `train/data/train.json` (and remove the command-line option if the setting isn't one the
    recipe should carry). `make commit`.
-2. `make -j train-voice` in `build/train` - the recipe's voice, its gate against the shipped voice.
+2. `make -j train-voice` in `build/train` - the recipe's voice, its gate against the shipped voice. A stage's stamp
+   knows the recipe changed, not the code: when the change is to code a stage runs (the data's build, the trainer)
+   and the recipe is as it was, remove the voice's stamps first (`rm build/train/data-tts.done
+   build/train/voice-*.done build/train/package.done`; `make train-clean` removes the G2P's training too). Then read
+   the first lines of each stage's log (`build/train/logs/voice-a.log`): `voice-a: 30000 steps from 0` is a training,
+   `from 15000` is the old checkpoint resumed - a checkpoint is of its arguments, its init checkpoint, and its data's
+   build, and a run of any other starts over by itself.
 3. `make train-check` (the package's tests with the trained voice, the blind A/B's server) and, when the user says
    so, `make train-install-voice`. Then the tests' numbers (`test/testModels.js`), the README's, and the paper's.
 
