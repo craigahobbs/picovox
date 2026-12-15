@@ -3,8 +3,8 @@
 #   picovox_train/wav2vec2.py - and the resampling - picovox_train/wav.py; WAV files are read with the standard library),
 #   and Praat (parselmouth) for the training data's F0, voicing, and formant tracks (the pinned downloads,
 #   picovox_train/corpora.py, need only the standard library)
-torch==2.14.1
-numpy==2.5.4
+torch==2.15.0
+numpy==2.5.5
 praat-parselmouth==0.4.7
 #   Part-of-speech tagging for the heteronym labels (picovox_train/contextlabels.py tag)
 spacy==3.8.16

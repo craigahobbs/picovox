@@ -14,8 +14,8 @@ requires-python = ">=3.12"
 # The training environment's packages that the package imports, pinned as requirements.txt pins them (a unit
 # test checks they match) - the unit tests run with exactly the training's versions
 dependencies = [
-    "numpy == 2.5.4",
-    "torch == 2.14.1"
+    "numpy == 2.5.5",
+    "torch == 2.15.0"
 ]
 
 [project.urls]
