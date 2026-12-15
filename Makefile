@@ -18,7 +18,6 @@ endef
 WGET_CMD = if command -v wget >/dev/null 2>&1; then wget -q -c $(1); else curl -f -Os $(1); fi
 $(eval $(call WGET, https://craigahobbs.github.io/javascript-build/Makefile.base))
 $(eval $(call WGET, https://craigahobbs.github.io/javascript-build/jsdoc.json))
-$(eval $(call WGET, https://craigahobbs.github.io/javascript-build/eslint.config.js))
 
 
 # Include javascript-build
@@ -38,7 +37,7 @@ _gh-pages: site
 
 
 # The development tools are linted too; the generated model modules (lib/models/) aren't
-ESLINT_ARGS := $(ESLINT_ARGS) tools/ --ignore-pattern 'lib/models/**'
+LINT_ARGS := $(LINT_ARGS) tools/ --ignore-pattern 'lib/models/**'
 
 
 # The voice lab (tools/voicelab/) staged with the package's lib/ in build/voicelab/ - published as an artifact (Claude's
@@ -400,7 +399,7 @@ $(TRAIN_DIR)/samples-voice-b.done: $(TRAIN_DIR)/voice-eval.done
 
 
 clean:
-	rm -rf Makefile.base jsdoc.json eslint.config.js
+	rm -rf Makefile.base jsdoc.json
 	$(MAKE) -C train clean
 
 

@@ -10,7 +10,7 @@
 //
 // It prints one JSON line - the tensors and frames compared, and the load times.
 
-/* eslint-disable no-console */
+/* simple-lint-disable no-console */
 
 import {Worker, isMainThread, parentPort, workerData} from 'node:worker_threads';
 import {createHash} from 'node:crypto';
@@ -65,7 +65,7 @@ async function main() {
     const startLoad = performance.now();
     const packaged = await loadPackagedModel(voice);
     const loadSeconds = (performance.now() - startLoad) / 1000;
-    // eslint-disable-next-line require-atomic-updates
+    // simple-lint-disable-next-line require-atomic-updates
     process.getBuiltinModule = getBuiltinModule;
     // (the frames' words pronounced by the G2P network, as the package pronounces)
     const {setPronouncer} = await import('../lib/lexicon.js');
