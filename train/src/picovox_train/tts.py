@@ -715,13 +715,14 @@ def build_command(args):
         return build_data(args, settings, directory, args.out)
     with open(os.path.join(directory, 'build.lock'), 'a', encoding='utf-8') as lock:
         filelock.lock(lock)
-        cached = os.path.join(directory, f'build-{build_key(settings, directory, args.recipe)}')
+        key = build_key(settings, directory, args.recipe)
+        cached = os.path.join(directory, f'build-{key}')
         # (index.json, written last, marks a finished build)
         if os.path.exists(os.path.join(cached, 'index.json')):
             log(f'tts build: {cached} is current')
         else:
             shutil.rmtree(cached, ignore_errors=True)
-            build_data(args, settings, directory, cached)
+            build_data(args, settings, directory, cached, key)
             for name in os.listdir(directory):
                 if name.startswith('build-') and name != os.path.basename(cached):
                     shutil.rmtree(os.path.join(directory, name))
@@ -729,8 +730,9 @@ def build_command(args):
     return 0
 
 
-# Build the voices' training data into out
-def build_data(args, settings, directory, out):
+# Build the voices' training data into out - build, the build's key (build_key - in the index: a training's checkpoints
+# are of the data they were trained on, trainmulti.py's resume)
+def build_data(args, settings, directory, out, build=None):
     import multiprocessing  # pylint: disable=import-outside-toplevel
     import numpy as np  # pylint: disable=import-outside-toplevel
     from . import align, ctc, data, readings  # pylint: disable=import-outside-toplevel
@@ -833,7 +835,7 @@ def build_data(args, settings, directory, out):
         'sampleRate': data.SAMPLE_RATE, 'hop': data.HOP, 'frameRate': data.SAMPLE_RATE / data.HOP, 'channels': data.CHANNELS,
         'channelNotes': data.CHANNEL_NOTES, 'vocab': vocabulary(), 'maxEdgeSilence': data.MAX_EDGE_SILENCE,
         'alignment': {'method': f'CTC forced alignment with {ctc.CTC_REPO} (picovox_train/ctc.py)', 'aligner': aligner_key()},
-        'checks': settings['checks'], 'speakers': speakers, 'utterances': entries
+        'checks': settings['checks'], **({'build': build} if build else {}), 'speakers': speakers, 'utterances': entries
     }
     with open(os.path.join(out, 'index.json'), 'w', encoding='utf-8') as file:
         json.dump(index, file, indent=1)

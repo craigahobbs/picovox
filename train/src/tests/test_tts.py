@@ -728,6 +728,8 @@ class TestBuild(unittest.TestCase):
         self.assertEqual(index['vocab'], frontend.vocabulary())
         self.assertEqual(index['alignment']['aligner'], tts.aligner_key())
         self.assertEqual(index['checks'], settings['checks'])
+        # (the build's key - the cached build's directory's)
+        self.assertEqual(f'build-{index["build"]}', os.path.basename(cached))
         self.assertIn(f'Built {cached}: 6 clips (2 included), ', stdout)
         self.assertIn('tts build: 7 clips to build\n', stderr)
         self.assertIn('  male (Trevor): F0 ', stdout)
@@ -841,6 +843,8 @@ class TestBuild(unittest.TestCase):
             index = data.CorpusData(os.path.join(out, 'data')).index
         # The sample spread over the voices - 3 // 2 voices, one of each: the first male and the first female clip
         self.assertEqual([entry['sentence'] for entry in index['utterances']], [clips[0]['id'], clips[1]['id']])
+        # (a sample isn't a cached build - no key)
+        self.assertNotIn('build', index)
 
     def test_build_stale_alignment(self):
         # The stamp not current (the readings measured since the alignment) - the clips' phones checked: unchanged (the

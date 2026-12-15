@@ -502,6 +502,25 @@ class TestMain(unittest.TestCase):
         self.assertEqual(DATA.train('resume-init', '--init', first, '--resume'), 0)
         self.assertIn('is of other settings (the init checkpoint) - training from the start', DATA.last_log)
 
+        # ... and so does a run on other training data (its index's - a build of other inputs has another key)
+        index_path = os.path.join(DATA.data_dir, 'tts', 'index.json')
+        with open(index_path, encoding='utf-8') as file:
+            index_text = file.read()
+        self.addCleanup(self.write_text, index_path, index_text)
+        self.assertEqual(DATA.train('resume-data', '--stop', '1', '--resume'), 0)
+        self.assertEqual(DATA.train('resume-data', '--stop', '2', '--resume'), 0)
+        self.assertIn('resume-data: 3 steps from 1', DATA.last_log)
+        self.write_text(index_path, json.dumps({**json.loads(index_text), 'build': '0123456789ab'}))
+        self.assertEqual(DATA.train('resume-data', '--resume'), 0)
+        self.assertIn('is of other settings (the training data) - training from the start', DATA.last_log)
+        self.assertIn('resume-data: 3 steps from 0', DATA.last_log)
+
+    # Write a text file
+    @staticmethod
+    def write_text(path, text):
+        with open(path, 'w', encoding='utf-8') as file:
+            file.write(text)
+
     def test_validation_schedule(self):
         # Validated only from --val-from (and at the end) - the last checkpoint carries its validation; no best checkpoint
         scores = iter([2.0, 3.0])

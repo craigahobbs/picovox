@@ -564,9 +564,11 @@ def default_settings(**overrides):
 
 
 # The run's checkpoint to resume (--resume) - its last.pt, when it was saved with these arguments (but --stop: a stopped
-# run continues) from the same --init checkpoint (its SHA-256); a run of other arguments or another start (the recipe
-# changed, or the stage before it retrained) starts over - its checkpoints and log removed. None - train from the start.
-def resume_state(directory, args, init_digest, device):
+# run continues) from the same --init checkpoint (its SHA-256) on the same training data (its index's SHA-256 - the
+# index has its build's key); a run of other arguments, another start, or other data (the recipe changed, the stage
+# before it retrained, or the data was built again from other inputs) starts over - its checkpoints and log removed.
+# None - train from the start.
+def resume_state(directory, args, init_digest, data_digest, device):
     path = os.path.join(directory, 'last.pt')
     if not args.resume or not os.path.exists(path):
         return None
@@ -576,6 +578,8 @@ def resume_state(directory, args, init_digest, device):
     changed = sorted(key for key in saved.keys() | current.keys() if saved.get(key) != current.get(key))
     if state.get('initDigest') != init_digest:
         changed.append('the init checkpoint')
+    if state.get('dataDigest') != data_digest:
+        changed.append('the training data')
     if not changed:
         return state
     print(f'resume: {path} is of other settings ({", ".join(changed)}) - training from the start', file=sys.stderr, flush=True)
@@ -604,6 +608,7 @@ def main(argv=None):
     start = time.time()
     corpus = Corpus('tts', 'train')
     val_corpus = Corpus('tts', 'val', max_items=args.val_count)
+    data_digest = file_sha256(os.path.join(corpus.data.directory, 'index.json'))
     speakers = corpus.data.index['speakers']
     speaker_keys = [None] * (1 + max(settings['index'] for settings in speakers.values()))
     for key, settings in speakers.items():
@@ -637,7 +642,7 @@ def main(argv=None):
     scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, learning_rate)
 
     step = 0
-    state = resume_state(directory, args, init_digest, device)
+    state = resume_state(directory, args, init_digest, data_digest, device)
     if state is not None:
         model.load_state_dict(state['model'])
         optimizer.load_state_dict(state['optimizer'])
@@ -661,7 +666,7 @@ def main(argv=None):
         save_checkpoint({'model': model.state_dict(), 'optimizer': optimizer.state_dict(),
                          'scheduler': scheduler.state_dict(), 'step': step, 'config': model.config,
                          'priors': MULTI_PRIORS, 'speakers': speaker_keys, 'args': vars(args), 'initDigest': init_digest,
-                         **(extra or {})}, path)
+                         'dataDigest': data_digest, **(extra or {})}, path)
 
     log =open(os.path.join(directory, 'log.jsonl'), 'a', encoding='utf-8')  # pylint: disable=consider-using-with
     sums = {}

@@ -10,7 +10,8 @@ and bandwidth tracks it never read are in git history).
 
 A corpus directory (build/nn/data/<corpus>/) - concatenated arrays and an index of offsets into them:
 
-- index.json - format constants, the channel names, the speakers, and the utterances: {id, speaker, sentence,
+- index.json - format constants, the channel names, the build's key (build - tts.py's: a hash of everything the build
+  read; a sample's index has none), the speakers, and the utterances: {id, speaker, sentence,
   split, text, include, reason, tokenOffset, tokenCount, frameOffset, frameCount, sampleOffset, sampleCount, trimStart}.
   Every array is memory-mapped by CorpusData.
 - tokens.npy (int16) - token ids (vocab.json)
