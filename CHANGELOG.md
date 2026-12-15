@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.0.11 (2026-12-15)
+
+- [78a0510](https://github.com/craigahobbs/picovox/commit/78a0510) - voices: the voice network is retrained by a recipe measured against its source in plain terms, for what listeners reported - the voices muffled, and under a light fuzz that surged with the voice. Against the source's own clips (2.0.10's voices on the same speech in parentheses): the voiced sound's steadiness 0.9 dB under the source's (1.6), the pitch 91% as spread (80%), the speech as long (3% short), the spectrum's presence 0.5 dB under (2 to 3.5 dB under as shipped, with the shelf); Whisper's word error rate 0.96% (1.41%); the gap to the source in the recognizer's features 2,104 (2,059 - 2.2% farther: the recognizer rewards the flutter the fix removes, which the source doesn't have - the paper's Section 13.12); the network is 280,547 parameters (282,627) and the package 1,001 KB packed (1,002 KB)
+
+- [9c7c8e0](https://github.com/craigahobbs/picovox/commit/9c7c8e0) - voices: the -5 dB source shelf every voice has had since 1.6.6 is removed - with it every voice was 2 to 3.5 dB under its source from 1.6 to 4 kHz (muffled), without it within about 1 dB; a voice is its speaker as the network speaks it, with no transforms of its own (lib/synthesis.js's sourceShelf and lib/transforms.js's shelf are gone, and voiceSettings has no transforms)
+
+- [5ee155a](https://github.com/craigahobbs/picovox/commit/5ee155a) - voices: the recipe trains the source's pitch movement and pace - a loss on each clip's pitch spread, and the durations' gamma deviance (least at the mean duration; the loss before was least at the geometric mean, which is shorter)
+
+- [02ed1f6](https://github.com/craigahobbs/picovox/commit/02ed1f6) - voices: the recipe trains a steadier voice - the network's head speaks one parameter frame every 10 ms and the 5 ms frame between is interpolated (a head of two frames learned to alternate them - a 100 Hz flutter of the formants, in every release since 1.6.8), and the noise under voiced vowels and sonorants is capped; a model exported before (without interpolate in its config) speaks as before
+
+- [f7de81c](https://github.com/craigahobbs/picovox/commit/f7de81c) - training: the plain measures (picovox_train.quality) - each voice against its source's clips in units a listener would name: presence (the spectrum from 1.6 to 4 kHz), steady (how alike one pitch period is to the next above 1 kHz), pitch spread, and duration - in the panel's evaluation, make train's report, and the dashboard
+
+- [78a0510](https://github.com/craigahobbs/picovox/commit/78a0510) - training: make train's gate holds the plain measures too - a trained voice fails if its presence, steadiness, pitch spread, or duration is farther from the source's own than the shipped voice's by more than a tolerance (before, a muffled or fuzzier voice passed); and between recipes every measure against the source decides, none alone - where two disagree, what the disagreement is made of is shown and calibrated on the source's own clips
+
+- [64fd22c](https://github.com/craigahobbs/picovox/commit/64fd22c) - the package is "about a megabyte" (the description was "under 1 MB" - it is 1,001 KB packed)
+
 ## 2.0.10 (2026-12-11)
 
 - [b9a5ffc](https://github.com/craigahobbs/picovox/commit/b9a5ffc) - reading: the heteronyms' context network reads ten words and phrase-end marks each side of the word (2.0.9: three), and is trained with 2,794 more written sentences - 2,734 whose reading is decided far from the word, and 60 of "lead" before a noun: of an exam of 1,279 blind-checked sentences it reads 95.2% (2.0.9: 91.5%) - 88.6% of those whose clue is far from the word (78.1%) - and the probes 38 of 38 (36: "He noted every minute change" is "my-NOOT" now); the reading costs 0.07 s more per 1,000 words without a JIT
