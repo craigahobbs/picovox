@@ -255,6 +255,49 @@ test('speakFrames, the head\'s frames', () => {
 });
 
 
+test('speakFrames, a speaker\'s hiss depth', () => {
+    // A speaker's hiss depth (manifest.speakers' hiss, dB) lowers the frication noise of the sonorant tokens' frames
+    // (manifest.sonorants) and nothing else - a decoder frame's by the depth, the frame between halfway to the next's
+    const text = 'She sells sea shells. The zoo is far.';
+    const sonorants = multi.manifest.vocab.filter((token) => (/\d$/u).test(token) || ['L', 'M', 'N', 'NG', 'R', 'W', 'Y'].includes(token));
+    const speakers = multi.manifest.speakers.map((speaker) => (speaker.id === 0 ? {...speaker, 'hiss': 6} : speaker));
+    const model = {...multi, 'manifest': {...multi.manifest, sonorants, speakers}};
+    const hiss = NAMES.indexOf('af');
+    for (const remap of [multi.remap, new Map([[multi.manifest.vocab.indexOf('S'), multi.manifest.vocab.indexOf('IY1')]])]) {
+        const {frames, sentences: spoken} = speakFrames({...multi, remap}, text, {'speaker': 0});
+        const quiet = speakFrames({...model, remap}, text, {'speaker': 0});
+        assert.deepEqual(quiet.sentences, spoken);
+        assert.equal(quiet.frames.length, frames.length);
+        const lowered = new Set();
+        let start = 0;
+        for (const {ids, durations} of spoken) {
+            const depths = ids.flatMap((id, index) => Array.from({'length': durations[index]},
+                () => (sonorants.includes(multi.manifest.vocab[remap.get(id) ?? id]) ? 6 : 0)));
+            for (const [index, depth] of depths.entries()) {
+                const between = 0.5 * (depth + depths[Math.min(index + 1, depths.length - 1)]);
+                for (const [offset, expected] of [[0, depth], [1, between]]) {
+                    const frame = Array.from(frames[start + 2 * index + offset]);
+                    const quietFrame = Array.from(quiet.frames[start + 2 * index + offset]);
+                    assert(Math.abs(frame[hiss] - quietFrame[hiss] - expected) < 1e-9, `frame ${start + 2 * index + offset}`);
+                    assert.deepEqual(quietFrame.toSpliced(hiss, 1), frame.toSpliced(hiss, 1));
+                    lowered.add(expected);
+                }
+            }
+            start += 2 * depths.length;
+        }
+        assert.deepEqual([...lowered].sort(), [0, 3, 6]);
+        // (the end frame is the last frame again; the chunks are the same frames)
+        assert.deepEqual(Array.from(quiet.frames[start]), Array.from(quiet.frames[start - 1]));
+        assert.deepEqual(plain([...streamFrames({...model, remap}, text, {'speaker': 0}).chunks].flat()), plain(quiet.frames));
+    }
+
+    // A speaker without a depth (and a depth of none) speaks as the network does
+    assert.deepEqual(plain(speakFrames(model, text, {'speaker': 1}).frames), plain(speakFrames(multi, text, {'speaker': 1}).frames));
+    const none = {...model, 'manifest': {...model.manifest, 'speakers': speakers.map((speaker) => ({...speaker, 'hiss': 0}))}};
+    assert.deepEqual(plain(speakFrames(none, text, {'speaker': 0}).frames), plain(speakFrames(multi, text, {'speaker': 0}).frames));
+});
+
+
 test('sentences', () => {
     const vocabulary = ['<pad>', '<unk>', '<bos>', '_', '<comma>', '<period>', '<question>', '<wh>', '<exclamation>', 'AA0'];
     // Each sentence starts with <bos> and ends at a sentence end

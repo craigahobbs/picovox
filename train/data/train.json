@@ -88,7 +88,12 @@
         },
         "a": {"stop": 15000, "val-every": 5000},
         "b": {"steps": 10000, "lr": 0.0005, "warmup": 500, "schedule": "wsd", "cooldown": 0.25,
-              "adversarial": 0.1, "val-from": 7500}
+              "adversarial": 0.1, "val-from": 7500},
+        "hiss": {
+            "description": "The voices' hiss depths (picovox_train/calibrate.py - the panel's evaluation calibrates a checkpoint's export): the network speaks frication noise under its sonorants that its source doesn't have (the losses reward it, a cap in the training moves it elsewhere, and how much differs by voice - paper Section 13.13), so the package lowers the frication of the sonorant tokens' frames by a depth a voice (the manifest's speakers' hiss, dB), measured after the training: the package speaks perVoice of each voice's validation clips at each of depths, and the voice's depth is the first at which it is as steady as its source's clips (quality.py's steady), between two depths in proportion. The first depth is 0 (as trained) and the last the limit - past 9 dB a dB of steadiness costs a voice more of the gap than it costs the source's own clips (probe.py source noise: about 185 points of fdL12)",
+            "perVoice": 40,
+            "depths": [0, 3, 6, 9]
+        }
     },
     "panel": {
         "description": "The listener panel (picovox_train/panel.py eval and gate): a voice model spoken through the browser path (tools/speak.js, at rate Hz) on the panel texts (tools/panel-texts.json) in each of the training speech's voices (tts voices), scored with Whisper's word error rate - and the model's gap to its source (picovox_train/quality.py: each voice's Frechet distance to the training speech's held-out clips in the pinned wav2vec2 recognizer's layer 12, over gap perVoice clips a voice, the package speaking - fdL12, lower closer). make train's baseline is the shipped lib/models/voiceModel.js, evaluated as packaged",

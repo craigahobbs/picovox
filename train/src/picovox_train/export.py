@@ -10,7 +10,8 @@ and <out>/<voice>.json (default train/data/), which lib/model.js loads (and pack
 The multi-speaker model (model.py's MultiModel) exports whole: its speaker table (a row per voice - the training
 speech's voices, tts.py, in the recipe's order) and its channel equalizers (eq_table, dB, a row per speaker,
 float32); the manifest lists the speakers (id, key - the package's voice key, sex, source - the engine's model and
-voice, median F0).
+voice, median F0). With the voices' hiss depths (--hiss - calibrate.py's: how far the package lowers the frication noise
+under each voice's sonorants, dB) the speakers have them (hiss) and the manifest lists the sonorant tokens (sonorants).
 
 The weights are quantized to 7 bits (quant.py): every weight matrix, convolution kernel, and embedding table as
 integers with one float32 scale per output channel (row) - symmetric, the scale the row's largest magnitude / 63; the
@@ -42,6 +43,7 @@ import torch
 from . import ROOT, params, quant, root_relative
 from .data import DATA_DIR, CorpusData
 from .model import MultiModel, core_parameter_count, parameter_count
+from .trainmulti import sonorant_mask
 
 
 OUT_DIR = os.path.join(ROOT, 'build', 'export')
@@ -199,9 +201,22 @@ def relative_paths(value):
     return value
 
 
+# An export's speakers' hiss depths set (its manifest, <model_path>.json, rewritten) - depths {speaker key: dB}, a
+# speaker without one 0 - the manifest
+def set_hiss(model_path, depths):
+    with open(f'{model_path}.json', encoding='utf-8') as file:
+        manifest = json.load(file)
+    for speaker in manifest['speakers']:
+        speaker['hiss'] = float(depths.get(speaker['key'], 0))
+    with open(f'{model_path}.json', 'w', encoding='utf-8') as file:
+        json.dump(manifest, file, indent=1)
+    return manifest
+
+
 # Export a model - writes <out>/<voice>.bin and <voice>.json, returns the manifest (the default speaker's - the first's -
-# channel equalizer)
-def export(model, state, voice, out_dir=OUT_DIR):
+# channel equalizer); hiss - the speakers' hiss depths ({speaker key: dB}, a speaker without one 0; None - a model
+# without them, which speaks as its network does): the speakers' hiss, and the manifest's sonorants
+def export(model, state, voice, out_dir=OUT_DIR, hiss=None):
     os.makedirs(out_dir, exist_ok=True)
     corpus = training_data()
     chunks = []
@@ -242,9 +257,11 @@ def export(model, state, voice, out_dir=OUT_DIR):
     }
     with open(os.path.join(out_dir, f'{voice}.bin'), 'wb') as file:
         file.write(binary)
+    if hiss is not None:
+        manifest['sonorants'] = [token for token, sonorant in zip(vocab, sonorant_mask(vocab)) if sonorant]
     with open(os.path.join(out_dir, f'{voice}.json'), 'w', encoding='utf-8') as file:
         json.dump(manifest, file, indent=1)
-    return manifest
+    return manifest if hiss is None else set_hiss(os.path.join(out_dir, voice), hiss)
 
 
 def _aligned(size):
@@ -256,9 +273,14 @@ def main(argv=None):
     parser.add_argument('checkpoint')
     parser.add_argument('--voice', required=True)
     parser.add_argument('--out', default=OUT_DIR)
+    parser.add_argument('--hiss', help="the voices' hiss depths - a JSON file, {speaker key: dB} (calibrate.py's hiss.json)")
     args = parser.parse_args(argv)
     model, state = load_model(args.checkpoint)
-    manifest = export(model, state, args.voice, args.out)
+    hiss = None
+    if args.hiss:
+        with open(args.hiss, encoding='utf-8') as file:
+            hiss = json.load(file)
+    manifest = export(model, state, args.voice, args.out, hiss)
     sizes = {suffix: os.path.getsize(os.path.join(args.out, f'{args.voice}.{suffix}')) for suffix in ('bin', 'json')}
     print(json.dumps({'voice': args.voice, 'parameters': manifest['parameterCount'], 'bytes': sizes,
                       'quantized': sum(1 for tensor in manifest['tensors'] if tensor['encoding'] == 'packed'),

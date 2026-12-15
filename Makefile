@@ -107,6 +107,10 @@ build/venv-train.build: train/requirements.txt
 # train-install (the trained models that differ into lib/models/). make train-check and train-install fail until make
 # train has trained both models.
 TRAIN_DIR ?= build/train
+
+# A voice experiment's run - another directory and the trainer's arguments over the recipe's, both stages (a seed, a
+# setting): make -j train-voice TRAIN_DIR=build/exp/NAME TRAIN_VOICE_ARGS='--seed 2' (train/RUNBOOK-VOICE.md)
+TRAIN_VOICE_ARGS ?=
 TRAIN_SRC := $(CURDIR)/train/src
 TRAIN_PYTHON := env PYTHONPATH=$(TRAIN_SRC) build/venv-train/bin/python -B
 TRAIN_ENV := NN_DATA_DIR=$(TRAIN_DIR)/data NN_RUNS_DIR=$(TRAIN_DIR)/runs NN_EVAL_DIR=$(TRAIN_DIR)/eval
@@ -340,14 +344,15 @@ $(TRAIN_DIR)/heteronyms.done: $(TRAIN_DIR)/tts-readings.done downloads/cmudict/c
 # with the training speech - so the two never queue on each other with the voice's stage B waiting.)
 $(TRAIN_DIR)/voice-a.done: $(TRAIN_DIR)/data-tts.done train/data/train.json | $(TRAIN_DIR)/baseline-eval.done
 	@$(STAGE) start
-	$(STAGE) -- $(TRAIN_ENV) $(GPU) $(TRAIN_PYTHON) -m picovox_train.trainmulti --name voice-a --recipe voice.a --resume
+	$(STAGE) -- $(TRAIN_ENV) $(GPU) $(TRAIN_PYTHON) -m picovox_train.trainmulti --name voice-a --recipe voice.a --resume \
+		$(TRAIN_VOICE_ARGS)
 	@$(STAGE) end
 	touch $@
 
 $(TRAIN_DIR)/voice-b.done: $(TRAIN_DIR)/voice-a.done
 	@$(STAGE) start
 	$(STAGE) -- $(TRAIN_ENV) $(GPU) $(TRAIN_PYTHON) -m picovox_train.trainmulti --name voice-b --recipe voice.b \
-		--init $(TRAIN_RUNS)/voice-a/last.pt --resume
+		--init $(TRAIN_RUNS)/voice-a/last.pt --resume $(TRAIN_VOICE_ARGS)
 	@$(STAGE) end
 	touch $@
 

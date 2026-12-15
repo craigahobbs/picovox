@@ -82,8 +82,8 @@ VOICED_WINDOW = 720
 VOICED_CORRELATION = 0.8
 
 
-# Render jobs ([{text, voice, wav}]) with the package (tools/renderLines.js - its voice model, or a voice model module's),
-# in processes Node processes at once
+# Render jobs ([{text, voice, wav}, and a job's edits and hiss - tools/renderLines.js's]) with the package
+# (tools/renderLines.js - its voice model, or a voice model module's), in processes Node processes at once
 def render(jobs, processes, model=None):
     groups = [jobs[index::processes] for index in range(processes)]
     command = ['node', os.path.join('tools', 'renderLines.js'), *([os.path.abspath(model)] if model else [])]
@@ -227,7 +227,8 @@ def clip_measures(clips):
     measures = {'bands': band_levels(clips), 'steady': None, 'pitchSpread': None, 'pitch': None,
                 'seconds': sum(len(clip) for clip in clips) / PLAIN_RATE}
     if len(pitches):
-        medians = numpy.array([numpy.median(numpy.concatenate(values)) for values in steady])
+        # (a band of noise alone has no likeness - its ratio's floor, -40 dB)
+        medians = numpy.maximum(1e-4, [numpy.median(numpy.concatenate(values)) for values in steady])
         measures.update(steady=10 * numpy.log10(medians / (1 - medians)), pitchSpread=float(pitches.std()),
                         pitch=float(2 ** (numpy.median(pitches) / 12)))
     return measures
@@ -248,15 +249,16 @@ def plain_measures(synth, source):
     return measures
 
 
-# Each voice's gap clips - {voice key: [clip with its wav]}: the test split's clips of GAP_SECONDS (by id), per_voice a voice
-def gap_clips(per_voice):
+# Each voice's gap clips - {voice key: [clip with its wav]}: the test split's clips of GAP_SECONDS (by id), per_voice a
+# voice (split - another split's: the calibration's are the validation split's)
+def gap_clips(per_voice, split='test'):
     from . import tts  # pylint: disable=import-outside-toplevel
     settings = tts.load_settings()
     directory = tts.corpus_dir(settings)
     clips = {}
     for clip in sorted(tts.selection(settings), key=lambda clip: clip['id']):
         path = tts.wav_path(directory, clip)
-        if clip['split'] == 'test' and len(clips.get(clip['key'], [])) < per_voice and os.path.exists(path):
+        if clip['split'] == split and len(clips.get(clip['key'], [])) < per_voice and os.path.exists(path):
             samples, rate = read_wav(path)
             if GAP_SECONDS[0] <= len(samples) / rate <= GAP_SECONDS[1]:
                 clips.setdefault(clip['key'], []).append({**clip, 'wav': path})

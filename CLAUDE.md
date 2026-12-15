@@ -46,9 +46,15 @@ PicoShelf (a separate repository). (The first, rule-based formant synthesizer an
   dictionary, the recognizer, and the Whisper model), the differentiable synthesizer (`params.py`, `dsynth.py`, `lf.py`,
   `rng.py`, `spectral.py`), the model and its training (`model.py`, `trainmulti.py`, `losses.py`, `perceptual.py`,
   `discriminator.py`, `quant.py`, `optim.py` - the training step's options), export (`export.py`, `package.py`),
+  the voices' calibration (`calibrate.py` - each voice's hiss depth: how far the package lowers the frication noise
+  under its sonorants, measured against its source after the training - the recipe's `voice` `hiss`; the manifest's
+  speakers' `hiss` and its `sonorants`, applied by `lib/model.js`),
   the listener panel and make train's gate (`panel.py` - Whisper's word error rate, and the gap - `quality.py`: each
   voice's distance from its TTS source clips in the recognizer's features, fdL12, and the plain measures of the same
-  clips against the source - the spectrum's balance, the voice's steadiness, the pitch's spread), and the pipeline's tools
+  clips against the source - the spectrum's balance, the voice's steadiness, the pitch's spread), the voice's probes
+  (`probe.py` - a known change made to the source's clips, the package's frames edited, the training's pitch tracks
+  against the measured pitch, the experiments' runs in a table; `fit.py` - the synthesizer's frames fitted clip by
+  clip: what a difference from the source is made of, found before a training), and the pipeline's tools
   (`gpulock.py`, `filelock.py` - a file's exclusive lock on POSIX and Windows, `smoke.py`, `stepcheck.py`,
   `trained.py` - make train's check of its needs, its report, and make train-install).
   `picovox_train/__init__.py` documents each module. `make train` runs it from its source (`PYTHONPATH=train/src`) in
@@ -121,6 +127,12 @@ before the long training), and a batch of listeners' reports of mispronunciation
 `tools/pronounce.js` - and, where its phones are the dictionary's, `picovox_train.measure --said` - the part that
 decided it named, its regression sentence first, the pattern labeled, proved over seeds, trained once, reported). Follow
 it when asked to train or judge the G2P, or to fix reported pronunciations.
+
+[`train/RUNBOOK-VOICE.md`](train/RUNBOOK-VOICE.md) is the voice training's runbook - the measures and their seeds'
+spread, the probes that find what a difference from the source is made of before a training is spent on it
+(`picovox_train.probe`, `picovox_train.fit`), an experiment's runs (`make -j train-voice TRAIN_DIR=build/exp/NAME
+TRAIN_VOICE_ARGS='--seed 2 ...'` - `build/train` stays the shipped voice's training), reading them, and adopting a
+recipe. Follow it when asked to improve, retrain, or judge the voice.
 
 ## python-build (train/)
 

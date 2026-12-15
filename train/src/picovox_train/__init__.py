@@ -38,7 +38,7 @@ The data:
   readings, by the CTC vote, gated by its controls, and (--said) the forms the voices say of words
 - data.py - the training data's featurization and format (tokens, durations from the alignment - align.py - 24 kHz
   audio, and Praat's auxiliary tracks), and its loader (CorpusData)
-- wav.py - WAV files (16-bit PCM) read with the standard library, exactly as libsndfile reads them, and resampling (a
+- wav.py - WAV files (16-bit PCM) read and written with the standard library, exactly as libsndfile does, and resampling (a
   windowed sinc in torch - the corpora's long filter, the perceptual loss's short one)
 - books.py - the pinned book texts (train/data/books.json): the Project Gutenberg books the training speech and the
   heteronym labels read, each fetched once and verified by its SHA-256 - a revised text is never
@@ -85,6 +85,18 @@ The pipeline's tools:
   recognizer's features (fdL12, the Frechet distance of its layer 12's frames, the package speaking - voice training's
   quality measure, and the gate's), and the plain measures of the same clips - what a recognizer ignores: the
   spectrum's balance, the voice's steadiness from one pitch period to the next, the pitch's spread, and the duration
+- calibrate.py - the voices' hiss depths: a trained voice calibrated against its source after its training - how far
+  the package lowers the frication noise under each voice's sonorants (a hiss the network speaks that its source
+  doesn't have), the depth at which the voice is as steady as its source on the validation split's clips, to the
+  recipe's limit (the panel's evaluation calibrates a checkpoint's export; export.py writes the depths)
+- probe.py - the voice's probes, for a question a training shouldn't be spent on: a known change made to the source's
+  own clips (noise, flutter) and measured as a voice is - what a dB of a plain measure costs in the gap; the package's
+  speech with its frames edited, against the source - which parameter a difference is made of; the training's pitch
+  tracks against the measured pitch; and make train-voice's runs in one table (train/RUNBOOK-VOICE.md)
+- fit.py - the voice fitted clip by clip: the synthesizer's parameter frames fitted to each of the gate's source clips
+  through the differentiable synthesizer and measured as a voice is, beside the network's own frames of the same
+  clips - what the synthesizer can say that the network doesn't; a constraint on the frames, or a new loss, is tried
+  here before a training (train/RUNBOOK-VOICE.md)
 - stepcheck.py - the trainer's step-0 losses on fixed batches, exactly, to check a change leaves training unchanged
 - gpulock.py - a command run holding the GPU lock (make train's GPU stages one at a time)
 - filelock.py - a file's exclusive lock, on POSIX and Windows (the GPU lock, the training speech's build lock)

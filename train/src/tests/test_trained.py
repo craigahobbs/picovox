@@ -87,6 +87,7 @@ class TestTrained(unittest.TestCase):
         self.assertIn('The voice - ', output)
         self.assertIn('voiceModel.js: differs from ', output)
         self.assertIn('    305,035 parameters, ', output)
+        self.assertNotIn('hiss', output)
         self.assertIn('    the listener panel: WER 1.10% (shipped 1.06%, +0.04), gap to the source 2051 (shipped 2070, -0.9%)\n',
                       output)
         self.assertIn('    against the source: presence -0.4 dB, steady -0.2 dB, pitch spread 98% (shipped: presence -0.6 dB, '
@@ -129,6 +130,14 @@ class TestTrained(unittest.TestCase):
         with captured() as (stdout, _):
             self.assertEqual(trained.main(['report', self.train_dir]), 0)
         self.assertNotIn('listener panel', stdout.getvalue())
+
+    def test_report_hiss(self):
+        # A voice with its voices' hiss depths - their line
+        speakers = '"speakers":[{"id":0,"key":"male","hiss":9.0},{"id":1,"key":"female","hiss":5.6},{"id":2,"key":"grace","hiss":0.0}],'
+        self.models(voice=VOICE_MODULE.replace('"note"', speakers + '"note"'))
+        with captured() as (stdout, _):
+            self.assertEqual(trained.main(['report', self.train_dir]), 0)
+        self.assertIn("    the voices' hiss depths (dB under their sonorants): male 9, female 5.6, grace 0\n", stdout.getvalue())
 
     def test_report_one(self):
         # One model trained (make train-voice) - make train next, for both

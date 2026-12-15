@@ -2,30 +2,35 @@
 
 Craig A. Hobbs, with Claude (Anthropic)
 
-October 2026 - a working paper, updated as the work it describes finishes; this version describes picovox 2.0.0.
-Sections marked *in progress* report interim results.
+December 2026 - a working paper, updated as the work it describes finishes; this version describes picovox 2.0.11.
+The sections keep the order the work took: the earlier ones report the systems the shipped one replaced (the
+rule-based synthesizer, the teacher and its distillation, the human recordings), with the numbers measured then.
 
 
 ## Abstract
 
 We build American English text-to-speech that runs entirely on the listener's device - in a web browser or in Node -
-from a package of 771 KB (npm's compressed tarball; 1.2 MB unpacked), with no server, no recorded speech, no
-WebAssembly, and no runtime dependencies. A small neural network predicts the 32 interpretable parameters of a classic
-source-filter synthesizer every 5 ms, trained end to end through a differentiable copy of the synthesizer; a
-rule-based version of the same synthesizer, calibrated against measurements of 43 human speakers, had been rated 1-2
-out of 5 for naturalness. A teacher of 932K parameters, trained on 46 hours of speech that a local text-to-speech
-model generates at train time in twelve voices - no human recordings - is distilled to a student of 283K parameters
-that scores 4.42 on an automatic naturalness predictor (UTMOS; human recordings score 3.8-4.4 on it) with a 1.0%
-Whisper word error rate, and runs about 52 times faster than real time in Node and about 2.7 times real time on an
-iPhone running JavaScript without a JIT (as Safari does on any page served over plain http). Every word is pronounced
-by a
-neural grapheme-to-phoneme network of 373K parameters, with a 48K-parameter context network for heteronyms, in place of
-a 3.6 MB pronouncing dictionary. A cross-validated audit of that dictionary against audiobook readers' speech found
-label errors the network had faithfully learned - "Hobbes" read as "hobbies" - and corrected them; the heteronyms'
-readings are now measured in the synthetic speech by our own phoneme recognizer, each measure trusted only if it passes
-its controls. One command generates the training speech, measures it, and rebuilds both networks from pinned book
-texts in 83 minutes on a laptop GPU (the speech cached), and ships a new model only if it is no worse than the one it
-replaces.
+from a package of about a megabyte (1,001 KB as npm's compressed tarball; 1.5 MB unpacked), with no server, no
+recorded speech, no WebAssembly, and no runtime dependencies. A neural network of 281K parameters predicts the 32
+interpretable parameters of a classic source-filter synthesizer every 5 ms, trained end to end through a
+differentiable copy of the synthesizer; a rule-based version of the same synthesizer, calibrated against measurements
+of 43 human speakers, had been rated 1-2 out of 5 for naturalness. The network is trained directly on about 50 hours
+of speech that a local text-to-speech model generates at train time in twelve voices - no human recordings, and no
+larger teacher: the distillation the first versions used was matched without it. The source model is the target, and
+each voice is measured against its source's clips of the same texts: a 0.96% Whisper word error rate, a distance in a
+phoneme recognizer's features, and plain measures a listener would name - the spectrum's presence within 0.5 dB of the
+source's, the pitch 91% as spread, the speech as long, and the voiced sound 0.9 dB less steady. Where the recognizer
+and a plain measure disagreed, the disagreement was taken apart and calibrated on the source's own clips, not settled
+by ear. The package synthesizes about 55 times faster than real time in Node, and 2.5 to 3.4 times real time where
+JavaScript is interpreted without a JIT (as Safari does on a phone for any page served over plain http). Every word is
+pronounced by a neural grapheme-to-phoneme network of 661K parameters - a 48K-parameter context network of it reads
+heteronyms from their sentence, 95.2% of a 1,279-sentence exam written for their readings - in place of a 3.6 MB
+pronouncing dictionary. A cross-validated audit of that dictionary against audiobook readers' speech found label
+errors the network had faithfully learned - "Hobbes" read as "hobbies" - and corrected them; the heteronyms' readings
+are measured in the synthetic speech by our own phoneme recognizer, each measure trusted only if it passes its
+controls. One command generates the training speech, measures it, and rebuilds both networks from pinned book texts in
+about 80 minutes on a laptop GPU (the speech cached; two and a half hours from nothing), and its gate passes a
+retrained model only if it is no worse than the one it replaces in any of the measures.
 
 
 ## 1. Introduction
@@ -39,16 +44,20 @@ Modern neural text-to-speech systems sound excellent but are large (tens to hund
 usually need a neural vocoder or an audio codec to produce sound. Classic formant synthesis is tiny and fast but
 sounds robotic. We take a hybrid path: keep a classic source-filter synthesizer as the sound generator, and train a
 small network to drive it. The network's outputs remain interpretable - pitch, voicing, breathiness, formant
-frequencies and bandwidths - so voices and speaking styles can also be shaped by simple transforms of its output.
+frequencies and bandwidths - so voices and speaking styles can also be shaped by simple transforms of its output, and
+a difference from the source can be traced to the parameters that make it.
 
 The work proceeded in stages, each judged by measurement: a rule-based synthesizer calibrated to human speech
 (Section 4), a single-speaker neural parameter predictor (Sections 5 and 6), a multi-speaker, multi-style teacher
-(Section 7), and its distillation to the small student that ships (Section 8). The text front end went through the
-same arc - from a pronouncing dictionary to one small network that pronounces every word, reads heteronyms from their
-context, and was cleaned of the dictionary's own errors (Section 9). Section 3 describes how we measure; Section 10
-describes `make train`, which rebuilds every model from scratch; Section 11, how its time came down from 114 to 71
-minutes; Section 12, the package (picovox on npm) and the audiobook player built on it (PicoShelf); and Section 13,
-the switch from human recordings to speech a local TTS model generates at train time.
+(Section 7), and its distillation to a small student (Section 8) - the network that ships is that student's size,
+trained since without the teacher. The text front end went through the same arc - from a pronouncing dictionary to
+one small network that pronounces every word, reads heteronyms from their context, and was cleaned of the
+dictionary's own errors (Section 9). Section 3 describes how we measure; Section 10 describes `make train`, which
+rebuilds every model from scratch; Section 11, how its time came down from 114 to 71 minutes; Section 12, the package
+(picovox on npm) and the audiobook player built on it (PicoShelf); and Section 13, the switch from human recordings
+to speech a local TTS model generates at train time - and from there the present method: a better source model would
+replace this one, so the voices are judged only by how closely they emulate their source, the gap measured
+(Section 13.9), trained against (13.10), and taken apart into what a listener hears (13.12).
 
 
 ## 2. System overview
@@ -2425,11 +2434,103 @@ the frames' second differences and no noise in the sonorants) reaches steadiness
 network measures 2,123 on those clips and the unconstrained fit 739: the synthesizer has steadier and closer voices
 than the network has learned, and what the network cannot yet predict from the text is the rest of the gap.
 
+### 13.13 Causes found before a training, and a voice's settings measured from its source
+
+Section 13.12 left the voices 0.9 dB less steady than their source and 9% flatter in pitch. A training of the voice is
+80 minutes; the questions "what is that difference made of?" and "what is a change to it worth?" have answers in
+minutes, without one. Four probes (`picovox_train.probe`, `picovox_train.fit`; `train/RUNBOOK-VOICE.md`): a known
+change made to the source's own clips and measured as a voice is (the price of a measure in the others); the package's
+frames edited before rendering (which parameter a difference is made of); the training's pitch tracks against the
+measured pitch of the same audio; and the synthesizer's frames fitted clip by clip (whether the synthesizer can say
+it at all).
+
+**The flat pitch was the training data's.** The network already spoke its target: with a clip's own durations its
+pitch was 96% as spread as the track it was taught. The tracks were flat. Each voice's pitch is tracked between a
+floor and a ceiling (Hirst's two passes: 0.75 times the first quartile, 1.5 times the third), and that ceiling is
+under these voices' highest pitch - their emphasis. A pitch over the ceiling is tracked an octave low: 1.5% of the
+source's voiced frames, where the odd harmonics of the tracked pitch are absent from the spectrum (their median 28 dB
+under the even ones). The trainer rendered with those tracks and taught them. At twice the third quartile 0.4% of the
+frames are an octave off, and no fewer at 2.5 or 3 times. Retrained on the rebuilt tracks (seed 1), the pitch is 94%
+as spread as the source's (91%; nearer the source's in 11 of 12 voices) and the gap 2,076 (2,104), the other measures
+unchanged - not a loss's weight, which is what would have been swept.
+
+**The remaining fuzz is one noise in one place.** With the jitter and shimmer off the voices are 0.2 dB steadier, of
+the 0.9; the jitter's constant is the source's own (Praat's local jitter: 2.21% against the source's 2.23%). The rest
+is the frication noise under the voiced sonorants. The training's cap holds its level 58 dB under the voicing, and
+the network went round the cap: in strongly voiced frames it holds the frication's first resonance at its top gain
+(+12 dB) near 1.3 kHz. Lowering that one gain 12 dB when rendering takes the 1 to 2 kHz band's steadiness from 1.4 dB
+under the source's to 0.1.
+
+**A deeper cap in the training fails.** Capping the frication's loudest path at the same 58 dB (its level with the
+greatest of its resonances' gains) and the aspiration 8 dB deeper made the women's voices 0.2 to 0.5 dB steadier, the
+three lowest men's not at all, and the gap 2,176 - 4.8% farther, for 0.18 dB: about 550 points of the gap a dB, where
+a dB of steadiness lost to noise or to flutter costs the source's own clips 180 to 190 (the probe's price: noise at -10 and
+-6 dB of the voice, 0.61 dB and 139 points, 1.32 and 274; a 4 and an 8 dB flutter, 0.39 and 89, 1.33 and 257). The
+bands above 2 kHz were less steady than before: the losses reward the noise - it fills the valleys between a
+spectrum's harmonics - and the network put it where the caps weren't. A loss on the steadiness itself fared no
+better: made differentiable (each crop's voiced frames' period-to-period likeness against its recording's) and tried
+in the per-clip fit in three forms (4 clips a voice), every form bought its steadiness at three or more times the
+gap that removing the sonorants' noise outright costs (fits 0.8 to 0.9 dB under the source at 2,700 to 3,600, against
+2,283; the fit with neither 2,072, at 1.55 dB under).
+
+**Where it is, and how much.** The network's own frames, rendered with the frication lowered in the sonorant tokens'
+voiced frames alone (vowels, liquids, glides, and nasals - the consonants untouched), measured against the source:
+
+| Frication under the sonorants (10 clips a voice) | as spoken | -6 dB | -12 dB | -18 dB | silent |
+| --- | --- | --- | --- | --- | --- |
+| Steady, against the source | -0.64 dB | +0.04 dB | +0.49 dB | +0.70 dB | +0.75 dB |
+| fd L12, against as spoken | | +0.6% | +2.4% | | +5.2% |
+
+The long-term spectrum moves at most 0.2 dB in any band, and the aspiration lowered the same way does nothing. Six
+dB is the whole of the mean shortfall, for half the gap's seed spread - but not for each voice. The shortfall is a
+voice's own (two trainings' twelve voices correlate 0.99: from 0.1 dB over the source's to 2.0 under), and so is the
+source: its own steadiness from 1 to 2 kHz differs by 7 dB between its voices. One depth for all overshoots one voice
+and leaves another: a constant tuned to this source's mean is the wrong thing to ship, and wrong again for the next
+source.
+
+**A depth a voice, measured after the training** (`picovox_train.calibrate`). The package lowers the frication of the
+sonorant tokens' frames by its speaker's *hiss depth* (the manifest's speakers' `hiss`, dB - the frame between two
+tokens halfway), and make train's evaluation measures each voice's: the package speaks 40 of the voice's validation
+clips (never the gate's test clips) at 0, 3, 6, and 9 dB, and the depth is the first at which the voice is as steady
+as its source's clips, between two trials in proportion. The limit is priced on the source. With every voice's depth
+limited to L:
+
+| Limit L (seed 1, the gate's clips) | 0 | 3 dB | 6 dB | 9 dB | 12 dB | 18 dB | none |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Steady (mean) | -0.88 dB | -0.54 | -0.31 | -0.19 | -0.13 | -0.05 | -0.02 |
+| Steady (the worst voice) | -1.94 dB | -1.61 | -1.32 | -1.02 | -0.75 | | -0.31 |
+| fd L12 | 2,076 | 2,085 | 2,103 | 2,122 | 2,139 | 2,173 | 2,213 |
+
+A dB of steadiness costs 26 points of the gap to 3 dB, 78 to 6, 158 to 9, and 283 to 12: past 9 dB a voice pays more
+for it than the source's own clips do, so 9 dB is the limit. Eight voices reach their source's steadiness inside it
+(depths from none to 8.9 dB); four stop at it - one 0.1 dB under its source, the three lowest men's 0.5 to 1.0 dB
+under: their remaining hiss is in voiced consonants and at boundaries, where lowering it damages the consonant.
+
+| (the gate's 40 clips a voice) | WER | fd L12 | Steady | Steady, the worst voice | Pitch spread |
+| --- | --- | --- | --- | --- | --- |
+| 2.0.11's voice | 0.96% | 2,104 | -0.88 dB | -1.99 dB | 91% |
+| The pitch ceiling (two seeds) | 0.98%, 0.96% | 2,076, 2,110 | -0.88, -0.72 dB | -1.94, -1.85 dB | 94%, 95% |
+| **The pitch ceiling and the hiss depths (the same networks)** | **0.96%, 0.98%** | **2,122, 2,146** | **-0.19, -0.13 dB** | **-1.02, -0.82 dB** | **94%, 95%** |
+
+The voices are nearer their source's steadiness than 2.0.11's in 12 and 11 of 12 (the twelfth has no depth - it is
+0.2 dB over its source as trained), the words as well recognized. The depths cost each network 2.2% and 1.7% of the
+gap - 66 and 61 points for a dB of steadiness, a third of what a dB costs the source's own clips - and two seeds'
+depths of a voice differ by at most 2.6 dB, in the same order (the three lowest men's at the limit in both). Against
+2.0.11's voice the gap is 0.8% and 2.0% above: the first inside the gate's 2%, the second over it by a tenth of a
+point - the gate is a retraining's check, the same recipe trained again (Section 13.12), and this is a recipe's
+change, decided by the price. The depths cost the module half a kilobyte and the package one subtraction a frame.
+
+What this section changes in the method: a number that describes the source - how steady each voice is, how high it
+speaks - is measured from the source, voice by voice, in `make train`, and is never a constant tuned on one source's
+mean. The pitch ceiling was the second kind and the hiss depth is the first; the noise caps' levels and the jitter
+(right for this source, by measurement) are the next of the second kind.
+
 ## 14. Limitations and future work
 
 - **The voices' measures can disagree.** The steadier voices of Section 13.12 are closer to their source by every direct
   measure of the sound and farther in the recognizer's features; the calibration that settled it is on the source's
-  own clips, not on listeners. The voices remain 0.9 dB less steady than their source, and 9% flatter in pitch.
+  own clips, not on listeners. After Section 13.13 the voices remain 0.2 dB less steady than their source (the three
+  lowest men's 0.5 to 1.0 dB), and 6% flatter in pitch.
 - One human listener has rated the voices; the human results are indicative only. The shipped voices' listening is
   blind A/B against the voices they replace (fifteen trials for 2.0), not an absolute rating.
 - **The training speech is one TTS model's.** The voices can be no better than Phonon's, and its reading errors and

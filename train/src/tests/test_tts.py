@@ -621,7 +621,7 @@ class TestBuild(unittest.TestCase):
         self.assertEqual(error, 1.0)
 
     def test_pitch_range(self):
-        self.assertEqual(tts.pitch_range(numpy.array([100.0, 120.0, 140.0, 160.0, 180.0])), (90.0, 240.0, 140.0))
+        self.assertEqual(tts.pitch_range(numpy.array([100.0, 120.0, 140.0, 160.0, 180.0])), (90.0, 320.0, 140.0))
         self.assertEqual(tts.pitch_range(numpy.array([40.0, 40.0, 40.0, 700.0, 700.0])), (50.0, 900.0, 40.0))
 
     def test_process_clip(self):

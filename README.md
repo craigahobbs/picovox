@@ -606,6 +606,18 @@ learned to alternate them, a 100 Hz flutter of the formants), and noise under th
 (`sonorant-noise` - aspiration above 46 dB under the voicing, `sonorant-noise-db`, and frication above 58). Either
 alone moves the fuzz to the other; a penalty on the frames' second differences in the head's place cost twice the gap.
 
+What describes the source is measured from the source, voice by voice - never a constant tuned to one source's mean
+(the paper's Section 13.13). Each voice's pitch is tracked between a floor and a ceiling of its own (`tts.pitch_range` -
+0.75 times the first quartile of its pitch and twice the third: a ceiling under a voice's highest pitch tracks its
+emphasis an octave low, and the network learns the flatter pitch it is taught). And each voice's *hiss depth* is
+measured after the training (`picovox_train/calibrate.py`, the recipe's `voice` `hiss`): the network speaks frication
+noise under its vowels and other sonorants that its source doesn't have - the losses reward it, a cap in the training
+moves it elsewhere, and how much differs by voice - so the package lowers the frication of the sonorant tokens' frames
+by the speaker's depth (the manifest's speakers' `hiss`, dB, and its `sonorants`; `lib/model.js`). The gate's
+evaluation calibrates a checkpoint: the package speaks 40 validation clips a voice at 0, 3, 6, and 9 dB, and the
+voice's depth is the first at which it is as steady as its source's clips of the same texts - 9 dB the limit, where a
+dB of steadiness costs a voice more of the gap than it costs the source's own clips.
+
 The recipe's other parts were put to the same test in November 2026 (the paper's Section 13.11), each retrained against
 seed controls and judged by the gap: the critic earns its time (stage B without it measured 2,104 and 2,135 against the
 controls' 2,067 and 2,093, for a step 31% faster); the perceptual loss's recognizer in bfloat16 gained nothing and ran

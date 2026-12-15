@@ -6,7 +6,8 @@
 //
 //     {"text", "wav", "voice" (a voice key), "edits" (optional - each sentence's frames edited before rendering, for
 //      listening experiments: {"scale": {name: factor}, "add": {name: value}, "smooth": {name: milliseconds - a moving
-//      average}})}
+//      average}}), "hiss" (optional - the voice's speaker's hiss depth, dB, in place of the model's: a trial depth of
+//      picovox_train.calibrate's; the model's manifest lists its sonorants)}
 //
 //     node tools/renderLines.js [lib/models/voiceModel.js] < items.jsonl
 
@@ -101,7 +102,13 @@ for await (const chunk of process.stdin) {
 // Render each item - its audio as the package speaks it
 const lines = Buffer.concat(chunks).toString('utf8').split('\n').filter((line) => line.trim() !== '');
 for (const line of lines) {
-    const {text, wav, voice, edits} = JSON.parse(line);
+    const {text, wav, voice, edits, hiss} = JSON.parse(line);
+    const speaker = model.manifest.speakers.find((item) => item.key === voice);
+    const modelHiss = speaker.hiss;
+    if (hiss !== undefined) {
+        speaker.hiss = hiss;
+    }
     const blocks = edits ? editedBlocks(text, voice, edits) : [...textBlocks(model, text, {voice, seed})];
+    speaker.hiss = modelHiss;
     writeFileSync(wav, toWav(concatBlocks(blocks), defaultSampleRate));
 }

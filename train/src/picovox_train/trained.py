@@ -87,12 +87,17 @@ def module_size(path):
     return f'{size["bytes"]:,} bytes ({size["gzipBytes"] / 1000:.0f} KB gzipped)'
 
 
-# The voice's lines - its size and the gate's panel scores against the shipped model (TRAIN_DIR/eval/summary.json), with
-# the plain measures against the source (quality.py - its spectrum's presence, its steadiness, its pitch's spread)
+# The voice's lines - its size, its voices' hiss depths (calibrate.py's - its manifest's speakers'), and the gate's panel
+# scores against the shipped model (TRAIN_DIR/eval/summary.json), with the plain measures against the source
+# (quality.py - its spectrum's presence, its steadiness, its pitch's spread)
 def voice_lines(train_dir, path):
     with open(path, encoding='utf-8') as file:
         parameters = re.search(r'"parameterCount":(\d+)', file.read())
     lines = [f'{int(parameters.group(1)):,} parameters, {module_size(path)}' if parameters else module_size(path)]
+    speakers = voice_content(path)[0].get('speakers', [])
+    if any('hiss' in speaker for speaker in speakers):
+        lines.append("the voices' hiss depths (dB under their sonorants): " +
+                     ', '.join(f'{speaker["key"]} {speaker["hiss"]:g}' for speaker in speakers))
     summary_path = os.path.join(train_dir, 'eval', 'summary.json')
     if os.path.exists(summary_path):
         summary = read_json(summary_path)

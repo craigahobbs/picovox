@@ -16,7 +16,8 @@ model is spoken by the browser path, tools/speak.js, and by the package's, tools
 - score_model - an export's word error rate: the recipe's voices (train/data/train.json tts voices) by the panel's texts
   (tools/panel-texts.json), each voice's and their mean
 - evaluate_model - a checkpoint (exported, 7-bit - export.py, as NN_EVAL_DIR/<name>/multi.json and multi.bin, which make
-  train's package stage packages - and packaged, package.py, as NN_EVAL_DIR/<name>/voiceModel.js) or a packaged module
+  train's package stage packages - and packaged, package.py, as NN_EVAL_DIR/<name>/voiceModel.js; with the recipe's
+  voice hiss, its voices' hiss depths calibrated first - calibrate.py - and set in the export) or a packaged module
   (unpacked - tools/unpack.js) spoken and scored, and the module's gap to its source (quality.py - each voice's fdL12
   over the training speech's held-out clips, the package speaking - with the plain measures of the same clips: the
   spectrum's balance, the voice's steadiness, the pitch's spread) - NN_EVAL_DIR/<name>/result.json
@@ -39,7 +40,9 @@ import time
 import numpy
 
 from .books import display_path
-from .export import export, load_model
+from .calibrate import calibrate, calibration_lines
+from .calibrate import load_settings as hiss_settings
+from .export import export, load_model, set_hiss
 from .package import module_size, package
 from . import RECIPE_PATH, ROOT, corpora, g2p, quality, read_json, tts
 from .tts import PANEL_TEXTS_PATH
@@ -130,10 +133,13 @@ def score_model(model_path, out_dir, settings, whisper_workers=6):
 # make train's evaluation and gate
 #
 
-# The settings - the recipe's (train/data/train.json) panel, and its speakers: the training speech's voices' keys (tts voices)
+# The settings - the recipe's (train/data/train.json) panel, its speakers: the training speech's voices' keys (tts
+# voices), and the voices' calibration (hiss - the recipe's voice hiss, calibrate.py's; a recipe without it, none)
 def load_config(path=RECIPE_PATH):
     recipe = read_json(path)
-    return {**{key: value for key, value in recipe['panel'].items() if key != 'description'}, 'speakers': list(recipe['tts']['voices'])}
+    hiss = hiss_settings(path)
+    return {**{key: value for key, value in recipe['panel'].items() if key != 'description'}, 'speakers': list(recipe['tts']['voices']),
+            **({'hiss': hiss} if hiss else {})}
 
 
 # A path relative to the repository root as an absolute path
@@ -149,7 +155,8 @@ def log_line(text):
 
 def evaluate_model(name, checkpoint, settings, whisper_workers=6, jobs=8):
     """Export, package, speak, and score a checkpoint (its export EVAL_DIR/<name>/EXPORT_VOICE.json and .bin, its module
-    EVAL_DIR/<name>/MODULE_NAME), or speak and score a packaged module (a .js path - unpacked to its export, tools/unpack.js)
+    EVAL_DIR/<name>/MODULE_NAME - with settings hiss, its voices' hiss depths calibrated and set in both: the result's
+    hiss), or speak and score a packaged module (a .js path - unpacked to its export, tools/unpack.js)
     as packaged, and measure the module's gap to its source (quality.gap - jobs renderers) - its result (also
     EVAL_DIR/<name>/result.json)"""
     out_dir = os.path.join(EVAL_DIR, name)
@@ -158,6 +165,7 @@ def evaluate_model(name, checkpoint, settings, whisper_workers=6, jobs=8):
     os.makedirs(out_dir)
     start = time.time()
     model_path = os.path.join(out_dir, EXPORT_VOICE)
+    calibration = None
     if checkpoint.endswith('.js'):
         module_path = root_path(checkpoint)
         subprocess.run(['node', os.path.join(ROOT, 'tools', 'unpack.js'), module_path, model_path], check=True)
@@ -165,15 +173,26 @@ def evaluate_model(name, checkpoint, settings, whisper_workers=6, jobs=8):
             module = file.read()
     else:
         model, state = load_model(checkpoint)
-        export(model, state, EXPORT_VOICE, out_dir)
+        export(model, state, EXPORT_VOICE, out_dir, {} if settings.get('hiss') else None)
         module = package(model_path)
         module_path = os.path.join(out_dir, MODULE_NAME)
         with open(module_path, 'w', encoding='utf-8') as file:
             file.write(module)
+        # The voices' hiss depths - the module calibrated as exported (no depths), then the depths in the export and
+        # the module
+        if settings.get('hiss'):
+            calibration = calibrate(module_path, os.path.join(out_dir, 'hiss'), settings['hiss'], jobs)
+            set_hiss(model_path, {key: voice['hiss'] for key, voice in calibration['voices'].items()})
+            module = package(model_path)
+            with open(module_path, 'w', encoding='utf-8') as file:
+                file.write(module)
+            for line in calibration_lines(calibration):
+                log_line(f'{name}: {line}')
     parameters = read_json(model_path + '.json')['parameterCount']
     size = module_size(module)
     result = {'name': name, 'checkpoint': checkpoint, 'parameters': parameters,
-              'size': {'moduleBytes': size['bytes'], 'moduleGzipBytes': size['gzipBytes']}}
+              'size': {'moduleBytes': size['bytes'], 'moduleGzipBytes': size['gzipBytes']},
+              **({'hiss': calibration} if calibration else {})}
     result.update(score_model(model_path, out_dir, settings, whisper_workers))
     result['gap'] = quality.gap(module_path, os.path.join(out_dir, 'gap'), settings['gap']['perVoice'], jobs)
     result['panel']['gap'] = result['gap']['fdL12']

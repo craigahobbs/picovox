@@ -14,7 +14,7 @@ import unittest.mock
 
 import numpy
 
-from picovox_train import ROOT, export, package, panel, tts
+from picovox_train import ROOT, calibrate, export, package, panel, tts
 from tests import ctc_fixtures, helpers, model_fixtures
 from tests.helpers import captured, write_wav
 
@@ -139,6 +139,7 @@ PANEL = {'rate': 16000, 'gap': {'perVoice': 3},
          'tolerance': {'wer': 1.0, 'gap': 0.02, 'presence': 0.3, 'steady': 0.3, 'pitchSpread': 0.05, 'duration': 0.02}}
 VOICES = {'female': {'voice': 'Harper', 'sex': 'female'}, 'male': {'voice': 'Trevor', 'sex': 'male'}}
 SETTINGS = {**PANEL, 'speakers': ['female', 'male']}
+HISS = {'perVoice': 2, 'depths': [0, 3]}
 
 # A fake gap (quality.gap's result)
 GAP = {'model': None, 'perVoice': 3, 'clips': 4, 'fdL12': 2000.0, 'fdL6': 1500.0, 'presence': -0.52, 'steady': -1.5, 'pitchSpread': 0.8,
@@ -183,7 +184,13 @@ class TestEvaluation(unittest.TestCase):
     def test_settings(self):
         self.assertEqual(panel.load_config(self.config), SETTINGS)
         self.assertEqual(panel.load_config()['speakers'][:2], ['male', 'female'])
-        self.assertEqual(set(panel.load_config()), {'rate', 'gap', 'tolerance', 'speakers'})
+        self.assertEqual(set(panel.load_config()), {'rate', 'gap', 'tolerance', 'speakers', 'hiss'})
+        # (the voices' calibration - the recipe's voice hiss)
+        self.assertEqual(panel.load_config()['hiss'], calibrate.load_settings())
+        config = os.path.join(self.root, 'train-hiss.json')
+        with open(config, 'w', encoding='utf-8') as file:
+            json.dump({'tts': {'voices': VOICES}, 'panel': PANEL, 'voice': {'hiss': {'description': 'the depths', **HISS}}}, file)
+        self.assertEqual(panel.load_config(config), {**SETTINGS, 'hiss': HISS})
         absolute = os.path.abspath(os.path.join(os.sep, 'a', 'b'))
         self.assertEqual(panel.root_path(absolute), absolute)
         self.assertEqual(panel.root_path('train/data'), os.path.join(ROOT, 'train/data'))
@@ -222,6 +229,47 @@ class TestEvaluation(unittest.TestCase):
         self.assertEqual(result['parameters'], export.parameter_count(export.load_model(self.checkpoint)[0]))
         self.assertFalse(os.path.exists(os.path.join(out_dir, 'stale')))
         self.assertEqual(panel.load_result('voice'), result)
+
+    def test_evaluate_model_hiss(self):
+        # A checkpoint with the recipe's calibration - exported with its sonorants, its module calibrated (as exported:
+        # no depths), and the voices' depths set in the export and the module the panel scores and the gap renders
+        calls = []
+        calibrated = []
+
+        def fake_calibrate(module, out_dir, settings, jobs):
+            with open(module, encoding='utf-8') as file:
+                calibrated.append((module, out_dir, settings, jobs, file.read()))
+            return {'perVoice': 2, 'depths': [0, 3], 'voices': {'male': {'hiss': 2.5, 'steady': [-0.5, 0.1]},
+                                                             'female': {'hiss': 0.0, 'steady': [0.2, 0.6]}}}
+        with unittest.mock.patch.object(panel, 'score_model', side_effect=self.score_model_hiss), \
+                unittest.mock.patch.object(panel.quality, 'gap', side_effect=self.gap(calls)), \
+                unittest.mock.patch.object(panel, 'calibrate', side_effect=fake_calibrate), \
+                captured() as (_, stderr):
+            result = panel.evaluate_model('voice', self.checkpoint, {**SETTINGS, 'hiss': HISS}, whisper_workers=2, jobs=3)
+        out_dir = os.path.join(panel.EVAL_DIR, 'voice')
+        module_path = os.path.join(out_dir, 'voiceModel.js')
+        self.assertEqual([item[:4] for item in calibrated], [(module_path, os.path.join(out_dir, 'hiss'), HISS, 3)])
+        self.assertEqual(result['hiss']['voices']['male'], {'hiss': 2.5, 'steady': [-0.5, 0.1]})
+        with open(os.path.join(out_dir, 'multi.json'), encoding='utf-8') as file:
+            manifest = json.load(file)
+        self.assertEqual({speaker['key']: speaker['hiss'] for speaker in manifest['speakers']}, {'male': 2.5, 'female': 0.0})
+        self.assertIn('AA1', manifest['sonorants'])
+        # (the module calibrated has no depths; the module scored has the voices')
+        text = package.package(os.path.join(out_dir, 'multi'))
+        with open(module_path, encoding='utf-8') as file:
+            self.assertEqual(file.read(), text)
+        self.assertNotEqual(calibrated[0][4], text)
+        self.assertEqual(result['size']['moduleBytes'], len(text.encode('utf-8')))
+        self.assertEqual(calls, [(module_path, os.path.join(out_dir, 'gap'), 3, 3)])
+        self.assertRegex(stderr.getvalue(), r'voice: voice +hiss  steady at 0, 3 dB\n.* voice: male +2\.5  -0\.50  \+0\.10\n')
+        self.assertEqual(panel.load_result('voice'), result)
+
+    # The panel's scores of an export with the voices' depths
+    def score_model_hiss(self, model_path, out_dir, settings, whisper_workers):
+        with open(model_path + '.json', encoding='utf-8') as file:
+            self.assertEqual([speaker['hiss'] for speaker in json.load(file)['speakers']], [2.5, 0.0])
+        self.assertEqual((settings, whisper_workers), ({**SETTINGS, 'hiss': HISS}, 2))
+        return {'panel': {'wer': 2.0}, 'panelSpeed': {'realTimeTotal': 20.0}, 'outDir': out_dir}
 
     def test_evaluate_module(self):
         # A packaged module - unpacked (tools/unpack.js), scored as packaged, its gap rendered with the module itself

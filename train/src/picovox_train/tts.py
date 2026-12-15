@@ -676,10 +676,12 @@ def process_clip(task):
             'clipped': float(np.mean(np.abs(samples) >= 0.999))}
 
 
-# A voice's pitch range (Hirst 2011's two passes - floor 0.75 x Q1, ceiling 1.5 x Q3 of the first pass) and median F0
+# A voice's pitch range (Hirst 2011's two passes - floor 0.75 x Q1 of the first pass, and a ceiling of 2 x Q3: his 1.5 x
+# Q3 is under the engine's voices' highest pitch, and a pitch over the ceiling is tracked an octave low - 1.6% of the
+# source's voiced frames, its emphasis; at 2 x Q3, 0.4%, and no fewer at 2.5 or 3) and median F0
 def pitch_range(values):
     import numpy as np  # pylint: disable=import-outside-toplevel
-    return (round(max(50.0, 0.75 * float(np.percentile(values, 25))), 1), round(min(900.0, 1.5 * float(np.percentile(values, 75))), 1),
+    return (round(max(50.0, 0.75 * float(np.percentile(values, 25))), 1), round(min(900.0, 2.0 * float(np.percentile(values, 75))), 1),
             round(float(np.median(values)), 1))
 
 
