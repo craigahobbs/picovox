@@ -354,6 +354,32 @@ class TestMain(unittest.TestCase):
         self.assertEqual(rows[2]['val']['step'], 3)
         self.assertIn('data: 4 utterances, val 2', DATA.last_log)
 
+    def test_prosody_losses(self):
+        # The pitch spread loss in the total at its weight, and the durations' gamma deviance (--duration-loss mean)
+        with DATA.patched():
+            corpus = trainmulti.Corpus('tts', 'train')
+        synth = dsynth.DSynth(24000)
+        sonorants = torch.tensor(trainmulti.sonorant_mask(corpus.data.index['vocab']))
+        batch = trainmulti.collate(corpus, [0, 1], 'cpu')
+
+        def batch_losses(**overrides):
+            torch.manual_seed(1)
+            model = MultiModel(helpers.tiny_config(), priors=trainmulti.MULTI_PRIORS)
+            settings = trainmulti.default_settings(crop=0.1, perceptual_weight=0.0, **overrides)
+            losses = trainmulti.batch_losses(model, synth, batch, settings, numpy.random.default_rng(1), 5, sonorants)[0]
+            return {name: value.detach() for name, value in losses.items()}
+        plain = batch_losses()
+        self.assertNotIn('f0Spread', plain)
+        spread = batch_losses(f0_spread_weight=2.0)
+        self.assertGreater(float(spread['f0Spread']), 0)
+        self.assertAlmostEqual(float(spread['total']), float(plain['total'] + 2.0 * spread['f0Spread']), places=4)
+        mean = batch_losses(duration_loss='mean')
+        self.assertNotEqual(float(mean['durPhone']), float(plain['durPhone']))
+        self.assertEqual(float(mean['f0']), float(plain['f0']))
+        settings = trainmulti.argument_parser().parse_args(['--name', 'x', '--f0-spread-weight', '2', '--duration-loss', 'mean'])
+        self.assertEqual((settings.f0_spread_weight, settings.duration_loss), (2.0, 'mean'))
+        self.assertEqual((trainmulti.default_settings().f0_spread_weight, trainmulti.default_settings().duration_loss), (0.0, 'log'))
+
     def test_perceptual_weight(self):
         # The perceptual loss (perceptual.py - a fake's) on the first --perceptual-crops crops, in the total; loaded once a device; off at 0
         calls = []

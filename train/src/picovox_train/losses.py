@@ -105,8 +105,10 @@ def spectral_loss_constants(rate, max_hz, device):
 
 
 # The duration loss - phones: MSE of log(d + 1); boundary tokens: pause BCE and the paused duration's MSE; <bos> and the
-# last token (the recording's edge silences) at edge_weight
-def duration_loss(outputs, tokens, durations, edge_weight=0.1):
+# last token (the recording's edge silences) at edge_weight. mean: the durations' loss is the gamma deviance instead,
+# (d + 1) / p - log((d + 1) / p) - 1 of the prediction p - a relative error too, but least at the mean duration (the MSE
+# of logs is least at the geometric mean, under it: the voices spoke 5% faster than their source)
+def duration_loss(outputs, tokens, durations, edge_weight=0.1, mean=False):
     log_duration, pause_logit, log_paused = outputs.unbind(-1)
     valid = tokens != PAD
     lengths = valid.sum(dim=1)
@@ -118,12 +120,31 @@ def duration_loss(outputs, tokens, durations, edge_weight=0.1):
     phone = (tokens >= FIRST_PHONE).float() * weight
     boundary = (is_boundary(tokens) | (tokens == BOS)).float() * weight
     paused = (durations > 0).float()
-    phone_loss = ((log_duration - target) ** 2 * phone).sum() / phone.sum().clamp(min=1)
+    # (a duration's loss of its predicted log)
+    def loss(predicted):
+        if mean:
+            return torch.exp(target - predicted) - (target - predicted) - 1
+        return (predicted - target) ** 2
+    phone_loss = (loss(log_duration) * phone).sum() / phone.sum().clamp(min=1)
     pause_loss = (torch.nn.functional.binary_cross_entropy_with_logits(pause_logit, paused, reduction='none') * boundary).sum() / \
         boundary.sum().clamp(min=1)
     paused_weight = boundary * paused
-    paused_loss = ((log_paused - target) ** 2 * paused_weight).sum() / paused_weight.sum().clamp(min=1)
+    paused_loss = (loss(log_paused) * paused_weight).sum() / paused_weight.sum().clamp(min=1)
     return phone_loss, pause_loss, paused_loss
+
+
+# The pitch spread loss - the standard deviation of each clip's voiced frames' log F0 [B, T], the predicted against the
+# recording's (their difference's size; the clips of at least min_frames voiced frames - voiced [B, T], 1 or 0): the F0
+# loss alone predicts the middle of the pitches a text is spoken with, flatter than any take of it (the voices' pitch
+# was 79% as spread as their source's)
+def f0_spread_loss(log_f0, target, voiced, min_frames=20):
+    count = voiced.sum(dim=1)
+
+    def spread(values):
+        center = (values * voiced).sum(dim=1, keepdim=True) / count.clamp(min=1)[:, None]
+        return torch.sqrt(((values - center) ** 2 * voiced).sum(dim=1) / count.clamp(min=1) + 1e-8)
+    enough = (count >= min_frames).float()
+    return ((spread(log_f0) - spread(target)).abs() * enough).sum() / enough.sum().clamp(min=1)
 
 
 # The silent frame (the parameters' defaults) and the mask of the levels that silence it (av, ah, af) on a device - made once per device

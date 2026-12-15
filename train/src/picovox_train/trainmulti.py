@@ -65,7 +65,7 @@ from . import RECIPE_PATH, ROOT, discriminator, dsynth, optim, params, perceptua
 from .corpora import file_sha256
 from .data import DATA_DIR, SAMPLE_RATE, CorpusData
 from .model import FIRST_PHONE, MultiModel, core_parameter_count, parameter_count, save_checkpoint
-from .losses import F_INDEX, PRIORS, duration_loss, f0_track, render_values, spectral_loss, spectral_loss_constants
+from .losses import F_INDEX, PRIORS, duration_loss, f0_spread_loss, f0_track, render_values, spectral_loss, spectral_loss_constants
 
 # The runs' directory (checkpoints and logs)
 RUNS_DIR = os.environ.get('NN_RUNS_DIR', os.path.join(ROOT, 'build', 'nn', 'runs'))
@@ -372,7 +372,8 @@ def batch_losses(model, synth, batch, args, rng, seed, sonorants, prepared=None,
                     frame_count=batch.get('frameCount'))
     unit = outputs['unit']
     losses = {}
-    losses['durPhone'], losses['durPause'], losses['durPaused'] = duration_loss(outputs['duration'], batch['tokens'], batch['durations'])
+    losses['durPhone'], losses['durPause'], losses['durPaused'] = duration_loss(
+        outputs['duration'], batch['tokens'], batch['durations'], mean=args.duration_loss == 'mean')
 
     # F0 regression (log), voiced frames weighted fully
     values = model.parameters_from_unit(unit)
@@ -382,6 +383,8 @@ def batch_losses(model, synth, batch, args, rng, seed, sonorants, prepared=None,
     target_f0 = torch.log(batch['f0'][:, :frames])
     f0_weight = frame_mask * (batch['voiced'][:, :frames] + 0.1)
     losses['f0'] = ((log_f0 - target_f0).abs() * f0_weight).sum() / f0_weight.sum()
+    if args.f0_spread_weight:
+        losses['f0Spread'] = f0_spread_loss(log_f0, target_f0, frame_mask * (batch['voiced'][:, :frames] > 0.5))
 
     # Formant order, smoothness, frication resonances below the band
     formants = values[..., F_INDEX]
@@ -437,7 +440,8 @@ def batch_losses(model, synth, batch, args, rng, seed, sonorants, prepared=None,
     total = (losses['spectral'] + args.duration_weight * (losses['durPhone'] + losses['durPause'] + losses['durPaused']) +
              args.f0_weight * losses['f0'] + losses['order'] +
              args.smooth_weight * losses['smooth'] + losses['band'] + args.sonorant_frication * losses['sonorantAf'] +
-             losses['eqSmooth'] + (args.perceptual_weight * losses['perceptual'] if args.perceptual_weight else 0))
+             losses['eqSmooth'] + (args.perceptual_weight * losses['perceptual'] if args.perceptual_weight else 0) +
+             (args.f0_spread_weight * losses['f0Spread'] if args.f0_spread_weight else 0))
     losses['total'] = total
     if with_values:
         return losses, audio, target, quality_stats(values.detach(), frame_mask), values
@@ -500,6 +504,9 @@ def argument_parser():
     parser.add_argument('--warmup', type=int)
     parser.add_argument('--duration-weight', type=float)
     parser.add_argument('--f0-weight', type=float)
+    parser.add_argument('--f0-spread-weight', type=float, default=0.0, help="the pitch spread loss's weight (0, off)")
+    parser.add_argument('--duration-loss', choices=['log', 'mean'], default='log',
+                        help="the durations' loss - the MSE of logs, or the gamma deviance (least at the mean duration)")
     parser.add_argument('--smooth-weight', type=float)
     parser.add_argument('--perceptual-weight', type=float, help='the perceptual loss\'s weight (perceptual.py - 0, off)')
     parser.add_argument('--perceptual-crops', type=int, help='the perceptual loss\'s crops a step (default all)')

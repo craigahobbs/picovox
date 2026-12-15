@@ -71,6 +71,45 @@ class TestLosses(unittest.TestCase):
         self.assertAlmostEqual(float(pause), math.log(2), places=5)
         self.assertAlmostEqual(float(paused), float((target[0, [0, 4]] ** 2).mean()), places=5)
 
+    def test_duration_loss_mean(self):
+        # The gamma deviance - none at the durations, and least at their mean (the MSE of logs, at their geometric mean)
+        tokens = torch.tensor([[model.BOS, 20, model.WORD, 21, 5, model.PAD]])
+        durations = torch.tensor([[2, 3, 0, 4, 5, 0]])
+        target = torch.log1p(durations.float())
+        outputs = torch.stack([target, torch.where(durations > 0, 20.0, -20.0), target], dim=-1)
+        phone, pause, paused = losses.duration_loss(outputs, tokens, durations, mean=True)
+        self.assertLess(float(phone), 1e-9)
+        self.assertLess(float(pause), 1e-6)
+        self.assertLess(float(paused), 1e-9)
+        tokens = torch.tensor([[20, 21, 22, 23]])
+        durations = torch.tensor([[1, 3, 7, 31]])
+
+        def least(mean):
+            guesses = torch.linspace(0.5, 3.5, 3001)
+            values = [float(losses.duration_loss(torch.full((1, 4, 3), float(guess)), tokens, durations, edge_weight=1.0, mean=mean)[0])
+                      for guess in guesses]
+            return float(torch.exp(guesses[values.index(min(values))]))
+        self.assertAlmostEqual(least(True), (2 + 4 + 8 + 32) / 4, delta=0.02)
+        self.assertAlmostEqual(least(False), (2 * 4 * 8 * 32) ** 0.25, delta=0.02)
+
+    def test_f0_spread_loss(self):
+        # Each clip's voiced frames' spread, the predicted against the recording's; a clip of few voiced frames isn't counted
+        torch.manual_seed(1)
+        target = 5 + 0.2 * torch.randn(3, 200)
+        voiced = torch.ones(3, 200)
+        voiced[1, 100:] = 0
+        voiced[2, 10:] = 0
+        self.assertLess(float(losses.f0_spread_loss(target, target, voiced)), 1e-6)
+        flat = 5 + 0.5 * (target - 5)
+        expected = (0.5 * target[0].std(unbiased=False) + 0.5 * target[1, :100].std(unbiased=False)) / 2
+        self.assertAlmostEqual(float(losses.f0_spread_loss(flat, target, voiced)), float(expected), places=5)
+        # (a shifted pitch - the same spread; the unvoiced frames' pitch - not counted)
+        moved = flat + 1.0
+        moved[1, 100:] = 9.0
+        self.assertAlmostEqual(float(losses.f0_spread_loss(moved, target, voiced)), float(expected), places=5)
+        # (no clip with enough voiced frames - no loss)
+        self.assertEqual(float(losses.f0_spread_loss(flat, target, voiced, min_frames=500)), 0.0)
+
     def test_silence(self):
         silence, mask = losses._silence('cpu')  # pylint: disable=protected-access
         self.assertEqual(float(silence[params.INDEX['av']]), params.FLOOR_DB)
