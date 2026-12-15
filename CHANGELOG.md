@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.0.12 (2026-12-15)
+
+- [20bffce](https://github.com/craigahobbs/picovox/commit/20bffce) - voices: the voice network is retrained with the source's pitch tracked through its emphasis and each voice's hiss measured against its source - on the same speech as 2.0.11's, the voiced sound's steadiness 0.2 dB under the source's (was 0.9 - the fuzz on the voice; nearer the source's in 11 of the 12 voices), the pitch 95% as spread as the source's (91%), Whisper's word error rate 0.88% (0.96%), and the gap to the source 2,117 (2,104); 280,547 parameters, 419 KB, the package 1,002 KB packed, and as fast without a JIT
+
+- [58cdd7f](https://github.com/craigahobbs/picovox/commit/58cdd7f) - voices: each voice has a hiss depth - the network speaks frication noise under its vowels and other sonorants that its source doesn't have (the training's losses reward it, and a cap in the training moves it elsewhere), so the package lowers it in those sounds' frames by a depth measured for each voice against its source after the training, to a limit of 9 dB (the voice model's speakers' `hiss`, dB, and its `sonorants` - `lib/model.js`); a model without depths speaks as before
+
+- [58cdd7f](https://github.com/craigahobbs/picovox/commit/58cdd7f) - voices: the pitch the training teaches follows the source's emphasis - a voice's pitch ceiling was under its highest pitch, and a pitch over the ceiling was tracked, and taught, an octave low (1.5% of the voiced frames; 0.4% with the ceiling at twice the pitch's third quartile)
+
+- [58cdd7f](https://github.com/craigahobbs/picovox/commit/58cdd7f) - training: the voice's probes (`picovox_train.probe`, `picovox_train.fit`) and its runbook (`train/RUNBOOK-VOICE.md`) - what a difference from the source is made of, and what it is worth on the source's own clips, found before a training is spent on it; the voices' calibration in make train's evaluation (`picovox_train.calibrate`, the recipe's `voice` `hiss`); and an experiment's runs (`make -j train-voice TRAIN_DIR=build/exp/NAME TRAIN_VOICE_ARGS='--seed 2'`)
+
+- [67faa24](https://github.com/craigahobbs/picovox/commit/67faa24) - training: a training's checkpoints are of the data they were trained on - a run whose training data was built again from other inputs starts over (it had resumed the finished checkpoints and trained nothing)
+
+- [20f775e](https://github.com/craigahobbs/picovox/commit/20f775e) - the paper: Section 13.13 - causes found before a training, and a voice's settings measured from its source - and the abstract and introduction for this version
+
+- [ee24d71](https://github.com/craigahobbs/picovox/commit/ee24d71) - docs: the README, the model's header, and the gate's descriptions say 2.0.11's voice where they still said 2.0.10's
+
 ## 2.0.11 (2026-12-15)
 
 - [78a0510](https://github.com/craigahobbs/picovox/commit/78a0510) - voices: the voice network is retrained by a recipe measured against its source in plain terms, for what listeners reported - the voices muffled, and under a light fuzz that surged with the voice. Against the source's own clips (2.0.10's voices on the same speech in parentheses): the voiced sound's steadiness 0.9 dB under the source's (1.6), the pitch 91% as spread (80%), the speech as long (3% short), the spectrum's presence 0.5 dB under (2 to 3.5 dB under as shipped, with the shelf); Whisper's word error rate 0.96% (1.41%); the gap to the source in the recognizer's features 2,104 (2,059 - 2.2% farther: the recognizer rewards the flutter the fix removes, which the source doesn't have - the paper's Section 13.12); the network is 280,547 parameters (282,627) and the package 1,001 KB packed (1,002 KB)

@@ -2,7 +2,7 @@
 
 Craig A. Hobbs, with Claude (Anthropic)
 
-December 2026 - a working paper, updated as the work it describes finishes; this version describes picovox 2.0.11.
+December 2026 - a working paper, updated as the work it describes finishes; this version describes picovox 2.0.12.
 The sections keep the order the work took: the earlier ones report the systems the shipped one replaced (the
 rule-based synthesizer, the teacher and its distillation, the human recordings), with the numbers measured then.
 
