@@ -9,8 +9,6 @@
 // VARIANT (and REFERENCE - lib/ by default) is a variant's name (build/perf/variants/NAME/lib) or a lib directory. The
 // speed is tools/perf/speed.js's (one lib in a process - two libs timed in one process time unevenly).
 
-/* simple-lint-disable no-console */
-
 import {defaultTexts} from './timing.js';
 import {existsSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';

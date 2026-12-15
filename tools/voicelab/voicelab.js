@@ -15,7 +15,7 @@
 // {question, choice, versionIndex, version (the chosen version's name), order (the versions as played), plays, note,
 // answeredAt}.
 
-/* simple-lint-disable no-unresolved-import -- the lab runs staged (make voicelab): the package's lib/ is beside it as
+/* simple-esm-lint-disable no-unresolved-import -- the lab runs staged (make voicelab): the package's lib/ is beside it as
    picovox/lib/, and make train's voice as trained/ */
 import {
     createSentenceRenderer, defaultSampleRate, paragraphPause, sentenceFrames, sentencePause, voiceTable

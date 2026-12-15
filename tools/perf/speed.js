@@ -10,8 +10,6 @@
 // A LIB is a variant's name (build/perf/variants/NAME/lib), a lib directory, or lib. For jsc, the lib is copied to
 // build/perf/speed/ with the G2P's weights inflated (the shell has no DecompressionStream).
 
-/* simple-lint-disable no-console */
-
 import {cpSync, existsSync, mkdirSync, rmSync, writeFileSync} from 'node:fs';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {join, resolve} from 'node:path';

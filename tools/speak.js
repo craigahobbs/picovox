@@ -13,8 +13,6 @@
 //
 // It prints one JSON line: the audio seconds, and the seconds spent loading, in the network, and rendering.
 
-/* simple-lint-disable no-console */
-
 import {readFileSync, writeFileSync} from 'node:fs';
 import {NAMES} from '../lib/params.js';
 import {encodeWav} from '../lib/wav.js';

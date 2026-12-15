@@ -5,8 +5,6 @@
 // TYPE is a front-end command (tools/perf/lab.js): timing, pipeline, parallel, bench, info, or reload. With no client,
 // the command goes to every client that has polled.
 
-/* simple-lint-disable no-console */
-
 import process from 'node:process';
 
 
