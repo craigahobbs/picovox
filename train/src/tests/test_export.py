@@ -173,7 +173,8 @@ class TestExport(unittest.TestCase):
 
 class TestExportParity(unittest.TestCase):
     """lib/model.js against PyTorch with the export's dequantized weights - the browser path's inference is the exported
-    model's (the parity check - tools/parity.js: the exported models are its committed inputs)"""
+    model's (the parity check - tools/parity.js: the exported models are its committed inputs; the model's head is the
+    recipe's, one frame a decoder frame - interpolate)"""
 
     @classmethod
     def setUpClass(cls):
@@ -182,7 +183,7 @@ class TestExportParity(unittest.TestCase):
         cls.patches = model_fixtures.patched_dirs(cls.root)
         cls.data_dir = cls.patches.__enter__()
         model_fixtures.write_data(cls.data_dir)
-        cls.checkpoint = model_fixtures.write_checkpoint(os.path.join(cls.root, 'voice.pt'), seed=3)
+        cls.checkpoint = model_fixtures.write_checkpoint(os.path.join(cls.root, 'voice.pt'), seed=3, interpolate=True)
 
     @classmethod
     def tearDownClass(cls):

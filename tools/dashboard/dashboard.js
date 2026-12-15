@@ -254,6 +254,8 @@ const chartHelp = {
     'band': 'A penalty when the frication resonances (the hiss of s, sh, f) move above the recording\'s bandwidth limit.',
     'sonorantAf': 'A penalty on hiss (frication) inside vowels and other sonorants, where there shouldn\'t be any - in dB/10 ' +
         'above the allowed level.',
+    'sonorantNoise': 'A penalty on noise (aspiration and frication) under the voiced sound of vowels and other sonorants - a fuzz on ' +
+        'the voice - in dB/10 above the allowed level.',
     'eqSmooth': 'A penalty on jagged channel equalizers - each speaker\'s smooth recording-channel coloring.',
     'score': 'The validation score - spectral + phone durations + pitch (it doesn\'t pick the checkpoint: a stage\'s last is its model).',
     'b1': 'The median first-formant bandwidth (Hz) on the voice\'s strong frames - narrow (about 80-150 Hz) sounds clear; ' +

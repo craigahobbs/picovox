@@ -2,8 +2,8 @@
 // https://github.com/craigahobbs/picovox/blob/main/LICENSE
 
 import * as voiceModule from '../lib/models/voiceModel.js';
+import {NAMES, PARAMETERS} from '../lib/params.js';
 import {loadModel, sentences, speakFrames, streamFrames} from '../lib/model.js';
-import {NAMES} from '../lib/params.js';
 import {strict as assert} from 'node:assert';
 import {g2pModel} from '../lib/models/g2pModel.js';
 import {loadG2p} from '../lib/g2p.js';
@@ -191,6 +191,45 @@ test('streamFrames', () => {
     assert.equal(chunks[chunks.length - 1].length, 1);
     assert.deepEqual(plain(chunks.flat()), plain(whole.frames));
     assert.deepEqual(stream.sentences, whole.sentences);
+});
+
+
+test('speakFrames, interpolate', () => {
+    // A model whose head speaks one frame a decoder frame (config.interpolate - here the package's model, its head's first
+    // frame): the frame after each is halfway to the next (in the parameters' scales - a log parameter's, the geometric
+    // mean), and a sentence's last frames are its last decoder frame's
+    const model = {...multi, 'config': {...multi.config, 'interpolate': true}};
+    const text = 'It was the best of times, it was the worst of times. It was the age of wisdom.';
+    const {frames, sentences: spoken} = speakFrames(model, text, {'speaker': 0});
+    const whole = speakFrames(multi, text, {'speaker': 0});
+    assert.equal(frames.length, whole.frames.length);
+    assert.deepEqual(spoken, whole.sentences);
+    const isLog = PARAMETERS.map(({scale}) => scale === 'log');
+    const fixed = new Set([NAMES.indexOf('jitter'), NAMES.indexOf('shimmer')]);
+    const close = (value, expected) => Math.abs(value - expected) <= 1e-9 * Math.max(1, Math.abs(expected));
+    let start = 0;
+    for (const {durations} of spoken) {
+        const count = 2 * durations.reduce((sum, duration) => sum + duration, 0);
+        assert(count > 100);
+        for (let index = 0; index < count; index += 2) {
+            const frame = frames[start + index];
+            const next = frames[start + Math.min(index + 2, count - 2)];
+            const halfway = Array.from(frame, (value, ix) => (isLog[ix] ? Math.sqrt(value * next[ix]) : 0.5 * (value + next[ix])));
+            assert.deepEqual(Array.from(frame), Array.from(whole.frames[start + index]));
+            const between = Array.from(frames[start + index + 1]);
+            assert(between.every((value, ix) => fixed.has(ix) || close(value, halfway[ix])), `frame ${index + 1}`);
+        }
+        // (the frames differ - the model's own second frames aren't halfway)
+        assert.notDeepEqual(Array.from(frames[start + 1]), Array.from(whole.frames[start + 1]));
+        assert.deepEqual(Array.from(frames[start + count - 1]), Array.from(frames[start + count - 2]));
+        start += count;
+    }
+    // (the end frame)
+    assert.equal(start + 1, frames.length);
+    assert.deepEqual(Array.from(frames[start]), Array.from(frames[start - 1]));
+
+    // The chunks are the same frames, wherever a chunk ends
+    assert.deepEqual(plain([...streamFrames(model, text, {'speaker': 0}).chunks].flat()), plain(frames));
 });
 
 

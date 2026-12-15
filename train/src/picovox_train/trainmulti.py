@@ -31,6 +31,10 @@ smoothness, frication band) plus:
   in their frames the frication noise (af) above the voicing level less --sonorant-af-db is penalized, so the critic's
   push for aperiodic high-frequency energy goes to the aspiration (glottal-modulated, through the tract) rather than
   to flat static
+- the sonorant noise cap (--sonorant-noise) - a fuzz on the voice is noise under its harmonics: in the sonorants' voiced
+  frames (the whole phone) the aspiration noise (ah) above the voicing level less --sonorant-noise-db is penalized, and
+  the frication noise (af) above the level 12 dB lower - with the head that can't alternate its frames (model.py's
+  interpolate), the voiced sound as steady from one pitch period to the next as the network can speak it
 - a smoothness penalty on each speaker's channel equalizer (its second differences)
 
 Checkpoints and the log go to build/nn/runs/<name>/ (last.pt every --save-every steps and at each validation - the
@@ -402,6 +406,14 @@ def batch_losses(model, synth, batch, args, rng, seed, sonorants, prepared=None,
     excess = torch.relu(values[..., params.INDEX['af']] - values[..., params.INDEX['av']] + args.sonorant_af_db) / 10
     losses['sonorantAf'] = (excess * sonorant).sum() / sonorant.sum().clamp(min=1)
 
+    # The sonorant noise cap - ah above av - sonorant_noise_db, and af above the level 12 dB lower (dB / 10), in the
+    # sonorant tokens' voiced frames
+    voiced_sonorant = sonorants[token_at].repeat_interleave(model.config['subframes'], dim=1).float() * frame_mask * \
+        (batch['voiced'][:, :frames] > 0.5)
+    headroom = args.sonorant_noise_db - values[..., params.INDEX['av']]
+    noise = sum(torch.relu(values[..., params.INDEX[name]] + headroom + lower) for name, lower in (('ah', 0), ('af', 12))) / 10
+    losses['sonorantNoise'] = (noise * voiced_sonorant).sum() / voiced_sonorant.sum().clamp(min=1)
+
     # The channel equalizers' smoothness
     eq = model.eq(batch['speaker'])
     losses['eqSmooth'] = ((eq[:, 2:] - 2 * eq[:, 1:-1] + eq[:, :-2]) ** 2).mean() / 100
@@ -441,7 +453,8 @@ def batch_losses(model, synth, batch, args, rng, seed, sonorants, prepared=None,
     total = (losses['spectral'] + args.duration_weight * (losses['durPhone'] + losses['durPause'] + losses['durPaused']) +
              args.f0_weight * losses['f0'] + losses['order'] +
              args.smooth_weight * losses['smooth'] + losses['band'] + args.sonorant_frication * losses['sonorantAf'] +
-             losses['eqSmooth'] + (args.perceptual_weight * losses['perceptual'] if args.perceptual_weight else 0) +
+             args.sonorant_noise * losses['sonorantNoise'] + losses['eqSmooth'] +
+             (args.perceptual_weight * losses['perceptual'] if args.perceptual_weight else 0) +
              (args.f0_spread_weight * losses['f0Spread'] if args.f0_spread_weight else 0))
     losses['total'] = total
     if with_values:
@@ -514,6 +527,8 @@ def argument_parser():
     parser.add_argument('--frication-max-hz', type=float)
     parser.add_argument('--sonorant-frication', type=float, help='the sonorant frication penalty weight')
     parser.add_argument('--sonorant-af-db', type=float, help='frication allowed this far below the voicing')
+    parser.add_argument('--sonorant-noise', type=float, help='the sonorant noise cap weight')
+    parser.add_argument('--sonorant-noise-db', type=float, help="the voiced sonorants' aspiration allowed this far below the voicing")
     parser.add_argument('--speaker-noise', type=float, help='Gaussian noise added to the speaker embeddings')
     parser.add_argument('--dropout', type=float)
     parser.add_argument('--weight-decay', type=float)

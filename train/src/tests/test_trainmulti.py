@@ -248,7 +248,7 @@ class TestHelpers(unittest.TestCase):
         self.assertEqual(set(stats), {'b1', 'b2', 'b3', 'ahRel', 'afRel'})
         expected = (losses['spectral'] + losses['durPhone'] + losses['durPause'] + losses['durPaused'] + 2 * losses['f0'] +
                     2 * losses['f0Spread'] + losses['order'] + 0.05 * losses['smooth'] + losses['band'] + losses['sonorantAf'] +
-                    losses['eqSmooth'] + 5 * losses['perceptual'])
+                    losses['sonorantNoise'] + losses['eqSmooth'] + 5 * losses['perceptual'])
         self.assertAlmostEqual(float(losses['total'].detach()), float(expected.detach()), places=4)
         self.assertTrue(all(torch.isfinite(value) for value in losses.values()))
         # (the same again - dropout's draws reseeded)
@@ -381,6 +381,47 @@ class TestMain(unittest.TestCase):
         settings = trainmulti.argument_parser().parse_args(['--name', 'x', '--f0-spread-weight', '2', '--duration-loss', 'mean'])
         self.assertEqual((settings.f0_spread_weight, settings.duration_loss), (2.0, 'mean'))
         self.assertEqual((trainmulti.default_settings().f0_spread_weight, trainmulti.default_settings().duration_loss), (2.0, 'mean'))
+
+    def test_sonorant_noise(self):
+        # The sonorant noise cap - the aspiration above the voicing less --sonorant-noise-db and the frication above the
+        # level 12 dB lower, in the sonorants' voiced frames alone; in the total at its weight
+        with DATA.patched():
+            corpus = trainmulti.Corpus('tts', 'train')
+        synth = dsynth.DSynth(24000)
+        vocab_sonorants = torch.tensor(trainmulti.sonorant_mask(corpus.data.index['vocab']))
+        batch = trainmulti.collate(corpus, [0, 1], 'cpu')
+
+        def batch_losses(sonorants=vocab_sonorants, voiced=None, **overrides):
+            torch.manual_seed(1)
+            model = MultiModel(helpers.tiny_config(), priors=trainmulti.MULTI_PRIORS)
+            settings = trainmulti.default_settings(crop=0.1, perceptual_weight=0.0, **overrides)
+            losses, _, _, _, values = trainmulti.batch_losses(
+                model, synth, {**batch, 'voiced': batch['voiced'] if voiced is None else voiced}, settings,
+                numpy.random.default_rng(1), 5, sonorants, with_values=True)
+            return {name: value.detach() for name, value in losses.items()}, values.detach()
+        everywhere = torch.ones_like(vocab_sonorants)
+        voiced = torch.ones_like(batch['voiced'])
+
+        # (the voicing 100 dB over the cap: every frame of both noises is over it, by 100 and 112 dB less the noises' depth)
+        capped, values = batch_losses(sonorants=everywhere, voiced=voiced, sonorant_noise_db=100.0)
+        mask = torch.zeros(values.shape[:2])
+        for row, item in enumerate(batch['items']):
+            mask[row, :2 * item['frameCount']] = 1
+        level, aspiration, frication = (values[..., params.INDEX[name]] for name in ('av', 'ah', 'af'))
+        expected = (((aspiration - level + 100) + (frication - level + 112)) / 10 * mask).sum() / mask.sum()
+        self.assertGreater(float(expected), 0)
+        self.assertAlmostEqual(float(capped['sonorantNoise']), float(expected), places=4)
+        plain, _ = batch_losses(sonorants=everywhere, voiced=voiced, sonorant_noise_db=100.0, sonorant_noise=0.0)
+        self.assertAlmostEqual(float(capped['total']), float(plain['total'] + capped['sonorantNoise']), places=4)
+
+        # (the sonorants' frames alone, and the voiced frames alone - none, no loss; a cap far above the noise, none)
+        some, _ = batch_losses(voiced=voiced, sonorant_noise_db=100.0)
+        self.assertTrue(0 < float(some['sonorantNoise']) < float(capped['sonorantNoise']))
+        self.assertEqual(float(batch_losses(sonorants=~everywhere, voiced=voiced, sonorant_noise_db=100.0)[0]['sonorantNoise']), 0)
+        self.assertEqual(float(batch_losses(sonorants=everywhere, voiced=0 * voiced, sonorant_noise_db=100.0)[0]['sonorantNoise']), 0)
+        self.assertEqual(float(batch_losses(sonorants=everywhere, voiced=voiced, sonorant_noise_db=-200.0)[0]['sonorantNoise']), 0)
+        settings = trainmulti.default_settings()
+        self.assertEqual((settings.sonorant_noise, settings.sonorant_noise_db), (1.0, 46.0))
 
     def test_perceptual_weight(self):
         # The perceptual loss (perceptual.py - a fake's) on the first --perceptual-crops crops, in the total; loaded once a device; off at 0

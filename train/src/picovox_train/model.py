@@ -58,6 +58,7 @@ MULTI_CONFIG = {
     'decoderLayers': 6,
     'decoderKernel': 9,        # depthwise convolution kernel in the decoder (10 ms frames)
     'subframes': 2,            # parameter frames (5 ms) per decoder frame (10 ms)
+    'interpolate': False,      # the head speaks one frame a decoder frame, the parameter frames between interpolated
     'speakers': 12,            # the speaker table's rows (train/data/train.json's tts voices, in order)
     'jitter': 0.005,
     'shimmer': 0.02,
@@ -204,12 +205,15 @@ class MultiModel(torch.nn.Module):
             for _ in range(cfg['decoderLayers'])
         ])
         self.decoder_norm = torch.nn.LayerNorm(decoder_dim)
-        self.head = torch.nn.Linear(decoder_dim, cfg['subframes'] * params.COUNT)
+        # (interpolate: one frame a decoder frame - a head of a frame a sub-frame learned to alternate them, the two
+        # sub-frames two spectra every 10 ms: a 100 Hz flutter of the voice)
+        head_frames = 1 if cfg['interpolate'] else cfg['subframes']
+        self.head = torch.nn.Linear(decoder_dim, head_frames * params.COUNT)
         with torch.no_grad():
             self.head.weight.mul_(0.1)
             prior = torch.tensor([float((priors or {}).get(name, params.DEFAULTS[name])) for name in params.NAMES])
             unit = params.normalize(prior[None])[0].clamp(0.02, 0.98)
-            self.head.bias.copy_(torch.log(unit / (1 - unit)).repeat(cfg['subframes']))
+            self.head.bias.copy_(torch.log(unit / (1 - unit)).repeat(head_frames))
 
         # The channel equalizer per speaker, and the constant jitter and shimmer
         self.eq_free = torch.nn.Parameter(torch.zeros(cfg['speakers'], params.EQ_BAND_COUNT))
@@ -292,9 +296,15 @@ class MultiModel(torch.nn.Module):
         for layer in self.decoder:
             x = layer(x, mask, condition)
         hidden = self.decoder_norm(x)
-        logits = self.head(hidden)
-        batch, frames, _ = logits.shape
-        return torch.sigmoid(logits.reshape(batch, frames * self.config['subframes'], params.COUNT))
+        unit = torch.sigmoid(self.head(hidden))
+        batch, frames, _ = unit.shape
+        subframes = self.config['subframes']
+        if self.config['interpolate']:
+            # (each frame, then the frames on the way to the next - the last frame's, itself)
+            following_mask = torch.cat([mask[:, 1:], torch.zeros_like(mask[:, :1])], dim=1)
+            following = torch.where(following_mask > 0, torch.cat([unit[:, 1:], unit[:, -1:]], dim=1), unit)
+            unit = torch.stack([torch.lerp(unit, following, sub / subframes) for sub in range(subframes)], dim=2)
+        return unit.reshape(batch, frames * subframes, params.COUNT)
 
     def eq(self, speaker):
         """The channel equalizer gains (dB) [B, EQ_BAND_COUNT] of speaker ids [B]"""

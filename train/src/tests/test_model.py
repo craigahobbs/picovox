@@ -143,6 +143,24 @@ class TestModel(unittest.TestCase):
         _, _, mask, _ = model.MultiModel.regulate(features, torch.zeros(1, 3, dtype=torch.long))
         self.assertEqual(mask.shape, (1, 1, 1))
 
+    def test_interpolate(self):
+        # The head speaks one frame a decoder frame - the sub-frame after it is halfway to the next frame's, and the
+        # last frame's (of each utterance, whatever the batch's padding) its own
+        network = model.MultiModel(tiny_config(interpolate=True), priors={'f0': 150}).eval()
+        self.assertEqual(network.head.weight.shape, (params.COUNT, network.config['decoderDim']))
+        self.assertEqual(model.MultiModel(tiny_config()).head.weight.shape[0], 2 * params.COUNT)
+        tokens, durations = token_batch()
+        unit = network(tokens, durations, torch.tensor([0, 0]))['unit'].detach()
+        self.assertEqual(unit.shape, (2, 26, params.COUNT))
+        self.assertTrue(torch.allclose(unit[0, 1:24:2], 0.5 * (unit[0, 0:23:2] + unit[0, 2:25:2]), atol=1e-6))
+        self.assertTrue(torch.equal(unit[0, 25], unit[0, 24]))
+        self.assertTrue(torch.allclose(unit[1, 1:8:2], 0.5 * (unit[1, 0:7:2] + unit[1, 2:9:2]), atol=1e-6))
+        self.assertTrue(torch.equal(unit[1, 9], unit[1, 8]))
+        self.assertFalse(torch.allclose(unit[0, 0], unit[0, 2]))
+        frames = network.infer(tokens, torch.tensor([0, 0]))['values']
+        self.assertEqual(frames.shape[1] % 2, 1)
+        self.assertTrue(torch.equal(frames[:, -1], frames[:, -2]))
+
     def test_infer(self):
         network = model.MultiModel(tiny_config()).eval()
         tokens, _ = token_batch()
