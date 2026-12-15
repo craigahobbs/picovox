@@ -11,8 +11,9 @@ which dsynth.py (training) and lib/render.js (the browser) render.
             ends) a pause probability and a paused duration
         --> length regulator (each token's features repeated for its duration in 10 ms frames, plus the frame's
             position within its token)
-        --> decoder (conv-FFN blocks) --> parameter head: two 5 ms parameter frames per 10 ms frame, each parameter a
-            sigmoid mapped to its range by params.py's denormalize
+        --> decoder (conv-FFN blocks) --> parameter head: a parameter frame per 10 ms frame and the 5 ms frame between
+            interpolated (the config's interpolate - without it, two frames per 10 ms frame, which a network learns to
+            alternate), each parameter a sigmoid mapped to its range by params.py's denormalize
 
 The outputs stay interpretable - F0, the voicing and noise levels, Rd, the shelf, the formants and bandwidths, the nasal
 pole and zero, the frication spectrum - so the voice and style transforms of params.py apply to them. Jitter and

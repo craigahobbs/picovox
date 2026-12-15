@@ -10,7 +10,7 @@ how PicoVox's networks are designed, trained, and evaluated.
 
 PicoVox speaks English text with twelve natural-sounding male and female voices, entirely on your device - in the
 browser or in Node. There is no recorded speech, no server, no WebAssembly, and no runtime dependencies: a small
-grapheme-to-phoneme network pronounces every word, a small neural network (283K parameters) predicts interpretable
+grapheme-to-phoneme network pronounces every word, a small neural network (281K parameters) predicts interpretable
 source-filter synthesizer parameters every 5 ms, and a JavaScript synthesizer with an LF glottal source renders them.
 The whole package - code and both networks - is about a megabyte.
 
@@ -244,8 +244,8 @@ that runs its own synthesis loop (PicoShelf's worker does):
 | Speed, iPhone without a JIT (Safari over plain http, or in Lockdown Mode; picovox 1.2.0) | About 2.6x real time in one worker; about 3.1-3.4x with the network and the renderer in two workers (`sentenceFrames` and `createSentenceRenderer`) |
 | Startup | About 0.1 s to load both networks (Node, M3 Max) |
 
-The voices have a Whisper word error rate of 1.41% on the listener panel's texts, and a gap to their TTS source of
-2,103 (fdL12) - see [the listener panel](#the-listener-panel).
+The voices have a Whisper word error rate of 0.96% on the listener panel's texts, and a gap to their TTS source of
+2,104 (fdL12) - see [the listener panel](#the-listener-panel).
 
 
 ## How the models are trained

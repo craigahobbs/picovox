@@ -79,7 +79,7 @@ The pipeline's tools:
 
 - panel.py - the listener panel's scoring of an exported model or a packaged module (Whisper's word error rate on the
   panel texts, and the gap to its source - quality.py), and make train's gate (the trained voice within the recipe's
-  tolerance of the shipped one)
+  tolerances of the shipped one - the word error rate, the gap, and the plain measures)
 - smoke.py - every training entry point for a few steps on the CPU (the pipeline's smoke test)
 - quality.py - the gap: each voice's distance from its source clips (the training speech) in the pinned wav2vec2
   recognizer's features (fdL12, the Frechet distance of its layer 12's frames, the package speaking - voice training's

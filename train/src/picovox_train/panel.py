@@ -8,7 +8,7 @@ model is spoken by the browser path, tools/speak.js, and by the package's, tools
     PYTHONPATH=train/src build/venv-train/bin/python -B -m picovox_train.panel COMMAND ...
 
     eval NAME=CHECKPOINT [--whisper-workers 3] [-j 8]    # a checkpoint or a packaged module
-    gate NAME --against NAME                             # within the tolerance of another
+    gate NAME --against NAME                             # within the tolerances of another
 
 - transcribe - whisper.cpp base.en (downloads/whisper/ggml-base.en.bin), cached beside each WAV; words and edit_distance give
   the word error rate - the panel's intelligibility, and its one judge independent of the training's recognizer
@@ -22,8 +22,8 @@ model is spoken by the browser path, tools/speak.js, and by the package's, tools
   spectrum's balance, the voice's steadiness, the pitch's spread) - NN_EVAL_DIR/<name>/result.json
 - eval and gate - make train's: the shipped model (the baseline - a module's result is cached in the training speech's
   directory, keyed by the module and the evaluation's inputs, so a shipped model is evaluated once) and the trained
-  voice evaluated, and the gate - the voice within the recipe's tolerance of the baseline (NN_EVAL_DIR/summary.json;
-  the exit status 1 if not)
+  voice evaluated, and the gate - the voice within the recipe's tolerances of the baseline: its word error rate, its
+  gap, and each plain measure's distance from the source (NN_EVAL_DIR/summary.json; the exit status 1 if not)
 """
 
 import argparse
