@@ -20,6 +20,9 @@ import json
 import os
 import sys
 
+# (run as a file, its own directory - the package's - leads the path, where the package's modules would be imported
+# for others of their names: torch's filelock)
+sys.path[:] = [path for path in sys.path if os.path.abspath(path or '.') != os.path.dirname(os.path.abspath(__file__))]
 sys.path.insert(0, os.path.join(os.getcwd(), 'train', 'src'))
 
 # pylint: disable=wrong-import-position
