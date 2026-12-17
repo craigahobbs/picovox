@@ -8,7 +8,7 @@ session reads it first and keeps it current.
 - Read it before starting work. Do the *Now* item unless the user asks for something else.
 - Update it in the same sitting when a result lands (the scoreboard, the item's line, a log line), a rank changes, an
   item starts or stops (*Mode*), or the user decides something (*Decisions*, dated).
-- An item that fails moves to *Dead ends* with its numbers and where its record is - never deleted, never retried
+- An item that fails moves to *Dead Ends* with its numbers and where its record is - never deleted, never retried
   without a new reason written here.
 - Details live in the paper and the runbooks; this file is one line of result and a pointer. Keep it under about 150
   lines: fold old log lines into the items they changed.
@@ -52,7 +52,7 @@ no training), *experiment* (seed runs in `build/exp/`), *adopting* (a training i
 - **Waiting for the user:** nothing.
 
 
-## The list
+## The List
 
 Ranked by impact, effort, and what it teaches (high, medium, low). Each item names its first cheap step and what
 result ends it.
@@ -105,7 +105,7 @@ addition beside the network-only rule.
 - 2026-12-17, Claude: item 3 before any more hand labels - hand labels fixed every reported word and no unseen one.
 
 
-## Dead ends
+## Dead Ends
 
 - Regression to per-clip fitted parameters, and a small latent for the detail: the change is unpredictable from the
   text and too high-dimensional (2026-12-14; Section 13.12).

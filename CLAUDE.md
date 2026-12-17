@@ -2,7 +2,7 @@
 
 Notes for coding agents working in this repository.
 
-## The plan
+## The Plan
 
 [`PLAN.md`](PLAN.md) is the working plan - where the project stands against its goal (the scoreboard), what is being
 done now (its mode), the ranked list of what comes next and why, the user's decisions, and the dead ends. Read it
