@@ -264,6 +264,8 @@ class TestFrontend(unittest.TestCase):
         self.assertEqual(words('93,000 sq mi, 530 cu mi, 27 GW, 55 mph, 5 mL and 5 sq of it'),
                          'ninety three thousand square miles <comma> five hundred thirty cubic miles <comma> twenty seven gigawatts '
                          '<comma> fifty five miles per hour <comma> five milliliters and five sq of it <period>')
+        self.assertEqual(words('5 cy of gravel and 1 cy of sand'),
+                         'five cubic yards of gravel and one cubic yard of sand <period>')
         self.assertEqual(words('A km away, 4G and 5 Ma ago'), 'a km away <comma> four g and five ma ago <period>')
         self.assertEqual(words('Its diameter: 3 in'), 'its diameter <comma> three inches <period>')
         self.assertEqual(words('At least 1/4 in. below, 1/2 cm (2 in) and 1 1/2 in wide, 3 in x 4 in'),

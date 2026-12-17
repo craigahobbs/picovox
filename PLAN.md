@@ -79,9 +79,8 @@ result ends it.
    doesn't determine it (the paper's Sections 13.12, 13.13). First step, no training: can a small critic tell fitted
    control tracks from the network's, and by which parameters and rates? A training only after, over seeds.
 6. **Small fixes, one batch** (low / low / low): a regnal numeral is an ordinal ("Henry VIII") and "an IV drip" isn't
-   a numeral; "5 cy" is "five cubic yards" (now "five sy" - a unit for `lib/lexicon.js`'s table, as "cu yd" is
-   already; the user, 2026-12-17); `tools/heteronyms.js` through the package's sentence path; dictionary possessives
-   out of the G2P's training (the rule says them); "nonchalant" and "contemn" (2.0.13's two new errors among frequent
+   a numeral; `tools/heteronyms.js` through the package's sentence path; dictionary possessives out of the G2P's
+   training (the rule says them); "nonchalant" and "contemn" (2.0.13's two new errors among frequent
    words).
 7. **Weak heteronym readings** (low to medium / medium / medium): "read" past and present first - nothing written to
    order has moved it. Natural book sentences labeled by a reader, never the exam's.
@@ -128,3 +127,4 @@ addition beside the network-only rule.
 
 - 2026-12-17: 2.0.13 released and deployed; this file written from the round's results and the 2026-12-15 review.
   Item 2 drafted, then the list set aside at the user's word.
+- 2026-12-17: "cy" after a number is cubic yards ("5 cy" was "five sy"), in `lib/lexicon.js`'s unit table and its port.

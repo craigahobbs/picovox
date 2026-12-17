@@ -265,6 +265,9 @@ test('lexicon.textToPhrases, units', () => {
         ['and', 'five', 'feet', 'tall']
     ]);
     assert.deepEqual(textToPhrases('5 ft.').map((phrase) => phrase.end), ['period']);
+    assert.deepEqual(textToPhrases('5 cy of gravel and 1 cy of sand').map(wordTexts), [
+        ['five', 'cubic', 'yards', 'of', 'gravel', 'and', 'one', 'cubic', 'yard', 'of', 'sand']
+    ]);
 
     // "C" or "c" after a number is cups where it can't be another's symbol - after a simple fraction, or after a whole
     // number to 12 before a word that isn't a function word; a fraction of a kitchen measure is read plainly

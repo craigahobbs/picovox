@@ -147,7 +147,8 @@ TITLE_ABBREVIATIONS = {
 # are "square" and "cubic" (lib/lexicon.js's units and unitPrefixes)
 UNITS = {
     'km': ['kilometer', 'kilometers'], 'm': ['meter', 'meters'], 'cm': ['centimeter', 'centimeters'], 'mm': ['millimeter', 'millimeters'],
-    'nm': ['nanometer', 'nanometers'], 'mi': ['mile', 'miles'], 'ft': ['foot', 'feet'], 'yd': ['yard', 'yards'],
+    'nm': ['nanometer', 'nanometers'], 'mi': ['mile', 'miles'], 'ft': ['foot', 'feet'],
+    'yd': ['yard', 'yards'], 'cy': ['cubic yard', 'cubic yards'],
     'kg': ['kilogram', 'kilograms'], 'g': ['gram', 'grams'], 'mg': ['milligram', 'milligrams'], 'lb': ['pound', 'pounds'],
     'lbs': ['pounds', 'pounds'], 'oz': ['ounce', 'ounces'], 'ml': ['milliliter', 'milliliters'], 'mL': ['milliliter', 'milliliters'],
     'ha': ['hectare', 'hectares'], 'mph': ['mile per hour', 'miles per hour'], 'kW': ['kilowatt', 'kilowatts'],
