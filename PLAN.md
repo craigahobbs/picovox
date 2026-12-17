@@ -44,12 +44,12 @@ Picovox 2.0.13 (4eff67d), measured 2026-12-15 (the voice) and 2026-12-16 (the pr
 
 ## Mode
 
-**Probing** - no training is running, and nothing is uncommitted but this plan's work. Modes: *probing* (measuring,
+**Idle** - no training is running and nothing is uncommitted. Modes: *probing* (measuring,
 no training), *experiment* (seed runs in `build/exp/`), *adopting* (a training in `build/train` and its gate),
 *releasing*.
 
-- **Now:** item 2.
-- **Waiting for the user:** nothing.
+- **Now:** nothing - the list waits for the user's word to start (2026-12-17). Item 2 is first, and has a draft.
+- **Waiting for the user:** the word to start.
 
 
 ## The List
@@ -63,7 +63,8 @@ result ends it.
    word, word unlike its label, and heteronym on one blind sheet, judged by a reader who sees only the sheet; the
    paper's Section 9.17, `train/RUNBOOK.md` Section 8 step 8. Its tools are scratch outside the repository. First
    step: the tools as a tested module, the two texts and the 2026-12-16 verdicts with them. The texts' words are never
-   labeled.
+   labeled. Started 2026-12-17 and set aside: a draft (`~/tmp/picovox-unseen/draft/` on the training machine, with
+   its README) reproduces 2026-12-16's 34 and 36 wrong of 22,867; its tests and notes are owed.
 3. **Probe: the source labels unseen words** (high / medium / high). Three quarters of the wrong words in unseen text
    are words no label covers, and the last round moved them not at all. The source voices say every word some way:
    have them speak unlabeled words, and let the recognizer vote among candidate pronunciations (as `measure` does for
@@ -124,3 +125,4 @@ addition beside the network-only rule.
 ## Log
 
 - 2026-12-17: 2.0.13 released and deployed; this file written from the round's results and the 2026-12-15 review.
+  Item 2 drafted, then the list set aside at the user's word.
