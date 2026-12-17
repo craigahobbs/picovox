@@ -137,6 +137,12 @@ PERIOD_ABBREVIATIONS = {
     'esq': 'esquire', 'jr': 'junior', 'sr': 'senior', 'mt': 'mount', 'vol': 'volume', 'fig': 'figure'
 }
 
+# The titles abbreviated before a name - capitalized, with their period, before a capitalized word (lib/lexicon.js's
+# titleAbbreviations)
+TITLE_ABBREVIATIONS = {
+    'Sen': 'senator', 'Gov': 'governor', 'Rep': 'representative', 'Sgt': 'sergeant', 'Cmdr': 'commander', 'Supt': 'superintendent'
+}
+
 # The units after a number, by their symbols as written - the unit's words, and its plural's; "sq" and "cu" before one
 # are "square" and "cubic" (lib/lexicon.js's units and unitPrefixes)
 UNITS = {
@@ -179,39 +185,77 @@ UNIT_POWERS = {'2': 'square', '²': 'square', '3': 'cubic', '³': 'cubic'}
 # The symbols read as words - a minus sign before a number too (lib/lexicon.js's symbolWords)
 SYMBOL_WORDS = {
     '&': ['and'], '+': ['plus'], '=': ['equals'], '×': ['times'], '±': ['plus', 'or', 'minus'], '≈': ['approximately'],
-    '<': ['less', 'than'], '>': ['greater', 'than'], '~': ['about'], '−': ['minus'], '-': ['minus']
+    '<': ['less', 'than'], '>': ['greater', 'than'], '~': ['about'], '−': ['minus'], '-': ['minus'], '#': ['number']
 }
+
+# A web name's marks read as words - a file's or a site's name, an e-mail address, a web address (lib/lexicon.js's
+# webMarks)
+WEB_MARKS = {'.': 'dot', '/': 'slash', '@': 'at', '_': 'underscore', ':': 'colon'}
 
 # Number words
 ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',
         'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen']
 TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety']
 
-# The text's tokens - a.m. or p.m., a dotted abbreviation (letters with their periods, and "Ph.D." or "PhD"), a unit with a
-# slash or a power (km/h, m2), degrees (°, °C, °F), a word, a time (10:30, 10:30 a.m., 10pm), an amount of money (with its
-# scale - $5 million, $5M), a number (its thousands grouped by commas or not; with a decimal fraction, a percent sign, or
-# an ordinal or plural suffix; a decimal fraction alone - ".75", not after a letter, a digit, or a period), a symbol read
-# as a word (a minus sign before a number too), or a punctuation mark (a
-# parenthesis too - lib/lexicon.js's tokenPattern), matched without case
+# The text's tokens - a web name (a web address - to a space, any JavaScript's \s matches - an e-mail address, or a file's
+# or a site's name - "example.com", "src/main.js" - with a possessive's -s), a.m. or p.m., a dotted abbreviation (letters
+# with their periods, and "Ph.D." or "PhD"), a unit with a slash or a power (km/h, m2), degrees (°, °C, °F), a word, a
+# time (10:30, 10:30 a.m., 10pm), a ratio (3:1 - its second number one digit), an amount of money (with its scale - $5
+# million, $5M), a simple fraction, a telephone number (555-0142, (775) 555-0142, 1-800-555-0199), two numbers with a
+# hyphen (a range or a score - 5-10, 1939-45; with a percent sign), a number of times or a size (3x, 2x4), a dotted
+# number (a version or an address - 1.2.3, 192.168.1.1), a number (its thousands grouped by commas or not; with a decimal
+# fraction, a percent sign, or an ordinal or plural suffix; a decimal fraction alone - ".75", not after a letter, a
+# digit, or a period), a symbol read as a word (a minus sign before a number too, and # - "#1"), or a punctuation mark
+# (a parenthesis too - lib/lexicon.js's webTokens, plainTokens, and tokenPattern), matched without case
 DIGITS_PATTERN = r'(?:\d{1,3}(?:,\d{3})+(?!\d)|\d+)'
 MERIDIEM_PATTERN = r'[ap]\.?m\.?(?![a-z])'
-TOKEN_REGEX = re.compile('|'.join([
+WEB_TOKENS = [
+    r'https?://[a-z0-9][^\s\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff<>"]*[a-z0-9/]',
+    r"[a-z0-9][a-z0-9._+-]*@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?:'s)?(?![a-z0-9'])",
+    r"[a-z][a-z0-9_-]+(?:[./][a-z0-9_-]+)*\.[a-z]{2,}(?:/[a-z0-9_-]+(?:\.[a-z0-9_-]+)*)*(?:'s)?(?![a-z0-9@'])"
+]
+PLAIN_TOKENS = [
     r'[ap]\.m\.?(?![a-z])',
     r'(?:(?:[a-z]\.)+[a-z]|ph\.?d)\.?(?![a-z])',
     r'(?:km|mi|cm|mm|ft|m)(?:/(?:hr|h|s|min)|[23²³])(?![a-z0-9])',
     r'°(?:[ \t]?[cf](?![a-z]))?',
     r"[a-z][a-z']*\.?",
     rf'\d{{1,2}}(?::\d{{2}}(?!\d)(?:[ \t]*{MERIDIEM_PATTERN})?|[ \t]*{MERIDIEM_PATTERN})',
+    r'(?<![\d:.])\d{1,3}:\d(?![\d:])',
     rf'[$£€](?:{DIGITS_PATTERN}(?:\.\d+)?|\.\d+)(?:(?:[ \t\r\n]+(?:thousand|million|billion|trillion)|bn|[kmbt])(?![a-z]))?',
     r'(?<![\d/.])\d{1,2}/(?:2|3|4|8|16|32|64)(?![\d/])',
+    r'(?<![\d-])(?:(?:\+?1[- ])?(?:\(\d{3}\)[ \t]?|\d{3}-))?\d{3}-\d{4}(?![\d%-])',
+    r'(?<![\d.,/-])\d+-\d+(?![\d/-]|[.,]\d)%?(?![a-z])',
+    r'(?<![\d.,])\d+x\d*(?![a-z0-9])',
+    r'\d+(?:\.\d+){2,}',
     rf"{DIGITS_PATTERN}(?:\.\d+%?|%|(?:st|nd|rd|th|'?s)(?![a-z]))?",
     r'(?<![a-z\d.])\.\d+%?',
-    r'[&+=×±≈]|[<>~](?=[ \t]?\d)|−(?=\d)|(?<![^ \t\r\n(])-(?=\d)',
+    r'[&+=×±≈]|[<>~](?=[ \t]?\d)|#(?=\d)|−(?=\d)|(?<![^ \t\r\n(])-(?=\d)',
     '[.,;:!?()]'
-]), re.ASCII | re.IGNORECASE)
+]
+TOKEN_REGEX = re.compile('|'.join(WEB_TOKENS + PLAIN_TOKENS), re.ASCII | re.IGNORECASE)
+PLAIN_TOKEN_REGEX = re.compile('|'.join(PLAIN_TOKENS), re.ASCII | re.IGNORECASE)
+WEB_TOKEN_REGEX = re.compile('(?:' + '|'.join(WEB_TOKENS) + ')$', re.ASCII | re.IGNORECASE)
+WEB_PARTS_REGEX = re.compile(r'([./@_:])')
+WEB_RUNS_REGEX = re.compile(r'[a-z]+|\d+', re.ASCII)
+WEB_SCHEME_REGEX = re.compile(r'^https?://')
+WEB_QUERY_REGEX = re.compile(r'[?#].*$')
+WEB_ADDRESS_REGEX = re.compile(r'[:@]')
+WEB_CAPITAL_REGEX = re.compile(r'\.[A-Z]')
+PHONE_TOKEN_REGEX = re.compile(r'^(?:(?:\+?1[- ])?(?:\(\d{3}\)[ \t]?|\d{3}-))?\d{3}-\d{4}$', re.ASCII)
+RATIO_REGEX = re.compile(r'^\d+:\d$', re.ASCII)
+PAIR_REGEX = re.compile(r'^(\d+)-(\d+)(%?)$', re.ASCII)
+TIMES_REGEX = re.compile(r'^\d+x', re.ASCII)
+RANGE_YEAR_REGEX = re.compile(r'^[12]\d{3}$', re.ASCII)
+
+# The words before two numbers with a hyphen that make them a range, and the words after a rising pair - a plural or a
+# measure (lib/lexicon.js's rangeBefore and rangeAfter)
+RANGE_BEFORE = {'pages', 'pp', 'ages', 'aged', 'chapters', 'verses', 'vv', 'lines', 'years', 'from'}
+RANGE_AFTER_REGEX = re.compile(r'^(?:[a-z]{2,}[^s]s|people|men|women|children|feet|percent)$')
+
 COMPOUND_UNIT_REGEX = re.compile(r'^([a-z]+)(?:/([a-z]+)|(.))$')
 COMPOUND_TOKEN_REGEX = re.compile(r'^[a-z]+[/23²³]')
-PLAIN_NUMBER_REGEX = re.compile(r'^(?:\d[\d,]*(?:\.\d+)?|\.\d+)$', re.ASCII)
+PLAIN_NUMBER_REGEX = re.compile(r'^(?:\d[\d,]*(?:\.\d+)?|\.\d+|\d+-\d+)$', re.ASCII)
 FRACTION_REGEX = re.compile(r'^\d+/\d+$', re.ASCII)
 INITIAL_START_REGEX = re.compile(r'^[A-Z]\.')
 DOTTED_REGEX = re.compile(r'^(?:(?:[a-z]\.)+[a-z]|ph\.?d)\.?$')
@@ -222,6 +266,7 @@ TITLED_REGEX = re.compile(r'^[A-Z][a-z]')
 NUMBER_REGEX = re.compile(r'^([\d,]*)(?:\.(\d+))?(\D*)$', re.ASCII)
 MONEY_REGEX = re.compile(r'^(\D)([\d,]*)(?:\.(\d+))?(?:\s+([a-z]+)|([a-z]+))?$', re.ASCII)
 CALIBER_REGEX = re.compile(r'^\.[1-9]\d{1,2}$', re.ASCII)
+DOTTED_NUMBER_REGEX = re.compile(r'^\d+(?:\.\d+){2,}$', re.ASCII)
 CALIBER_WORD_REGEX = re.compile(r'^calib(?:er|re)\.?$')
 CAMEL_REGEX = re.compile(r'(?<=[a-z])(?<!^Mc)(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z]{2})')
 PHD_REGEX = re.compile(r'^ph\.?d', re.IGNORECASE)
@@ -326,6 +371,50 @@ def number_token_words(token):
     return words
 
 
+# A part of a dotted number or a web name in words - one or two digits its number, a longer one (or one with a leading
+# zero) its digits (partWords)
+def part_words(part):
+    return digit_words(part) if len(part) > 2 or part.startswith('0') else number_words(int(part))
+
+
+# A dotted number's words - a version's parts with "point" between them (1.2.3 as one point two point three, 2.0.12 as
+# two point zero point twelve), an address's with "dot" (four parts, none over 255 - 192.168.1.1 as one nine two dot one
+# six eight dot one dot one); a part of one or two digits is its number, a longer one (or one with a leading zero) its
+# digits (dottedNumberWords)
+def dotted_number_words(token):
+    parts = token.split('.')
+    separator = 'dot' if len(parts) == 4 and all(len(part) <= 3 and int(part) <= 255 for part in parts) else 'point'
+    words = []
+    for index, part in enumerate(parts):
+        if index:
+            words.append(separator)
+        words.extend(part_words(part))
+    return words
+
+
+# A web name's words - a file's or a site's name, an e-mail address, or a web address as it is said: its marks as words,
+# a part without a vowel its letters' names, its digits a number or digits, a hyphen a word's break; a web address
+# without its scheme, its query, or its last slash; a possessive's -s is its last word's (webWords)
+def web_words(token):
+    lower = token.lower()
+    possessive = '\'s' if lower.endswith('\'s') else ''
+    name = WEB_QUERY_REGEX.sub('', WEB_SCHEME_REGEX.sub('', lower.removesuffix('\'s'))).removesuffix('/')
+    words = []
+    for part in WEB_PARTS_REGEX.split(name):
+        if part in WEB_MARKS:
+            words.append(WEB_MARKS[part])
+        else:
+            for run in WEB_RUNS_REGEX.findall(part):
+                words.extend(part_words(run) if run[0].isdigit() else [run] if re.search('[aeiouy]', run) else list(run))
+    words[-1] += possessive
+    return words
+
+
+# A telephone number's digit groups in words - digit by digit, a zero as "oh" (phoneWords)
+def phone_words(token):
+    return [['oh' if digit == '0' else ONES[int(digit)] for digit in group] for group in re.findall(r'\d+', token)]
+
+
 # The currencies' words - the unit, its plural, the hundredth, its plural (currencies)
 CURRENCIES = {
     '$': ('dollar', 'dollars', 'cent', 'cents'), '£': ('pound', 'pounds', 'penny', 'pence'), '€': ('euro', 'euros', 'cent', 'cents')
@@ -406,6 +495,18 @@ def camel_words(token):
     return [(token[start:end], start) for start, end in zip(starts, starts[1:])]
 
 
+# A matched token's tokens, each with its offset in it - a web name whole (but a match that isn't a name - a sentence's
+# period without its space, or an abbreviation's - as its plain tokens), else a camel-cased word's parts (matchTokens)
+def match_tokens(token):
+    if not WEB_TOKEN_REGEX.match(token):
+        return camel_words(token)
+    first = token.split('.')[0]
+    if WEB_ADDRESS_REGEX.search(token) or not (WEB_CAPITAL_REGEX.search(token) or first.lower() in ABBREVIATIONS or
+                                               first.lower() in PERIOD_ABBREVIATIONS or first in TITLE_ABBREVIATIONS):
+        return [(token, 0)]
+    return [(word, match.start() + start) for match in PLAIN_TOKEN_REGEX.finditer(token) for word, start in camel_words(match.group(0))]
+
+
 # The words of a unit with a slash or a power, as written - "km/h" as kilometers per hour, "m2" as square meters (the
 # plural, but after the number 1); None if it isn't written as a unit is (lib/lexicon.js's compoundUnitWords)
 def compound_unit_words(cased, singular):
@@ -444,7 +545,7 @@ def capital_items(text):
             parenthesis_end = False
 
     source = plain_letters(text).replace('‘', '\'').replace('’', '\'')
-    tokens = [(word, match.start() + start) for match in TOKEN_REGEX.finditer(source) for word, start in camel_words(match.group(0))]
+    tokens = [(word, match.start() + start) for match in TOKEN_REGEX.finditer(source) for word, start in match_tokens(match.group(0))]
 
     # A token as written, without a last period ('' beyond the text); whether the token at index is a number - a
     # unit's ("5 km", "1 1/2 in"; with "sq" or "cu" between, "5 sq mi") - and whether it is 1; and whether a unit's
@@ -457,6 +558,19 @@ def capital_items(text):
 
     def is_fraction(index):
         return bool(FRACTION_REGEX.match(token_at(index)))
+
+    def is_range_word(index):
+        return bare_token(index).lower() in RANGE_BEFORE
+
+    # (two numbers with a hyphen are a range between years, after a range's word, or in a rising pair with a percent
+    # sign or before a plural or a unit)
+    def is_range(index):
+        low, high, percent = PAIR_REGEX.match(token_at(index)).groups()
+        following = bare_token(index + 1)
+        is_years = bool(RANGE_YEAR_REGEX.match(low)) and (len(high) == 2 or bool(RANGE_YEAR_REGEX.match(high)))
+        return is_years or is_range_word(index - 1) or (int(low) < int(high) and (
+            percent != '' or following in UNITS or
+            (bool(RANGE_AFTER_REGEX.match(following.lower())) and following.lower() not in FUNCTION_WORDS)))
 
     def is_number(index):
         return bool(PLAIN_NUMBER_REGEX.match(token_at(index))) or is_fraction(index)
@@ -473,7 +587,29 @@ def capital_items(text):
     for index, (cased, offset) in enumerate(tokens):
         token = cased.lower()
         is_one = token_at(number_index(index)) == '1'
-        if TIME_REGEX.match(token):
+        if WEB_TOKEN_REGEX.match(token):
+            items.extend((word, offset) for word in web_words(token))
+        elif RATIO_REGEX.match(token):
+            # (a ratio - "3:1" as three to one; after a capitalized word, a chapter and its verse - "John 3:5")
+            first, second = token.split(':')
+            verse = bool(TITLED_REGEX.match(token_at(index - 1)))
+            items.extend((word, offset) for word in integer_words(first) + ([] if verse else ['to']) + integer_words(second))
+        elif PHONE_TOKEN_REGEX.match(token) and not (len(token) == 8 and is_range(index)):
+            for group_index, group in enumerate(phone_words(token)):
+                if group_index:
+                    end_phrase('comma', offset)
+                items.extend((word, offset) for word in group)
+        elif PAIR_REGEX.match(token):
+            # (two numbers with a hyphen - a range's "to" between them, else a score's numbers)
+            low, high = token.split('-')
+            words = number_token_words(low) + (['to'] if is_range(index) else []) + number_token_words(high)
+            items.extend((word, offset) for word in words)
+        elif TIMES_REGEX.match(token):
+            # (a number of times - "3x faster" as three times faster - or a size - "2x4" as two by four)
+            first, second = token.split('x')
+            words = number_token_words(first) + (['times'] if second == '' else ['by'] + number_token_words(second))
+            items.extend((word, offset) for word in words)
+        elif TIME_REGEX.match(token):
             items.extend((word, offset) for word in time_words(token))
         elif is_fraction(index):
             if is_number(index - 1):
@@ -482,6 +618,8 @@ def capital_items(text):
         elif CALIBER_REGEX.match(token) and CALIBER_WORD_REGEX.match(token_at(index + 1).lower()):
             # (a caliber - ".45 caliber", ".357-caliber")
             items.extend((word, offset) for word in caliber_words(token[1:]))
+        elif DOTTED_NUMBER_REGEX.match(token):
+            items.extend((word, offset) for word in dotted_number_words(token))
         elif '0' <= token.removeprefix('.')[:1] <= '9':
             items.extend((word, offset) for word in number_token_words(token))
         elif token[0] in CURRENCIES:
@@ -527,6 +665,8 @@ def capital_items(text):
                 if is_part(index - 1):
                     items.extend([('of', offset), ('a', offset)])
                 items.append((UNIT_PREFIXES[cased_bare], offset))
+            elif token.endswith('.') and cased_bare in TITLE_ABBREVIATIONS and 'A' <= token_at(index + 1)[:1] <= 'Z':
+                items.append((TITLE_ABBREVIATIONS[cased_bare], offset))
             elif bare in ABBREVIATIONS:
                 items.append((ABBREVIATIONS[bare], offset))
             elif token.endswith('.') and bare in PERIOD_ABBREVIATIONS:
@@ -576,13 +716,33 @@ def context_sequence(items, titled=frozenset()):
             for index, (item, _) in enumerate(items)]
 
 
+# The -s suffix after a pronunciation's last phone - IH0 Z after a sibilant, S after another voiceless consonant, else Z
+# (lib/lexicon.js suffixedPhones: a possessive's or a contraction's, a spelled word's; g2p.py's rule-labeled words')
+def s_suffix(phones):
+    if phones and phones[-1] in ('S', 'Z', 'SH', 'ZH', 'CH', 'JH'):
+        return ['IH0', 'Z']
+    if phones and phones[-1] in ('P', 'T', 'K', 'F', 'TH'):
+        return ['S']
+    return ['Z']
+
+
+# A possessive's word - "gabe's" as "gabe" (a word of two letters or more; "polish's*" as "polish*" - a context item's
+# mark stays); None if it isn't one (lib/lexicon.js possessiveWord)
+POSSESSIVE_REGEX = re.compile(r"^(.*[a-z]{2})'s(\*?)$")
+
+
+def possessive_word(item):
+    match = POSSESSIVE_REGEX.match(item)
+    return match and match.group(1) + match.group(2)
+
+
 # Tokenize text into phrases (textToPhrases) - [{words: [{text, phones: [{ph, stress}]}], end}];
 # pronounce_word(word) gives a word's ARPAbet phones (default: the G2P network's - lib/lexicon.js setPronouncer with
 # lib/g2p.js loadG2p, as the app does: a word the network finds ambiguous takes the reading its context network chooses
 # from the neighboring words, and a word in capitals the network finds spelled - its spelled head, asked of the word alone
-# or beside words in capitals that are read - is its letters' names - with its -s, the word's); readings ({position:
-# phones}, a word's index in the text's words) replaces words' phones (the voice training data's aligned readings -
-# readings.py)
+# or beside words in capitals that are read - is its letters' names, with its -s); a possessive is its word's phones (in
+# the reading its context chooses) with its -s; readings ({position: phones}, a word's index in the text's words)
+# replaces words' phones (the voice training data's aligned readings - readings.py)
 def text_to_phrases(text, pronounce_word=None, readings=None):
     items, capitals, titled = capital_items(text)
     spelled = set()
@@ -600,18 +760,26 @@ def text_to_phrases(text, pronounce_word=None, readings=None):
                 beside.add(index)
         spelled = {index for index, stem in capitals.items() if stem and g2p.spelled(stem, index in beside)}
 
-        # A word's phones - a spelled word's letters' names (the last with the word's -s), the reading the context
-        # network chooses for an ambiguous word, else the default reading
-        def pronounce_item(word, index):
+        # A word's stem's phones - a spelled word's letters' names, the reading the context network chooses for an
+        # ambiguous word (its items with a possessive's word in its place), else the default reading
+        def pronounce_stem(stem, word, index):
             if index in spelled:
-                names = [LETTER_WORDS.get(letter, letter) for letter in capitals[index]]
-                if word != capitals[index]:
-                    names[-1] += '\'s'
-                return [phone for name in names for phone in g2p.pronounce(name)]
-            return g2p.pronounce(word, g2p.choose_reading(sequence, index) if g2p.ambiguous(word) else 0)
+                return [phone for letter in stem for phone in g2p.pronounce(LETTER_WORDS.get(letter, letter))]
+            reading = 0
+            if g2p.ambiguous(stem):
+                items_sequence = sequence if stem == word else \
+                    sequence[:index] + [possessive_word(sequence[index])] + sequence[index + 1:]
+                reading = g2p.choose_reading(items_sequence, index)
+            return g2p.pronounce(stem, reading)
     else:
-        def pronounce_item(word, _index):
-            return pronounce_word(word)
+        def pronounce_stem(stem, _word, _index):
+            return pronounce_word(stem)
+
+    # A word's phones - a possessive's (and a spelled word with an -s) its word's with the suffix
+    def pronounce_item(word, index):
+        stem = capitals[index] if index in spelled else possessive_word(word) or word
+        phones = pronounce_stem(stem, word, index)
+        return phones if stem == word else phones + s_suffix(phones)
     phrases = []
     words = []
     position = 0
@@ -635,14 +803,14 @@ def text_to_phrases(text, pronounce_word=None, readings=None):
     return phrases
 
 
-# Pronounce texts' words ahead - their words, and the stems of their words in capitals, in the G2P network's batches (its
-# caches: a word pronounced alone costs many times its share of a batch, and a corpus's sentences meet their words one
-# at a time)
+# Pronounce texts' words ahead - their words (a possessive's, its word), and the stems of their words in capitals, in the
+# G2P network's batches (its caches: a word pronounced alone costs many times its share of a batch, and a corpus's
+# sentences meet their words one at a time)
 def warm(texts):
     words = set()
     for text in texts:
         items, capitals, _ = capital_items(text)
-        words.update(item for item, _ in items if isinstance(item, str))
+        words.update(possessive_word(item) or item for item, _ in items if isinstance(item, str))
         words.update(stem for stem in capitals.values() if stem)
     get_g2p().pronounce_many(sorted(words))
 

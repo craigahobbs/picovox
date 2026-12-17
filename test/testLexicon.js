@@ -2,8 +2,8 @@
 // https://github.com/craigahobbs/picovox/blob/main/LICENSE
 
 import {
-    isUnit, moneyWords, numberTokenWords, numberWords, setPronouncer, simpleFractionWords, textToPhrases, timeWords, whWords,
-    yearWords
+    dottedNumberWords, isUnit, moneyWords, numberTokenWords, numberWords, phoneWords, setPronouncer, simpleFractionWords, textToPhrases,
+    timeWords, webWords, whWords, yearWords
 } from '../lib/lexicon.js';
 import {strict as assert} from 'node:assert';
 import {g2pModel} from '../lib/models/g2pModel.js';
@@ -104,6 +104,43 @@ test('lexicon.setPronouncer, readings from context', async () => {
 });
 
 
+test('lexicon.setPronouncer, possessives', async () => {
+    const lexicon = await freshLexicon('set-pronouncer-possessives');
+
+    // A possessive (a contraction's -s too) is its word's phones with its -s - IH0 Z after a sibilant, S after another
+    // voiceless consonant, else Z: the pronouncer is asked of the word, so a possessive is said as its word is (a word of
+    // one letter is asked whole)
+    const asked = [];
+    const choices = [];
+    const phones = {
+        'fox': ['F', 'AA1', 'K', 'S'], 'judge': ['JH', 'AH1', 'JH'], 'pat': ['P', 'AE1', 'T'], 'gabe': ['G', 'EY1', 'B'],
+        'it': ['IH1', 'T'], 'p\'s': ['P', 'IY1', 'Z']
+    };
+    const pronounce = (word, reading = 0) => {
+        asked.push(word);
+        return word === 'read' ? [['R', 'EH1', 'D'], ['R', 'IY1', 'D']][reading] : (phones[word] ?? ['W', 'ER1', 'D']);
+    };
+    pronounce.ambiguous = (word) => word === 'read';
+    pronounce.chooseReading = (items, index) => {
+        choices.push([items, index]);
+        return items[index - 1] === 'the' ? 1 : 0;
+    };
+    lexicon.setPronouncer(pronounce);
+    assert.deepEqual(lexicon.textToPhrases('The fox\'s, the judge\'s, Pat\'s, Gabe\'s: it\'s P\'s').map(wordPhones),
+        [['W ER0 D', 'F AA1 K S IH0 Z'], ['W ER0 D', 'JH AH1 JH IH0 Z'], ['P AE1 T S'], ['G EY1 B Z'], ['IH1 T S', 'P IY1 Z']]);
+    assert.deepEqual(asked, ['the', 'fox', 'the', 'judge', 'pat', 'gabe', 'it', 'p\'s']);
+
+    // An ambiguous word's possessive takes the reading its context chooses for the word - the items' word in its place,
+    // its capital's mark kept
+    assert.deepEqual(lexicon.textToPhrases('The read\'s end. He saw Read\'s end').map(wordPhones),
+        [['W ER0 D', 'R IY1 D Z', 'W ER1 D'], ['W ER0 D', 'W ER1 D', 'R EH1 D Z', 'W ER1 D']]);
+    assert.deepEqual(choices, [
+        [['the', 'read', 'end', '.', 'he', 'saw', 'read\'s*', 'end', '.'], 1],
+        [['the', 'read\'s', 'end', '.', 'he', 'saw', 'read*', 'end', '.'], 6]
+    ]);
+});
+
+
 test('lexicon.setPronouncer, words in capitals', async () => {
     const lexicon = await freshLexicon('set-pronouncer-capitals');
 
@@ -136,8 +173,7 @@ test('lexicon.setPronouncer, words in capitals', async () => {
     ]);
     assert.deepEqual([...asked].toSorted(), ['ai false', 'ai true', 'not false', 'not true', 'us false', 'us true']);
 
-    // A spelled word's -s is its last letter's ("AIs", "US's" - the pronouncer is asked of the capitals)
-    Object.assign(letters, {'eye\'s': ['AY1', 'Z'], 's\'s': ['EH1', 'S', 'IH0', 'Z']});
+    // A spelled word's -s follows its last letter's name ("AIs", "US's" - the pronouncer is asked of the capitals)
     asked.clear();
     assert.deepEqual(lexicon.textToPhrases('AIs, the US\'s nots').map(wordPhones),
         [['EY1 AY1 Z'], ['W ER0 D', 'Y UW1 EH1 S IH0 Z', 'W ER1 D']]);
@@ -284,7 +320,7 @@ test('lexicon.textToPhrases, symbols', () => {
     ]);
     assert.deepEqual(textToPhrases('−5 °C, -3 (-2) and 1939-45 − x').map(wordTexts), [
         ['minus', 'five', 'degrees', 'celsius'], ['minus', 'three'], ['minus', 'two'],
-        ['and', 'nineteen', 'thirty', 'nine', 'forty', 'five', 'x']
+        ['and', 'nineteen', 'thirty', 'nine', 'to', 'forty', 'five', 'x']
     ]);
 });
 
@@ -442,6 +478,8 @@ test('lexicon.textToPhrases, object property names', () => {
     const [phrase] = textToPhrases('The constructor. Constructor tostring valueof');
     assert.deepEqual(wordTexts(phrase), ['the', 'constructor']);
     assert.deepEqual(wordTexts(textToPhrases('Constructor tostring valueof')[0]), ['constructor', 'tostring', 'valueof']);
+    assert.deepEqual(wordTexts(textToPhrases('The c.o.n.s.t.r.u.c.t.o.r spelled')[0]),
+        ['the', 'c', 'o', 'n', 's', 't', 'r', 'u', 'c', 't', 'o', 'r', 'spelled']);
 });
 
 
@@ -476,6 +514,17 @@ test('lexicon.textToPhrases, numbers', () => {
     );
     assert.deepEqual(textToPhrases('It is 4..5 and a.5').map(wordTexts), [['it', 'is', 'four'], ['five', 'and', 'a'], ['five']]);
     assert.deepEqual(textToPhrases('It is .45').map(wordTexts), [['it', 'is', 'point', 'four', 'five']]);
+
+    // A dotted number - a version's points and an address's dots aren't a sentence's ends (a listener's report)
+    assert.deepEqual(
+        textToPhrases('Version 1.2.3 shipped. It runs v2.0.12 at 192.168.1.1, not 10.0.0.1. Then 1.2.3.').map(wordTexts),
+        [
+            ['version', 'one', 'point', 'two', 'point', 'three', 'shipped'],
+            ['it', 'runs', 'v', 'two', 'point', 'zero', 'point', 'twelve', 'at', 'one', 'nine', 'two', 'dot', 'one', 'six', 'eight', 'dot',
+                'one', 'dot', 'one'],
+            ['not', 'ten', 'dot', 'zero', 'dot', 'zero', 'dot', 'one'], ['then', 'one', 'point', 'two', 'point', 'three']
+        ]
+    );
 
     // A caliber is said as a number - two digits, three, three with a zero, and hundreds; without "caliber" a decimal
     assert.deepEqual(
@@ -516,6 +565,190 @@ test('lexicon.textToPhrases, numbers', () => {
     assert.deepEqual(wordTexts(textToPhrases('In the a.m. I am')[0]), ['in', 'the', 'ay', 'em', 'i', 'am']);
     assert.deepEqual(wordTexts(textToPhrases('At 3 amps')[0]), ['at', 'three', 'amps']);
     assert.deepEqual(textToPhrases('The a.mile').map(wordTexts), [['the', 'a'], ['mile']]);
+});
+
+
+test('lexicon.textToPhrases, web names', () => {
+    // A site's or a file's name - its dot isn't a sentence's end; a part without a vowel is its letters
+    assert.deepEqual(
+        textToPhrases('Visit example.com. Open config.json and index.html in src/main.js, then my_file2.txt.').map(wordTexts),
+        [
+            ['visit', 'example', 'dot', 'com'],
+            [
+                'open', 'config', 'dot', 'json', 'and', 'index', 'dot', 'h', 't', 'm', 'l', 'in', 's', 'r', 'c', 'slash', 'main', 'dot',
+                'j', 's'
+            ],
+            ['then', 'my', 'underscore', 'file', 'two', 'dot', 't', 'x', 't']
+        ]
+    );
+    assert.deepEqual(textToPhrases('Node.js and README.md').map(wordTexts), [['node', 'dot', 'j', 's', 'and', 'readme', 'dot', 'm', 'd']]);
+
+    // An e-mail address and a web address - without its scheme, its query, or its last slash
+    assert.deepEqual(
+        textToPhrases('Email russ@jubilee.gov or see https://www.example.com/docs/ today.').map(wordTexts),
+        [[
+            'email', 'russ', 'at', 'jubilee', 'dot', 'gov', 'or', 'see', 'w', 'w', 'w', 'dot', 'example', 'dot', 'com', 'slash', 'docs',
+            'today'
+        ]]
+    );
+
+    // A path after a site's name, and a possessive's -s
+    assert.deepEqual(
+        textToPhrases('See www.example.org/ebooks/100 and example.com\'s page, not russ@jubilee.gov\'s.').map(wordTexts),
+        [
+            [
+                'see', 'w', 'w', 'w', 'dot', 'example', 'dot', 'org', 'slash', 'ebooks', 'slash', 'one', 'zero', 'zero', 'and', 'example',
+                'dot', 'com\'s', 'page'
+            ],
+            ['not', 'russ', 'at', 'jubilee', 'dot', 'gov\'s']
+        ]
+    );
+    assert.deepEqual(textToPhrases('In Mc.Kelvie\'s Annals').map(wordTexts), [['in', 'mc'], ['kelvie\'s', 'annals']]);
+
+    // Not a name - a sentence's period without its space, and an abbreviation's
+    assert.deepEqual(
+        textToPhrases('The end.The start. Mr.Smith left Prof.jones and Sen.Reid. See i.e. this at 5 p.m. in the U.S.A. now').map(wordTexts),
+        [
+            ['the', 'end'], ['the', 'start'], ['mister', 'smith', 'left', 'professor', 'jones', 'and', 'senator', 'reid'],
+            ['see', 'that', 'is', 'this', 'at', 'five', 'pee', 'em', 'in', 'the', 'u', 's', 'ay', 'now']
+        ]
+    );
+});
+
+
+test('lexicon.webWords', () => {
+    assert.deepEqual(webWords('example.com'), ['example', 'dot', 'com']);
+    assert.deepEqual(webWords('Sub-Domain.Example.org'), ['sub', 'domain', 'dot', 'example', 'dot', 'org']);
+    assert.deepEqual(webWords('archive2.tar.gz'), ['archive', 'two', 'dot', 'tar', 'dot', 'g', 'z']);
+    assert.deepEqual(webWords('Example.com\'s'), ['example', 'dot', 'com\'s']);
+    assert.deepEqual(webWords('photo1024.png'), ['photo', 'one', 'zero', 'two', 'four', 'dot', 'p', 'n', 'g']);
+    assert.deepEqual(webWords('first.last@mail.example.com'), ['first', 'dot', 'last', 'at', 'mail', 'dot', 'example', 'dot', 'com']);
+
+    // A web address - its scheme, its query, and its last slash unsaid; a port; an empty part
+    assert.deepEqual(webWords('http://example.com'), ['example', 'dot', 'com']);
+    assert.deepEqual(webWords('https://example.com/a//b/?q=1#top'), ['example', 'dot', 'com', 'slash', 'a', 'slash', 'slash', 'b']);
+    assert.deepEqual(
+        webWords('https://example.com:8080/x'),
+        ['example', 'dot', 'com', 'colon', 'eight', 'zero', 'eight', 'zero', 'slash', 'x']
+    );
+});
+
+
+test('lexicon.textToPhrases, telephone numbers', () => {
+    assert.deepEqual(
+        textToPhrases('Call 555-1234 or (775) 555-0142 before 5, or 1-800-555-0199, or 775-555-0142.').map(wordTexts),
+        [
+            ['call', 'five', 'five', 'five'], ['one', 'two', 'three', 'four', 'or', 'seven', 'seven', 'five'], ['five', 'five', 'five'],
+            ['oh', 'one', 'four', 'two', 'before', 'five'], ['or', 'one'], ['eight', 'oh', 'oh'], ['five', 'five', 'five'],
+            ['oh', 'one', 'nine', 'nine'], ['or', 'seven', 'seven', 'five'], ['five', 'five', 'five'], ['oh', 'one', 'four', 'two']
+        ]
+    );
+});
+
+
+test('lexicon.textToPhrases, telephone numbers and ranges', () => {
+    assert.deepEqual(textToPhrases('555-0142').map(wordTexts), [['five', 'five', 'five'], ['oh', 'one', 'four', 'two']]);
+
+    // A one before the area code; and after a range's word, a range
+    assert.deepEqual(
+        textToPhrases('Call +1 (862) 555-0188.').map(wordTexts),
+        [['call', 'one'], ['eight', 'six', 'two'], ['five', 'five', 'five'], ['oh', 'one', 'eight', 'eight']]
+    );
+    assert.deepEqual(
+        textToPhrases('Lines 863-1080, Vv. 873-1046, from 775-555-0142').map(wordTexts),
+        [
+            ['lines', 'eight', 'hundred', 'sixty', 'three', 'to', 'ten', 'eighty'], ['vv'],
+            ['eight', 'hundred', 'seventy', 'three', 'to', 'ten', 'forty', 'six'], ['from', 'seven', 'seven', 'five'],
+            ['five', 'five', 'five'], ['oh', 'one', 'four', 'two']
+        ]
+    );
+
+    // A rising pair before a plural or a unit, or with a percent sign, is a range too - not a telephone number
+    assert.deepEqual(
+        textToPhrases(
+            'Weighing 500-1000 pounds, 100-2000 people, 250-1000 km, 500-1000% more; call 555-1234 or 867-5309 today.'
+        ).map(wordTexts),
+        [
+            ['weighing', 'five', 'hundred', 'to', 'one', 'thousand', 'pounds'], ['one', 'hundred', 'to', 'two', 'thousand', 'people'],
+            ['two', 'hundred', 'fifty', 'to', 'one', 'thousand', 'kilometers'],
+            ['five', 'hundred', 'to', 'one', 'thousand', 'percent', 'more'], ['call', 'five', 'five', 'five'],
+            ['one', 'two', 'three', 'four', 'or', 'eight', 'six', 'seven'], ['five', 'three', 'oh', 'nine', 'today']
+        ]
+    );
+});
+
+
+test('lexicon.phoneWords', () => {
+    assert.deepEqual(phoneWords('555-0142'), [['five', 'five', 'five'], ['oh', 'one', 'four', 'two']]);
+    assert.deepEqual(phoneWords('+1 800-555-0199')[0], ['one']);
+    assert.deepEqual(
+        phoneWords('(775) 555-0142'),
+        [['seven', 'seven', 'five'], ['five', 'five', 'five'], ['oh', 'one', 'four', 'two']]
+    );
+});
+
+
+test('lexicon.textToPhrases, ranges, times, and ratios', () => {
+    // A range - years, after a range's word, with a percent sign, or a rising pair before a plural or a unit
+    assert.deepEqual(
+        textToPhrases('In 1939-45 and 1914-1918, pages 12-15, from 9-5, 20-30% off, 5-10 minutes, 10-20 People, 5-6 ft. tall, 5-10 km.').
+            map(wordTexts),
+        [
+            ['in', 'nineteen', 'thirty', 'nine', 'to', 'forty', 'five', 'and', 'nineteen', 'fourteen', 'to', 'nineteen', 'eighteen'],
+            ['pages', 'twelve', 'to', 'fifteen'], ['from', 'nine', 'to', 'five'], ['twenty', 'to', 'thirty', 'percent', 'off'],
+            ['five', 'to', 'ten', 'minutes'], ['ten', 'to', 'twenty', 'people'], ['five', 'to', 'six', 'feet', 'tall'],
+            ['five', 'to', 'ten', 'kilometers']
+        ]
+    );
+
+    // A score - a falling pair, a pair before a function word or a word in -ss, a pair alone; not three numbers or a decimal
+    assert.deepEqual(
+        textToPhrases('He scored 3-2 goals; they lost 14-21 as expected, 14-21 across town, 14-21. It was 1-2-3 and 5-10.5 then.').
+            map(wordTexts),
+        [
+            ['he', 'scored', 'three', 'two', 'goals'], ['they', 'lost', 'fourteen', 'twenty', 'one', 'as', 'expected'],
+            ['fourteen', 'twenty', 'one', 'across', 'town'], ['fourteen', 'twenty', 'one'],
+            ['it', 'was', 'one', 'two', 'three', 'and', 'five', 'ten', 'point', 'five', 'then']
+        ]
+    );
+
+    assert.deepEqual(textToPhrases('It ended 3-2').map(wordTexts), [['it', 'ended', 'three', 'two']]);
+    assert.deepEqual(textToPhrases('Add 2-1/2 cups by 2026-12-16').map(wordTexts), [
+        ['add', 'two', 'and', 'one', 'half', 'cups', 'by', 'twenty', 'twenty', 'six', 'twelve', 'sixteen']
+    ]);
+
+    assert.deepEqual(textToPhrases('3:1 odds; see John 3:5 and Genesis 1:1').map(wordTexts), [
+        ['three', 'to', 'one', 'odds'], ['see', 'john', 'three', 'five', 'and', 'genesis', 'one', 'one']
+    ]);
+
+    // A number of times, a size, a ratio (not a time), and a number sign
+    assert.deepEqual(
+        textToPhrases('It was 3x faster on a 2x4. The ratio is 3:1 or 16:9 at 10:30, John 3:16, #1 of 100:1, Psalm 119:105.').
+            map(wordTexts),
+        [
+            ['it', 'was', 'three', 'times', 'faster', 'on', 'a', 'two', 'by', 'four'],
+            ['the', 'ratio', 'is', 'three', 'to', 'one', 'or', 'sixteen', 'to', 'nine', 'at', 'ten', 'thirty'],
+            ['john', 'three', 'sixteen'],
+            ['number', 'one', 'of', 'one', 'hundred', 'to', 'one'], ['psalm', 'one', 'hundred', 'nineteen'],
+            ['one', 'hundred', 'five']
+        ]
+    );
+});
+
+
+test('lexicon.textToPhrases, titles', () => {
+    // A title before a name - capitalized, with its period, before a capitalized word
+    assert.deepEqual(
+        textToPhrases('Sen. Reid met Gov. Sisolak, Rep. Lee, Sgt. Pepper, Cmdr. Data, and Supt. Chalmers.').map(wordTexts),
+        [
+            ['senator', 'reid', 'met', 'governor', 'sisolak'], ['representative', 'lee'], ['sergeant', 'pepper'], ['commander', 'data'],
+            ['and', 'superintendent', 'chalmers']
+        ]
+    );
+    assert.deepEqual(
+        textToPhrases('One more rep. Then he stood. One more Rep. then. A Rep.').map(wordTexts),
+        [['one', 'more', 'rep'], ['then', 'he', 'stood'], ['one', 'more', 'rep'], ['then'], ['a', 'rep']]
+    );
 });
 
 
@@ -633,6 +866,36 @@ test('lexicon.numberTokenWords', () => {
     assert.deepEqual(numberTokenWords('50%'), ['fifty', 'percent']);
     assert.deepEqual(numberTokenWords('3.5%'), ['three', 'point', 'five', 'percent']);
     assert.deepEqual(numberTokenWords('1972%'), ['one', 'thousand', 'nine', 'hundred', 'seventy', 'two', 'percent']);
+});
+
+
+test('lexicon.dottedNumberWords', () => {
+    // A version - its parts' numbers with "point" between
+    assert.deepEqual(dottedNumberWords('1.2.3'), ['one', 'point', 'two', 'point', 'three']);
+    assert.deepEqual(dottedNumberWords('2.0.12'), ['two', 'point', 'zero', 'point', 'twelve']);
+    assert.deepEqual(dottedNumberWords('1.2.3.4.5'), ['one', 'point', 'two', 'point', 'three', 'point', 'four', 'point', 'five']);
+
+    // A part of three digits or more, or with a leading zero, is its digits
+    assert.deepEqual(
+        dottedNumberWords('120.0.6099.71'),
+        ['one', 'two', 'zero', 'point', 'zero', 'point', 'six', 'zero', 'nine', 'nine', 'point', 'seventy', 'one']
+    );
+    assert.deepEqual(dottedNumberWords('01.02.03'), ['zero', 'one', 'point', 'zero', 'two', 'point', 'zero', 'three']);
+
+    // An address - four parts, none over 255 - with "dot" between
+    assert.deepEqual(
+        dottedNumberWords('192.168.1.1'),
+        ['one', 'nine', 'two', 'dot', 'one', 'six', 'eight', 'dot', 'one', 'dot', 'one']
+    );
+    assert.deepEqual(
+        dottedNumberWords('255.255.255.0'),
+        ['two', 'five', 'five', 'dot', 'two', 'five', 'five', 'dot', 'two', 'five', 'five', 'dot', 'zero']
+    );
+    assert.deepEqual(dottedNumberWords('10.0.0.1'), ['ten', 'dot', 'zero', 'dot', 'zero', 'dot', 'one']);
+    assert.deepEqual(
+        dottedNumberWords('300.1.2.3'),
+        ['three', 'zero', 'zero', 'point', 'one', 'point', 'two', 'point', 'three']
+    );
 });
 
 

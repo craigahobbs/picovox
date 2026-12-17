@@ -64,6 +64,12 @@ test('splitSentences, not sentence ends', () => {
         ['It cost 3.50 at example.com today.', true], ['Mr. Smith and Dr. Jones met J. R. Tolkien.', false], ['no. 5 vs. 6.', false]
     ]);
 
+    // A title before a name doesn't end a sentence - capitalized, before a capitalized word
+    assert.deepEqual(sentenceTexts('Sen. Reid met Gov. Sisolak. One more rep. Then he stood. He met the Gov. yesterday.'), [
+        ['Sen. Reid met Gov. Sisolak.', true], ['One more rep.', false], ['Then he stood.', false], ['He met the Gov.', false],
+        ['yesterday.', false]
+    ]);
+
     // "No." is an abbreviation only before a number
     assert.deepEqual(sentenceTexts('"No." He left. I said no. Then No. 7 came.'), [
         ['"No."', true], ['He left.', false], ['I said no.', false], ['Then No. 7 came.', false]
