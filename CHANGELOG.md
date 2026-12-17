@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.0.13 (2026-12-17)
+
+- [5f5e4eb](https://github.com/craigahobbs/picovox/commit/5f5e4eb) - pronunciation: the pronunciation network is retrained for a listener's reports - "Maverik", "concrete", "hertz", "bass" in "bass fishing boat", "row" in "eleven in a row", "progress" in "Progress so far.", "lead" in "the cancer-targeting lead", and "conduct" the verb are said right; the heteronym exam 1,222 of 1,279 (1,218), and of the 20,000 most frequent words 11 not as labeled (52)
+
+- [a570a7d](https://github.com/craigahobbs/picovox/commit/a570a7d) - pronunciation: a possessive or a contraction in -'s is its word as the pronunciation network says it, with its suffix - "Gabe's" was said "gabies" beside "Gabe" said right (the package's one pronunciation rule: IH0 Z after a sibilant, S after another voiceless consonant, else Z)
+
+- [a570a7d](https://github.com/craigahobbs/picovox/commit/a570a7d) - text: a contemporary text's written forms are read as they are said - a version number by its parts (1.2.3 as "one point two point three"), an address with "dot" (192.168.1.1), a web or file name with its marks ("example dot com", an e-mail address, a path's "slash"), a telephone number digit by digit, a range with "to" (1939-45, pages 12-15, 5-10 minutes) and a score without (won 3-2), 3x and 2x4, a ratio (3:1), #1, and a title before a name (Sen., Gov., Sgt.)
+
+- [f2dccbf](https://github.com/craigahobbs/picovox/commit/f2dccbf) - pronunciation: 190 of the pronunciation network's labels from Wiktionary were conversion artifacts it had learned ("aeration" without its last vowel, "behaviorism", "trioxide") - corrected, and the training refuses a label with one
+
+- [f2dccbf](https://github.com/craigahobbs/picovox/commit/f2dccbf) - training: the context network learns grammar while it trains - a side task predicts each window item's part-of-speech tag at training only (the network is the same size): the exam 1,214.1 against 1,209.0 over twelve seeds, and two trainings disagree on 1.4% of unseen heteronyms against 2.3%
+
+- [f2dccbf](https://github.com/craigahobbs/picovox/commit/f2dccbf) - training: the context network's folds gate's margin is 18 points (four trainings drew 19.3 to 20.1 against 20), and the runbook measures a batch of reports on an unseen text judged blind
+
+- [a570a7d](https://github.com/craigahobbs/picovox/commit/a570a7d) - tools: `tools/pronounce.js` speaks a text sentence by sentence, as the package does
+
+- [f2dccbf](https://github.com/craigahobbs/picovox/commit/f2dccbf) - the paper: Section 9.17 - a listener's novel: possessives, written forms, and labels that were wrong
+
+- [5f8e57f](https://github.com/craigahobbs/picovox/commit/5f8e57f) - training: numpy 2.5.5 and torch 2.15.0
+
+- [83dc11c](https://github.com/craigahobbs/picovox/commit/83dc11c) - training: the step check runs as a file again
+
 ## 2.0.12 (2026-12-15)
 
 - [20bffce](https://github.com/craigahobbs/picovox/commit/20bffce) - voices: the voice network is retrained with the source's pitch tracked through its emphasis and each voice's hiss measured against its source - on the same speech as 2.0.11's, the voiced sound's steadiness 0.2 dB under the source's (was 0.9 - the fuzz on the voice; nearer the source's in 11 of the 12 voices), the pitch 95% as spread as the source's (91%), Whisper's word error rate 0.88% (0.96%), and the gap to the source 2,117 (2,104); 280,547 parameters, 419 KB, the package 1,002 KB packed, and as fast without a JIT
