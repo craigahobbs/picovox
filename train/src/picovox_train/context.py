@@ -49,6 +49,14 @@ and the network (the same size - the only one exported) is trained toward their 
 loss, the rest the labels' cross entropy) on its examples and on the labels' transfer windows (unlabeled - the ambiguous
 words' other windows in the books, contextlabels.py), "transferShare" of a batch's size added to each batch. The
 cross-validation's other folds (the gate's held-out accuracy - context.py folds) train one plain network each.
+
+A side task teaches it grammar: while it trains (the teachers too), a layer that isn't the network's predicts each
+window item's part-of-speech tag (the labels' - the tagger's, contextlabels.py) from the window GRU's output at the
+item, "tags" of that loss added. The tagger and the layer are training-time only - the exported network is the same
+size and reads the same input. Over twelve seeds it read the exam 1,214.1 of 1,279 against 1,209.0 (its grammar
+sentences 1,123.7 of 1,172 against 1,117.6), and two trainings disagreed on 1.4% of unseen heteronym tokens against
+2.3%; at twice the weight it read the exam the same, and at six times the sentences that turn on meaning paid (85.6
+of 107 against 90.5).
 """
 
 import argparse
@@ -342,14 +350,23 @@ def build_context(config, slots=READINGS):
                 vectors[present] = final[0]
             return vectors
 
-        # The slots' logits of windows - chars [batch, window, MAX_CHARS], lengths [batch, window]
-        def forward(self, chars, lengths):
+        # The windows' item vectors [batch, window, hidden] and the window GRU's outputs [batch, window, 2 * hidden] - chars
+        # [batch, window, MAX_CHARS], lengths [batch, window]
+        def encode(self, chars, lengths):
             batch, width = lengths.shape
             vectors = self.item_vectors(chars.reshape(batch * width, -1), lengths.reshape(-1)).reshape(batch, width, -1)
             outputs, _ = self.window_gru(vectors)
-            middle = width // 2
+            return vectors, outputs
+
+        # The slots' logits of windows (encode's vectors and outputs) - the middle item's
+        def read(self, vectors, outputs):
+            middle = vectors.shape[1] // 2
             gated = torch.tanh(self.layer(outputs[:, middle])) * torch.tanh(self.word_layer(vectors[:, middle]))
             return self.output(self.dropout(gated))
+
+        # The slots' logits of windows - chars [batch, window, MAX_CHARS], lengths [batch, window]
+        def forward(self, chars, lengths):
+            return self.read(*self.encode(chars, lengths))
 
     return ContextModel()
 
@@ -434,7 +451,9 @@ def teacher_probabilities(teachers, chars, lengths, batch_size=1024):
 
 def train_context(labels, settings, log, teachers=None):
     """Train the context network on the labels' training examples - the model (with teachers, trained toward their mean
-    probabilities too - "distill" of the loss - on the examples and the labels' transfer windows)"""
+    probabilities too - "distill" of the loss - on the examples and the labels' transfer windows; with "tags", the side
+    task: each item's part-of-speech tag - the labels' - predicted from the window GRU's outputs by a layer that isn't
+    the model's, "tags" of its loss added)"""
     import torch  # pylint: disable=import-outside-toplevel
     settings = {**CONTEXT_SETTINGS, **settings}
     torch.set_num_threads(int(settings['threads']))
@@ -459,10 +478,17 @@ def train_context(labels, settings, log, teachers=None):
     distill = float(settings['distill'])
     item_dropout = float(settings['itemDropout'])
     model = build_context(settings)
+    trained = list(model.parameters())
+    tag_weight = float(settings['tags'])
+    if tag_weight:
+        tags = numpy.array([example['tags'] for example in examples], dtype=numpy.int64)
+        transfer_tags = numpy.array(labels['transferTags'], dtype=numpy.int64) if transfer_count else None
+        tag_layer = torch.nn.Linear(2 * int(settings['hidden']), len(labels['tags']) + 1)
+        trained += list(tag_layer.parameters())
     parameters = sum(parameter.numel() for parameter in model.parameters())
     log(f'train-context: {len(examples)} examples ({len(counts)} words), {parameters} parameters'
         f'{f", {len(teachers)} teachers" if teachers else ""}')
-    optimizer = torch.optim.AdamW(model.parameters(), lr=float(settings['lr']), weight_decay=float(settings['weightDecay']))
+    optimizer = torch.optim.AdamW(trained, lr=float(settings['lr']), weight_decay=float(settings['weightDecay']))
     steps, quant_steps, batch_size = int(settings['steps']), int(settings['quantSteps']), int(settings['batch'])
     quantizer = WeightQuantizer(model, EXPORT)
     window_loss, window_start = 0.0, time.time()
@@ -481,19 +507,29 @@ def train_context(labels, settings, log, teachers=None):
             extra = rng.integers(len(transfer), size=transfer_count)
             batch_chars = numpy.concatenate([batch_chars, transfer_chars[extra]])
             batch_lengths = numpy.concatenate([batch_lengths, transfer_lengths[extra]])
+        if tag_weight:
+            batch_tags = tags[batch] if not transfer_count else numpy.concatenate([tags[batch], transfer_tags[extra]])
         if item_dropout:
-            # The context items dropped (as beyond the text), never the word itself
+            # The context items dropped (as beyond the text - their tags too), never the word itself
             dropped = rng.random(batch_lengths.shape) < item_dropout
             dropped[:, WINDOW] = False
             batch_lengths = numpy.where(dropped, 0, batch_lengths)
+            if tag_weight:
+                batch_tags = numpy.where(dropped, 0, batch_tags)
         if quantizing:
             quantizer.quantize()
-        logits = model(torch.from_numpy(batch_chars), torch.from_numpy(batch_lengths))
+        vectors, outputs = model.encode(torch.from_numpy(batch_chars), torch.from_numpy(batch_lengths))
+        logits = model.read(vectors, outputs)
         loss = torch.nn.functional.cross_entropy(logits[:batch_size], torch.from_numpy(slots[batch]))
         if soft is not None:
             targets = soft[batch] if not transfer_count else numpy.concatenate([soft[batch], transfer_soft[extra]])
             soft_loss = -(torch.from_numpy(targets).float() * torch.log_softmax(logits, -1)).sum(-1).mean()
             loss = (1 - distill) * loss + distill * soft_loss
+        if tag_weight:
+            # (0 - no item, or no tag: not predicted)
+            tag_logits = tag_layer(outputs)
+            loss = loss + tag_weight * torch.nn.functional.cross_entropy(
+                tag_logits.reshape(-1, tag_logits.shape[-1]), torch.from_numpy(batch_tags).reshape(-1), ignore_index=0)
         optimizer.zero_grad()
         loss.backward()
         if quantizing:

@@ -10,9 +10,9 @@ to ask the context network. The commands (each with PYTHONPATH=train/src):
     build/venv-train/bin/python -B -m picovox_train.contextlabels books                  # 0. the recipe's books (pinned - books.py)
     build/venv-train/bin/python -B -m picovox_train.contextlabels aligned --out DIR      # 1. the measured readings (the training speech)
     build/venv-train/bin/python -B -m picovox_train.contextlabels tag --out DIR [-j]     # 2. part-of-speech tags
-    build/venv-train/bin/python -B -m picovox_train.contextlabels labels --out DIR       # 3. the labels -> labels.json
+    build/venv-train/bin/python -B -m picovox_train.contextlabels labels --out DIR [-j]  # 3. the labels -> labels.json
 
-(-j: tag's worker processes - its batches and books are independent; the outputs are the same for any -j.)
+(-j: the tagger's worker processes - its batches and books are independent; the outputs are the same for any -j.)
 
 The label sources (train/data/context-labels.json is the curated part):
 
@@ -29,6 +29,8 @@ The label sources (train/data/context-labels.json is the curated part):
    MIN_VALIDATE tokens - or, for a family word of fewer, whose readings the corpus can't measure (stress alone, or a
    class whose method isn't used), its family's mapping as it is, else when its family's agrees on MIN_AGREEMENT of
    at least MIN_FAMILY_VALIDATE.
+   A reading's G2P target is its first variant - but the spec's "targets" variant where the dictionary's isn't the one
+   to say (the verb "conduct": the dictionary's K AA0 N D AH1 K T, its own "conducted" and "conducts" K AH0 N ...).
 3. Seeds - hand-labeled sentences (train/data/context-labels.json "seeds") for the sense heteronyms (lead the metal, tear, bow,
    bass), the readings the dictionary lacks (does the deer, row the quarrel, house the verb), and the pairs whose tag
    mapping the audio doesn't validate (use, close, separate, increase, ...), and collocations
@@ -40,6 +42,10 @@ settings are train/data/train.json's context.labels.
 
 The transfer windows - unlabeled: the ambiguous words' other windows in the books (not the held-out books), up to
 "maxTransfer" a word - are where the context network's teachers' mean probabilities are distilled into it (context.py).
+
+The windows' tags - the part of speech of every item of every example's and transfer window's (the tagger's, of the
+window as a text) - are the context network's side task: predicting them while it trains teaches it the grammar the
+readings turn on, at no size (context.py train_context; the tagger is training-time only).
 """
 
 import argparse
@@ -253,8 +259,8 @@ def paragraphs(text):
     return [' '.join(part.split()) for part in re.split(r'\n\s*\n', text) if part.strip()]
 
 
-# spaCy's batch - the texts are tagged in batches of TAG_BATCH, as one process tags them, and the aligned utterances are
-# split among the workers in chunks of whole batches (the batches - and so the tags - are the same for any -j)
+# spaCy's batch - the texts are tagged in batches of TAG_BATCH, as one process tags them, and the aligned utterances (and
+# the labels' windows) are split among the workers in chunks of whole batches (the batches - and so the tags - are the same for any -j)
 TAG_BATCH = 64
 TAG_CHUNK = 8 * TAG_BATCH
 
@@ -275,6 +281,42 @@ def tag_texts(texts):
     for text, doc in zip(texts, nlp.pipe(texts, batch_size=TAG_BATCH)):
         offsets = {offset for item, offset in text_items(text) if isinstance(item, str) and item in words}
         results.append({str(token.idx): token.tag_ for token in doc if token.idx in offsets})
+    return results
+
+
+# The context items after which a word begins a sentence ('' - beyond the text)
+SENTENCE_ENDS = ('', '.', '!', '?')
+
+
+# A window's text for the tagger and its items' offsets in it (None - beyond the text): the items with spaces between,
+# a titled word's and a sentence's first word's capital restored (the tagger reads cased text; the window's own first
+# item isn't known to begin a sentence)
+def window_text(window):
+    words = []
+    offsets = []
+    offset = 0
+    for index, item in enumerate(window):
+        if not item:
+            offsets.append(None)
+            continue
+        word = item.removesuffix(TITLED_MARK)
+        if word != item or (index > 0 and window[index - 1] in SENTENCE_ENDS):
+            word = word.capitalize()
+        offsets.append(offset)
+        words.append(word)
+        offset += len(word) + 1
+    return ' '.join(words), offsets
+
+
+# The spaCy tags of windows' items (a worker task) - [[tag]]: each item's token's tag ('' - beyond the text, or no token
+# begins there)
+def tag_windows(windows):
+    nlp = _TAGGER[0]
+    texts = [window_text(window) for window in windows]
+    results = []
+    for (_, offsets), doc in zip(texts, nlp.pipe([text for text, _ in texts], batch_size=TAG_BATCH)):
+        tags = {token.idx: token.tag_ for token in doc}
+        results.append([tags.get(offset, '') for offset in offsets])
     return results
 
 
@@ -441,7 +483,8 @@ def default_readings(words):
 
 
 def labels_command(args):
-    """The ambiguous words, their readings in the G2P's order, and the labeled examples - <out>/labels.json"""
+    """The ambiguous words, their readings in the G2P's order, the labeled examples, the transfer windows, and the windows'
+    tags (-j tagging worker processes) - <out>/labels.json"""
     spec = load_spec()
     words = candidate_words(spec)
     aligned, aligned_tags = read_aligned(args.out)
@@ -541,7 +584,10 @@ def labels_command(args):
         others = sorted((reading for reading in range(len(entry['readings'])) if reading != default),
                         key=lambda reading, word=word: (-aligned_counts[word][reading], reading))
         order = [default] + others
-        ambiguous[word] = {'readings': [entry['readings'][reading] for reading in order], 'order': order}
+        # (a reading's G2P target is its first variant - the spec's target for a dictionary variant, before it)
+        targets = spec['targets'].get(word, {})
+        ambiguous[word] = {'readings': [[targets[variant] for variant in entry['readings'][reading] if variant in targets] +
+                                        entry['readings'][reading] for reading in order], 'order': order}
     labeled = []
     for example in examples:
         entry = ambiguous.get(example['word'])
@@ -556,12 +602,25 @@ def labels_command(args):
         windows = [window for window in (transfer[word][key] for key in sorted(transfer[word]))
                    if tuple(window) not in known and held_window(window) not in held_out]
         transfer_windows.extend(windows[:MAX_TRANSFER])
+    # The windows' items' part-of-speech tags - the context network's side task (context.py train_context): "tags", the
+    # tags' names, and each example's and transfer window's items' tags as numbers (a tag's place in the names, from 1;
+    # 0 - no tag)
+    windows = [example['window'] for example in labeled] + transfer_windows
+    with multiprocessing.Pool(args.jobs, initializer=set_tagger, initargs=(words,)) as pool:
+        chunks = [windows[index:index + TAG_CHUNK] for index in range(0, len(windows), TAG_CHUNK)]
+        window_tags = [tags for chunk in pool.imap(tag_windows, chunks) for tags in chunk]
+    tag_names = sorted({tag for tags in window_tags for tag in tags if tag})
+    tag_numbers = {name: number for number, name in enumerate([''] + tag_names)}
+    numbered = [[tag_numbers[tag] for tag in tags] for tags in window_tags]
+    for example, tags in zip(labeled, numbered):
+        example['tags'] = tags
     with open(os.path.join(args.out, 'labels.json'), 'w', encoding='utf-8') as file:
-        json.dump({'words': ambiguous, 'examples': labeled, 'transfer': transfer_windows}, file)
+        json.dump({'words': ambiguous, 'tags': tag_names, 'examples': labeled, 'transfer': transfer_windows,
+                   'transferTags': numbered[len(labeled):]}, file)
     sources = collections.Counter((example['source'], example['split']) for example in labeled)
     print(f'labels: {len(ambiguous)} ambiguous words ({len(words)} candidates, {len(valid)} with a validated mapping), '
           f'{len(labeled)} examples: ' + ', '.join(f'{source} {split} {count}' for (source, split), count in sorted(sources.items())) +
-          f'; {len(transfer_windows)} transfer windows')
+          f'; {len(transfer_windows)} transfer windows; {len(tag_names)} tags')
     print(f'collocations: the corpus\'s readings disagree on {disagree[True]} of {disagree[True] + disagree[False]} of their tokens')
     print('families (aligned agreement): ' +
           ', '.join(f'{family} {counts["agree"]}/{counts["total"]}' for family, counts in sorted(by_family.items())))
@@ -584,6 +643,7 @@ def main(argv=None):
     tag_parser.set_defaults(func=tag_command)
     labels_parser = commands.add_parser('labels', help='the ambiguous words, readings, and examples')
     labels_parser.add_argument('--out', required=True)
+    labels_parser.add_argument('-j', '--jobs', type=int, default=5)
     labels_parser.set_defaults(func=labels_command)
     args = parser.parse_args(argv)
     return args.func(args)

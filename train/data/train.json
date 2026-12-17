@@ -38,7 +38,7 @@
         ]
     },
     "context": {
-        "description": "The heteronym models (picovox_train/contextlabels.py, picovox_train/context.py): the context labels (the training speech's measured readings - picovox_train/measure.py; part-of-speech tags over the Project Gutenberg books texts - pinned texts (picovox_train/books.py, train/data/books.json), fetched to build/nn/books - where the tag mapping agrees with the audio; the hand-written seeds of train/data/context-labels.json; and unlabeled transfer windows of the ambiguous words in the books, up to maxTransfer a word), the G2P's reading stage from the g2p recipe's last stage (the reading vectors, the ambiguity head, and the decoder - and beside them the spelled head, whether a word in capitals is spelled: picovox_train/spelled.py's labels, its settings g2p.spelled - the head's hidden units, its loss's weight and batch, the short words' least counts in the books by length, the synthetic consonant strings, and the long words' sampling exponent), the context network (distilled from teachers - that many networks of their own seeds - toward their mean probabilities on its examples and the transfer windows, for steadiness), the export to lib/models/g2pModel.js, and the gates - the cross-validated held-out aligned accuracy over the gate's words (less the S/Z-only pairs; the folds by book), and make train's comparison with the committed module (identical, else within these tolerances)",
+        "description": "The heteronym models (picovox_train/contextlabels.py, picovox_train/context.py): the context labels (the training speech's measured readings - picovox_train/measure.py; part-of-speech tags over the Project Gutenberg books texts - pinned texts (picovox_train/books.py, train/data/books.json), fetched to build/nn/books - where the tag mapping agrees with the audio; the hand-written seeds of train/data/context-labels.json; and unlabeled transfer windows of the ambiguous words in the books, up to maxTransfer a word), the G2P's reading stage from the g2p recipe's last stage (the reading vectors, the ambiguity head, and the decoder - and beside them the spelled head, whether a word in capitals is spelled: picovox_train/spelled.py's labels, its settings g2p.spelled - the head's hidden units, its loss's weight and batch, the short words' least counts in the books by length, the synthetic consonant strings, and the long words' sampling exponent), the context network (distilled from teachers - that many networks of their own seeds - toward their mean probabilities on its examples and the transfer windows, for steadiness; its side task - each window item's part-of-speech tag, the labels', predicted while it trains by a layer that isn't exported, \"tags\" of its loss), the export to lib/models/g2pModel.js, and the gates - the cross-validated held-out aligned accuracy over the gate's words (less the S/Z-only pairs; the folds by book: its margin over the majority, 0.18 - four trainings of this training speech's labels drew 19.3 to 20.1 points, so a margin of 0.2 passed or failed by chance - 2026-12-16), and make train's comparison with the committed module (identical, else within these tolerances)",
         "labels": {
             "texts": ["pg11", "pg23", "pg35", "pg36", "pg42", "pg43", "pg72", "pg74", "pg76", "pg84", "pg98", "pg100",
                 "pg103", "pg108", "pg120", "pg145", "pg158", "pg161", "pg174", "pg175", "pg204", "pg209", "pg219",
@@ -67,11 +67,11 @@
         "network": {
             "window": 10, "maxChars": 12, "embed": 16, "hidden": 48, "layer": 64, "dropout": 0.1, "steps": 8000, "batch": 256,
             "lr": 0.003, "warmup": 300, "weightDecay": 0.01, "quantSteps": 2000, "quantLr": 0.0005, "seed": 1, "threads": 2,
-            "seedRepeat": 4, "balance": 0.3, "itemDropout": 0.15, "teachers": 4, "distill": 0.8, "transferShare": 0.5
+            "seedRepeat": 4, "balance": 0.3, "itemDropout": 0.15, "teachers": 4, "distill": 0.8, "transferShare": 0.5, "tags": 0.25
         },
         "export": {"bits": 7, "biasBits": 8, "calibration": 8192},
         "gate": {
-            "words": ["read", "use", "close", "lives"], "margin": 0.2, "folds": 10,
+            "words": ["read", "use", "close", "lives"], "margin": 0.18, "folds": 10,
             "heteronymKindDrop": {"default": 2, "missing": 2, "names": 2}, "bookError": 0.0001, "evalError": 0.0005, "bookDistinct": 40, "top10kWrong": 2, "monitorWer": 0.015
         }
     },

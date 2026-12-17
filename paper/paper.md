@@ -10,7 +10,7 @@ rule-based synthesizer, the teacher and its distillation, the human recordings),
 ## Abstract
 
 We build American English text-to-speech that runs entirely on the listener's device - in a web browser or in Node -
-from a package of about a megabyte (1,002 KB as npm's compressed tarball; 1.5 MB unpacked), with no server, no
+from a package of about a megabyte (1,007 KB as npm's compressed tarball; 1.5 MB unpacked), with no server, no
 recorded speech, no WebAssembly, and no runtime dependencies. A neural network of 281K parameters predicts the 32
 interpretable parameters of a classic source-filter synthesizer every 5 ms, trained end to end through a
 differentiable copy of the synthesizer; a rule-based version of the same synthesizer, calibrated against measurements
@@ -24,8 +24,9 @@ and a plain measure disagreed, the disagreement was taken apart and calibrated o
 by ear; and what describes a voice's source - how high it speaks, how steady it is - is measured from that source,
 voice by voice, not tuned by hand. The package synthesizes about 55 times faster than real time in Node, and 2.5 to 3.4 times real time where
 JavaScript is interpreted without a JIT (as Safari does on a phone for any page served over plain http). Every word is
-pronounced by a neural grapheme-to-phoneme network of 661K parameters - a 48K-parameter context network of it reads
-heteronyms from their sentence, 95.2% of a 1,279-sentence exam written for their readings - in place of a 3.6 MB
+pronounced by a neural grapheme-to-phoneme network of 661K parameters (a possessive as its word, with its suffix by
+rule) - a 48K-parameter context network of it reads heteronyms from their sentence, 95.5% of a 1,279-sentence exam
+written for their readings - in place of a 3.6 MB
 pronouncing dictionary. A cross-validated audit of that dictionary against audiobook readers' speech found label
 errors the network had faithfully learned - "Hobbes" read as "hobbies" - and corrected them; the heteronyms' readings
 are measured in the synthetic speech by our own phoneme recognizer, each measure trusted only if it passes its
@@ -1420,6 +1421,142 @@ Neither run's labels are better than the round's: six seeds of the first run's r
 to 1,220), the round's 1,204.8 (sd 5.0). Each run's module is its seed's draw from that, both drawn high, and a draw
 34 sentences wide is the next thing to narrow - the exam's score of one module says less than its mean. (The voice,
 from the same two runs: Section 13.11.)
+
+### 9.17 A listener's novel: possessives, written forms, and labels that were wrong
+
+A listener heard a contemporary novel through 2.0.12 and reported the pronunciation, not the voice - the same words
+wrong each time they came. A name, "Maverik", said as French; "Gabe's" said "gabies" beside "Gabe" said right; "bass" in
+"bass fishing boat"; "row" in "eleven in a row"; "concrete"; "hertz"; "progress" in "Progress so far."; "lead" in "The
+cancer-targeting lead stayed in solution."; "conduct" in "To conduct clinical trials"; and a version number (1.2.3) and
+an address (192.168.1.1) read as decimals. Each was heard with `tools/pronounce.js` and the part that decided it named
+(`train/RUNBOOK.md` Section 8). There were five parts, and one fix that is a rule.
+
+**The front end.** A dotted number is now its parts - a version's with "point" (1.2.3 as one point two point three), an
+address's with "dot" and its long parts digit by digit (192.168.1.1) - and with it the written forms a contemporary text
+has and the books didn't: a web or file name ("example.com" as example dot com, "index.html" with its letters), an
+e-mail address, a telephone number digit by digit, a range ("1939-45", "pages 12-15", "5-10 minutes" with "to" - a
+score, "won 3-2", without), "3x" and "2x4", a ratio, "#1", and a title before a name (Sen., Gov., Sgt.). The method that
+found the most was a diff, not a test: the old front end and the new over the 134 pinned books, every changed sentence
+read - four cases the unit tests hadn't thought of. A review of the finished code found one more that the diff couldn't
+(the books have no such text): "weighing 500-1000 pounds" was read as a telephone number, so two numbers with a hyphen
+are a range, even when they are three digits and four, when they rise before a plural, a unit, or a percent sign.
+
+**A possessive is its word.** The network pronounced "Gabe's" as a word of its own, and got a possessive it wasn't
+taught right - its word's phones, then the suffix - for 87% of frequent words and 72% of the dictionary's (96% of the
+possessives it was taught). Teaching it the regular forms (8% of its samples) brought the untaught to 84%, with two more
+of the ten thousand most frequent words wrong: a regular rule is exactly what a network of this size approximates and
+never quite learns. So the package now has one pronunciation rule (`lib/lexicon.js` `suffixedPhones`): a possessive or a
+contraction in -'s is its word as the network says it, with IH0 Z after a sibilant, S after another voiceless consonant,
+and Z otherwise - and an ambiguous word's possessive takes the reading its context chooses ("the lead's weight"). It is
+exact, it costs nothing, and of the pinned books' 8,554 possessives (89,727 tokens) it changes 1,293 (5,403 tokens); of
+the 1,732 the dictionary has, 117 now differ from the dictionary's form - 65 in a reduced vowel or a secondary stress
+only, the rest where the dictionary's possessive isn't its own word's first form with the suffix ("here's" with the
+vowel of "his", "fight's" with a Z).
+
+**Labels the network needed.** A word no label covers is the network's guess, and the guess is a draw: the installed
+recipe trained again said "Maverik", "touchscreen", and "subnet" right and other such words wrong, every aggregate where
+it was. So the report's words were labeled, with their kind: 34 words no dictionary has (the novel's names and places,
+its Spanish, and the decade's compounds - "livestream", "touchscreen", "earbud"), written by hand and then written again
+by a second transcriber who saw only the words (32 agreed phone for phone; the other two differ in a secondary stress
+and a glide); and 57 dictionary words whose first form the source voices never say. "Concrete" and "hertz" were of that
+kind - the dictionary's first forms are K AH0 N K R IY1 T and HH EH1 R T S - and `picovox_train.measure --said` over the
+3,326 dictionary words with more than one form that aren't runtime heteronyms found 158 where the voices say another
+(four votes or more, 80% of them). They were judged by hand, since the source errs too ("heifer" as "high-fer", and
+three words the relabeling had already taken from it - "puss" as "pus", "solace", "vive" - which are labeled now as the
+dictionary has them; a hand-labeled word is never relabeled). "Conduct" the verb was the dictionary's K AA0 N D AH1 K T,
+a secondary-stress form nobody says; its reading's target is K AH0 N D AH1 K T now (`context-labels.json` `targets`).
+The reported words are weighed as frequent words (the labels file's `listeners` book), which is what makes a label hold:
+a rare word's label alone is learned or not, by the draw.
+
+**Labels that were wrong.** Judging an unseen text (below) turned up "aeration" without its last vowel, and then its
+cause: 190 of the 7,499 labels taken from Wiktionary were artifacts of the conversion to the dictionary's phones - a
+centering diphthong written as its vowel and ER0 ("cerium" as S IH1 ER0 IY0 AH0 M), a last syllable's consonant without
+its vowel ("behaviorism" ending Z M, "vocalization" SH N), and an unstressed diphthong split in two ("trioxide"). The
+network had learned them as faithfully as right ones. They are corrected - by their patterns, and 14 by hand - and
+`picovox_train.g2p` now refuses a label with either of the first two (7 of the dictionary's 135,166 entries have one).
+Twelve of the 507 held-out words had them too, so that measure moved by the correction, not by the network: 58.5% for
+the installed module on the corrected words.
+
+**The context network: frames, and grammar.** "Bass fishing boat", "eleven in a row", "Progress so far.", and the "-ing"
+modifier before "lead" were each a frame the written sentences (Section 9.15) didn't have - two sentences ended "in a
+row", none had "lead" after a two-word participle. A brief that names a reading's missing frames got them: 598 checked
+sentences for seven words (bass, bow, lead, minute, progress, row, wind). The first batch was rejected by its own seed
+check, and the cause was the brief: it asked for the other reading in the same frame, and the network learned the
+contrast pairs instead of the frames; a brief never asks for minimal pairs now, and never carries a regression
+sentence's wording. A second change adds nothing to the network: while it trains, a layer that isn't part of it predicts
+the part-of-speech tag (spaCy's) of every item of the window from the network's reading of the window, a quarter of that
+loss added (`context.network.tags`). Over twelve seeds on the same sentences it reads the exam 1,214.1 against 1,209.0
+(the difference's standard error 1.9), and two trainings disagree on 1.4% of the heteronym tokens of sentences neither
+saw, against 2.3% - most of what the wrong readings share is grammar (Section 9.16), and a tagger's grammar is free.
+Then an unseen text (below) showed "in row twelve" read as the quarrel - no sentence had a number after "row" - in
+twelve seeds of twelve; forty sentences of that frame, none after. The past and present of "read" remain the weakest
+readings: nothing tried moved them.
+
+**What was tried and not kept.** Label smoothing in the G2P's first stage bought 1.5 points on unseen words and cost the
+common ones (book-token error 0.022 to 0.041% against 0.004 to 0.006%). Teaching compounds by their parts was worse (32
+of the ten thousand most frequent words wrong). A context network that reads its neighbors through the G2P's encoder was
+as good and a little steadier (with the side task, a disagreement of 1.2% against 1.5%) - a gain inside the seeds'
+spread, at the cost of a runtime format. And the listener's own idea, a network that memorizes and says "unknown" with a
+second for the unknown words: the installed network's confidence does tell right from wrong (its least-sure quarter of
+the monitoring words is 26% right, its surest 89%) but not taught from untaught, and a second network on the unsure
+words took the monitoring words from 57.5% right to 60 or 61% - where a vote of eight networks, the ceiling, is 64.0%.
+Nothing in the recipe buys unseen words without paying in common ones; labels do.
+
+**The gate's margin.** The context network's folds gate asked for 20 points over the majority and drew 19.3 to 20.1 over
+four trainings of this speech's labels - it passed or failed by one to four tokens of 506. Its margin is 18 points now,
+the four readings recorded (`train/RUNBOOK.md` Section 5).
+
+**Two unseen texts, judged blind.** None of this says what a listener hears in a text nobody labeled, so two were
+written to order - eight contemporary pieces each (fiction, news, science, travel, an essay), by a writer who saw
+nothing of the project: 11,439 and 11,428 spoken words. Each was spoken as the package speaks it, by 2.0.12's module and
+by the retrained one (both with the possessive rule), and every word no label covers, every word said unlike its label,
+and every heteronym in its sentence went onto one sheet - each distinct pronunciation once, shuffled, the modules
+unnamed, 485 lines - for a reader who saw only the sheet and marked each right, arguable, or wrong:
+
+| Wrong tokens (per 1,000 words) | picovox 2.0.12 | Retrained |
+| --- | --- | --- |
+| The first text | 23 (2.0) | 14 (1.2) |
+| The second text | 11 (1.0) | 22 (1.9) |
+| Both - of 22,867 | 34 (1.5) | 36 (1.6) |
+| Their heteronym tokens (about 120) | 5 | 3 |
+| Arguable tokens (a name's stress, a foreign name) | 31 | 39 |
+
+The same - and a name decides each text. The first is 2.0.12's by seven tokens of an invented drug's name ("velorasib",
+a syllable dropped), the second the retrained module's by eight of a character's ("Marisol", its stress on the second
+syllable): a name is said one way through a book, so a wrong one is wrong every time it comes, which is what the
+listener heard and what a label fixes and a training doesn't. Beside the names, each module misses a handful of ordinary
+new words the other has ("clipboards", "snowfield"; "eardrum", "logins"), and three or five heteronyms - "read" in the
+present, "Compound 1,186", "the on-call lead". (The first text isn't quite unseen: its "in row twelve" is why the "row"
+sentences were written - by its frame, not its words - and judging it found the labels' artifacts. The second was
+written after the last label.) One word in 650 is a mispronunciation every four minutes of listening, and three quarters
+of them are words no label covers: the next gain is a text that carries its own pronunciations, and a list of a text's
+words the network is unsure of before it is heard.
+
+
+**The module.** One training (`make -j train-g2p`), the networks the size they were:
+
+| Measure | picovox 2.0.12 | Retrained |
+| --- | --- | --- |
+| Default, context sentences (62, 68) | 58, 63 | 62, 67 |
+| Probes; names; acronyms, shouted | 38; 87 of 97; 47, 54 of 55 | 38; 92; 47, 55 |
+| The exam (1,279) | 1,218 | 1,222 |
+| The folds gate | 88.3% | 88.3% |
+| Book-token error; top-10K wrong | 0.077%; 20 | 0.007%; 0 |
+| Wikipedia error (distinct words) | 0.212% (767) | 0.099% (749) |
+| Monitoring WER; held-out WER | 42.23%; 58.53% | 43.07%; 55.16% |
+| The 20,000 most frequent words not as labeled | 52 | 11 |
+| Whisper's word error rate, the panel | 0.88% | 0.88% |
+| The module, bytes (gzipped) | 787,727 (595,878) | 787,452 (595,599) |
+
+(2.0.12's book, top-10K, and Wikipedia figures are against this round's labels: it was right about what it was taught.)
+Of the 20,000 most frequent words, 61 changed, 50 to their label and two to a real error - "nonchalant" with a K, and
+"contemn" - the churn a changed label set always brings (Section 9.11); the panel's texts have no word the two modules
+say differently, so its word error rate is a check of the pipeline and nothing more, and on the 175 sentences of the
+unseen texts that they do say differently Whisper's is 5.93% and 5.79%. The package's audio with 2.0.12's models is
+bit-identical before and after the front end's changes (204 digests: twelve voices, the panel's texts), and the front
+end is as fast without a JIT (new words 2,448 against 2,444 ms under Node's interpreter, 1,972 against 1,973 ms under
+JavaScriptCore's).
+
 
 ## 10. Reproducible training: `make train`
 

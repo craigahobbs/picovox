@@ -11,9 +11,9 @@ import tempfile
 import unittest
 import unittest.mock
 
-from picovox_train import heteronyms, readings, tts
+from picovox_train import g2p, heteronyms, readings, tts
 
-from .helpers import captured, run_module
+from .helpers import captured, json_files, run_module
 
 
 # The measured words' readings (readings.py's words.json) - lead (relabeled), the (a function word, reduction), use (its
@@ -196,6 +196,15 @@ class TestHeteronyms(unittest.TestCase):
         self.assertEqual(result['relabel'], {})
         self.assertEqual({item['word']: item['reasons'] for item in result['rejected']}['lead'], ['a name'])
 
+    def test_select_labeled(self):
+        # A word labeled by hand isn't relabeled, and a committed one is dropped - neither kept nor contradicted
+        items, votes = self.votes_and_candidates()
+        result = heteronyms.select(items, votes, KEEP, labeled={'lead', 'wound', 'use'})
+        self.assertEqual(sorted(result['relabel']), ['family', 'record', 'solo'])
+        self.assertEqual({item['word']: item['reasons'] for item in result['rejected']}['lead'], ['a hand label'])
+        self.assertEqual([item['word'] for item in result['kept']], ['record', 'family', 'solo'])
+        self.assertEqual(result['contradicted'], [])
+
     def test_committed(self):
         result = {'relabel': {'lead': 'L EH1 D', 'wound': 'W AW1 N D'},
                   'chosen': [{'word': 'lead', 'first': 'L IY1 D', 'votes': [1, 7], 'books': [1, 4], 'class': 'strong', 'kind': 'vowel'}],
@@ -223,10 +232,12 @@ class TestHeteronyms(unittest.TestCase):
         # (the books' other files aren't read)
         with open(os.path.join(books, 'notes.md'), 'w', encoding='utf-8') as file:
             file.write('Family Family Family\n')
+        labels = {'labels': {'quixote': 'K IY0 HH OW1 T IY0'}}
         with unittest.mock.patch.object(tts, 'load_settings', return_value={'engine': {}}), \
                 unittest.mock.patch.object(tts, 'corpus_dir', return_value=self.corpus) as corpus_dir, \
                 unittest.mock.patch.object(readings, 'load_spec', return_value={}), \
                 unittest.mock.patch.object(readings, 'candidate_words', return_value={}), \
+                json_files(heteronyms, {g2p.BOOKS_PATH: labels}), \
                 unittest.mock.patch.object(heteronyms.books, 'BOOKS_DIR', books):
 
             # The selection, kept from the committed file and written as it
@@ -287,6 +298,12 @@ class TestHeteronyms(unittest.TestCase):
             with captured():
                 self.assertEqual(heteronyms.main(['--out', self.out]), 0)
             self.assertEqual(self.read_out('relabel.json')['relabel'], {'lead': 'L EH1 D'})
+
+            # A word labeled by hand (the books file's labels) isn't relabeled
+            labels['labels']['lead'] = 'L IY1 D'
+            with captured():
+                self.assertEqual(heteronyms.main(['--out', self.out]), 0)
+            self.assertEqual(self.read_out('relabel.json')['relabel'], {})
 
     def test_main_module(self):
         code, stdout, _ = run_module('picovox_train.heteronyms', ['--help'])

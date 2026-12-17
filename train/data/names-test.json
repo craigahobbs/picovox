@@ -87,5 +87,13 @@
     {"word": "amadis", "text": "Amadis of Gaul was the best of knights.", "occurrence": 1, "kind": "names", "accept": ["AE1 M AH0 D IH0 S", "AA2 M AA0 D IY1 S"], "reject": ["AA0 M AA1 D IH0 S"]},
     {"word": "wasn't", "text": "It wasn't necessary.", "occurrence": 1, "kind": "names", "accept": ["W AH1 Z AH0 N T"], "reject": ["W AA1 Z AH0 N T"]},
     {"word": "aren't", "text": "They aren't ready yet.", "occurrence": 1, "kind": "names", "accept": ["AA1 R N T"], "reject": ["AA1 R AH0 N T"]},
-    {"word": "weren't", "text": "The shops weren't open on Sunday.", "occurrence": 1, "kind": "names", "accept": ["W ER1 N T"], "reject": ["W ER1 AH0 N T"]}
+    {"word": "weren't", "text": "The shops weren't open on Sunday.", "occurrence": 1, "kind": "names", "accept": ["W ER1 N T"], "reject": ["W ER1 AH0 N T"]},
+    {"word": "maverik", "text": "We stopped for gas at the Maverik.", "occurrence": 1, "kind": "names", "accept": ["M AE1 V ER0 IH0 K", "M AE1 V R IH0 K"], "reject": ["M AA2 V ER0 IY1 K"]},
+    {"word": "gabe's", "text": "She waved to Gabe's brother.", "occurrence": 1, "kind": "names", "accept": ["G EY1 B Z"], "reject": ["G EY1 B IY0 Z"]},
+    {"word": "lodestar's", "text": "Lodestar's office was closed on Sunday.", "occurrence": 1, "kind": "names", "accept": ["L OW1 D S T AA2 R Z"], "reject": ["L AA1 D IH0 S T AA2 R Z"]},
+    {"word": "console's", "text": "She turned down the console's volume.", "occurrence": 1, "kind": "names", "accept": ["K AA1 N S OW0 L Z"], "reject": ["K AH0 N S OW1 L Z"]},
+    {"word": "touchscreen", "text": "The kiosk had a large touchscreen by the door.", "occurrence": 1, "kind": "names", "accept": ["T AH1 CH S K R IY2 N"], "reject": ["T AH1 K S K R IY2 N"]},
+    {"word": "livestreaming", "text": "He was livestreaming the concert from his phone.", "occurrence": 1, "kind": "names", "accept": ["L AY1 V S T R IY2 M IH0 NG"], "reject": ["L IH1 V IH0 S T R IY2 M IH0 NG"]},
+    {"word": "concrete", "text": "They poured the concrete on Monday.", "occurrence": 1, "kind": "names", "accept": ["K AA1 N K R IY0 T", "K AA1 N K R IY2 T"], "reject": ["K AH0 N K R IY1 T"]},
+    {"word": "hertz", "text": "It hummed at sixty hertz.", "occurrence": 1, "kind": "names", "accept": ["HH ER1 T S"], "reject": ["HH EH1 R T S"]}
 ]

@@ -298,7 +298,7 @@ $(TRAIN_DIR)/context-labels.done: $(TRAIN_DIR)/tts-readings.done train/data/trai
 	$(STAGE) -- $(BESIDE) $(TRAIN_PYTHON) -m picovox_train.contextlabels books
 	$(STAGE) -- $(BESIDE) $(TRAIN_PYTHON) -m picovox_train.contextlabels aligned --out $(TRAIN_DIR)/context
 	$(STAGE) -- $(BESIDE) $(TRAIN_PYTHON) -m picovox_train.contextlabels tag --out $(TRAIN_DIR)/context -j $(G2P_JOBS)
-	$(STAGE) -- $(BESIDE) $(TRAIN_PYTHON) -m picovox_train.contextlabels labels --out $(TRAIN_DIR)/context
+	$(STAGE) -- $(BESIDE) $(TRAIN_PYTHON) -m picovox_train.contextlabels labels --out $(TRAIN_DIR)/context -j $(G2P_JOBS)
 	@$(STAGE) end
 	touch $@
 

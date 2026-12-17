@@ -15,7 +15,9 @@ the CTC and voicing votes, the classes their controls pass) (python is PYTHONPAT
    book - its own usage and names - is the independent unit), with the kind of difference (candidates.json)
 3. select - the relabeled words: significant candidates, not function words, not the context labels' candidate words
    (the context network decides their readings), not names (words the books capitalize mid-sentence more often than not
-   - books.book_capitals; a name's reading is the engine's own G2P's guess), whose difference is lexical (a stressed
+   - books.book_capitals; a name's reading is the engine's own G2P's guess), not words labeled by hand (train/data/
+   g2p-books.json's labels - a hand label is a judgment, and the voices' reading can be the engine's own error: "puss"
+   said as "pus"; a committed one is dropped), whose difference is lexical (a stressed
    vowel's quality, or the primary stress moving with a quality change - not reduction or stress alone) (relabel.json);
    with --keep, a committed word the corpus can't judge (its readings
    unmeasured, its class's method unused, no significant majority either way, or a context word) is kept with its
@@ -35,7 +37,7 @@ import os
 import sys
 
 from . import read_json
-from . import books, readings
+from . import books, g2p, readings
 from .readings import FUNCTION_WORDS, VOWELS, base, edit_ops, kind
 
 
@@ -138,10 +140,11 @@ def lexical(first, majority):
     return primary_moves and any(base(x) != base(y) for x, y in pairs)
 
 
-def select(items, counts, keep=None, context=(), names=()):
+def select(items, counts, keep=None, context=(), names=(), labeled=()):
     """The relabeled words of the candidates (items) - {relabel: {word: phones}, chosen, rejected, kept, contradicted};
     context, the context labels' candidate words - not relabeled (the context network decides their readings), a
-    committed one kept; names, the words the books capitalize mid-sentence more often than not - not relabeled"""
+    committed one kept; names, the words the books capitalize mid-sentence more often than not - not relabeled;
+    labeled, the words labeled by hand - not relabeled, a committed one dropped"""
     chosen, rejected = [], []
     for item in items:
         if not item['significant']:
@@ -153,6 +156,8 @@ def select(items, counts, keep=None, context=(), names=()):
             reasons.append('a context word')
         if item['word'] in names:
             reasons.append('a name')
+        if item['word'] in labeled:
+            reasons.append('a hand label')
         if item['kind'] not in ('vowel', 'consonant'):
             reasons.append(f'kind {item["kind"]}')
         elif item['kind'] == 'vowel' and not lexical(item['first'], item['majority']):
@@ -163,7 +168,7 @@ def select(items, counts, keep=None, context=(), names=()):
     kept, contradicted = [], []
     relabel = {item['word']: item['majority'] for item in chosen}
     for word, phones in (keep or {}).get('relabel', {}).items():
-        if word in relabel:
+        if word in relabel or word in labeled:
             continue
         entry = counts.get(word)
         verdict = significant(entry) if entry and len(entry['votes']) > 1 and word not in context else None
@@ -224,9 +229,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     os.makedirs(args.out, exist_ok=True)
     directory = tts.corpus_dir(tts.load_settings())
-    keep = None
-    if args.keep:
-        keep = read_json(args.keep)
+    keep = read_json(args.keep) if args.keep else None
     counts = votes(directory)
     write_json(os.path.join(args.out, 'votes.json'), {'corpus': os.path.basename(directory), 'words': counts})
     print(f'votes: {len(counts)} measured words, {sum(entry["tokens"] for entry in counts.values())} tokens', file=sys.stderr, flush=True)
@@ -237,7 +240,7 @@ def main(argv=None):
     context = set(readings.candidate_words(readings.load_spec()))
     capitals = books.book_capitals(books.BOOKS_DIR, [item['word'] for item in items])
     names = {word for word, (capital, lower) in capitals.items() if capital > lower}
-    result = select(items, counts, keep, context, names)
+    result = select(items, counts, keep, context, names, set(read_json(g2p.BOOKS_PATH)['labels']))
     write_json(os.path.join(args.out, 'relabel.json'), result, indent=1)
     print(f'select: {len(result["chosen"])} relabeled of {significant_count} significant candidates, {len(result["kept"])} kept, '
           f'{len(result["contradicted"])} contradicted: ' + ', '.join(f'{item["word"]} {item["majority"]}' for item in result['chosen']),

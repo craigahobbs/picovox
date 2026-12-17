@@ -58,7 +58,7 @@ import time
 import numpy
 
 from . import RECIPE_PATH, ROOT, corpora, frontend, g2pmodel, quant, read_json
-from .frontend import vocabulary
+from .frontend import s_suffix, vocabulary
 
 
 WORDS_PATH = os.path.join(ROOT, 'train', 'data', 'g2p-words.json')
@@ -73,6 +73,10 @@ VALIDATION_FRACTION = 0.03
 MONITOR_WORDS = 2000
 
 WORD_REGEX = re.compile(r"^[a-z']+$")
+
+# A label's conversion artifact (book_labels)
+ARTIFACT_REGEX = re.compile(r'\b(?:IH|EH|UH)\d ER0\b|(?:^| )(?:P|B|T|D|K|G|F|V|TH|DH|S|Z|SH|ZH|CH|JH|M|N) (?:L|N|M)(?: [ZDS])?$')
+
 LETTERS = ['<pad>', '\''] + [chr(code) for code in range(ord('a'), ord('z') + 1)]
 LETTER_IDS = {letter: index for index, letter in enumerate(LETTERS)}
 PHONES = ['<blank>', '<eos>'] + [token for token in vocabulary() if token[0].isalpha() and token[0].isupper()]
@@ -170,11 +174,23 @@ def load_data(relabel=None):
     # that has a label, since, isn't held out)
     books = read_json(BOOKS_PATH)
     eval_sets = {name: text['counts'] for name, text in sorted(books.get('eval', {}).items())}
-    held_out = {word: phones.split() for word, phones in sorted(books.get('heldOut', {}).items())
+    held_out = {word: phones for word, phones in sorted(book_labels(books.get('heldOut', {})).items())
                 if word not in first and word not in labels}
     return {'first': first, 'all': pronunciations, 'labels': labels, 'stems': stems, 'evalCounts': eval_counts,
             'weightCounts': weight_counts, 'monitor': sorted(monitor), 'relabeled': relabeled, 'evalSets': eval_sets,
             'heldOut': held_out}
+
+
+# The books file's labels (or its held-out words' pronunciations) as phones - a label with a conversion's artifact is an
+# error: a centering diphthong written as its vowel and ER0 ("cerium" as S IH1 ER0 IY0 AH0 M - the dictionary's way is
+# S IH1 R IY0 AH0 M) or a last syllable's consonant without its AH0 ("vocalization" ending SH N), as Wiktionary's
+# transcriptions convert - 7 of the dictionary's 135,166 entries have either, and 190 of the labels did (2026-12-16),
+# each learned as faithfully as a right one
+def book_labels(labels):
+    artifacts = sorted(word for word, phones in labels.items() if ARTIFACT_REGEX.search(phones))
+    if artifacts:
+        raise ValueError(f'{os.path.basename(BOOKS_PATH)}: a conversion artifact in the label of {", ".join(artifacts)}')
+    return {word: phones.split() for word, phones in labels.items()}
 
 
 # The recipe's final stage - (its settings: the recipe's with the stage's over them, its data: with its relabeled targets)
@@ -192,7 +208,7 @@ def final_data():
 # counts, summed - each book's times its weight (1, if it has none)
 def add_books(pronunciations, first, labels, stems):
     books = read_json(BOOKS_PATH)
-    targets = {word: phones.split() for word, phones in books['labels'].items()}
+    targets = book_labels(books['labels'])
     derive_targets(labels, stems, first, {word: phones for word, phones in targets.items() if word in first})
     for word, phones in targets.items():
         pronunciations[word] = [phones] + [variant for variant in pronunciations.get(word, []) if variant not in (phones, first.get(word))]
@@ -223,18 +239,9 @@ def derive_targets(labels, stems, first, targets):
                 table[word] = targets[stem]
             elif table[word][:len(old)] == old:
                 suffix = table[word][len(old):]
-                if suffix in (['S'], ['Z'], ['IH0', 'Z']) and suffix == s_suffix(old):
+                if suffix == s_suffix(old):
                     suffix = s_suffix(targets[stem])
                 table[word] = targets[stem] + suffix
-
-
-# The -s suffix after a pronunciation's last phone - IH0 Z after a sibilant, S after another voiceless consonant, else Z
-def s_suffix(phones):
-    if phones and phones[-1] in ('S', 'Z', 'SH', 'ZH', 'CH', 'JH'):
-        return ['IH0', 'Z']
-    if phones and phones[-1] in ('P', 'T', 'K', 'F', 'TH'):
-        return ['S']
-    return ['Z']
 
 
 def training_items(data, settings):

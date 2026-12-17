@@ -200,17 +200,26 @@ The text is split into sentences (and paragraphs, at blank lines); each sentence
 seconds, or 0.4 before a paragraph (so the text's first sentence starts with one). Numbers (four-digit numbers as years,
 1972 as "nineteen seventy-two"; ordinals, 1st; decades, 1970s; percentages; money, $1.50, $5 million, and $135.0B;
 times, 10:30 a.m.; simple fractions, 3/4 as "three quarters"; a number that starts with its decimal point,
-.5 as "point five", $.99 as "ninety nine cents", and a caliber by its digits, ".45 caliber" as "forty five caliber"), units after a number (5 km as "five kilometers", 93,000 sq mi, 90 km/h,
+.5 as "point five", $.99 as "ninety nine cents", and a caliber by its digits, ".45 caliber" as "forty five caliber";
+a version or an address by its parts, 1.2.3 as "one point two point three" and 192.168.1.1 as "one nine two dot one
+six eight dot one dot one"; a range with "to", 1939-45, pages 12-15, or 5-10 minutes - a score without, "won 3-2"; a
+ratio, 3:1 as "three to one"; 3x as "three times" and 2x4 as "two by four"; #1 as "number one"; a telephone number
+digit by digit, 555-0142 as "five five five, oh one four two"), units after a number (5 km as "five kilometers", 93,000 sq mi, 90 km/h,
 240,000 km2, −5 °C, 996 KB, 2 Tbsp; "3 in" as "three inches" where "in" can't be the word - "3 in the morning" - and
 "1/4 in." as "one quarter of an inch", its period not ending the sentence; a recipe's "C" or "c" as cups where it can't
 be degrees - after a fraction, "1/2 C butter" as "one half cup butter", or after a whole number to 12 before an
 ingredient, "2 C flour" - not "180 C" or "20 C in the shade"), common symbols (&,
 +, =, ×), common abbreviations, ellipses, and Roman numerals (Chapter IV, World War II) are spoken as words, and
 a dash (an em or en dash, a hyphen with spaces around it, or a double hyphen) and an aside's parentheses pause as a
-comma does - a comma's pause at most 0.3 seconds. A camel-cased word is its parts (JavaScript as "Java Script", iPhone, XMLHttp). An initial (Dr. A. B. Jones) or a
+comma does - a comma's pause at most 0.3 seconds. A title before a name is its word (Sen. Reid, Gov., Rep., Sgt.).
+A web or file name is said with its marks (example.com as "example dot com", an e-mail address's "at", a path's
+"slash", a web address without its "https://"), a part without a vowel by its letters (index.html as "index dot h t m
+l"). A camel-cased word is its parts (JavaScript as "Java Script", iPhone, XMLHttp). An initial (Dr. A. B. Jones) or a
 dotted abbreviation (the U.S., a Ph.D. or PhD, a.k.a.) is its letters' names - "i.e." is "that is", "e.g." "for example" - and ends a sentence only before a word
 that starts one ("in the U.S. The law", not "the U.S. Army"); a word in capitals is spelled when the G2P network finds
-it an acronym (AI, TOC, FBI; with its -s - CEOs, IBM's) and read when it finds it a word (NOT, STOP, NASA). An invalid text or option throws a `TypeError` or a
+it an acronym (AI, TOC, FBI; with its -s - CEOs, IBM's) and read when it finds it a word (NOT, STOP, NASA). A
+possessive is its word with its -s ("Gabe's" as "Gabe" is said, then z - s after a voiceless consonant, iz after a
+sibilant). An invalid text or option throws a `TypeError` or a
 `RangeError` with a message saying what's wrong (`stream` and `speak` throw at once; `synthesize` rejects).
 
 The output is bit-for-bit deterministic: the same text and options give the same samples, in the browser and in Node.
@@ -242,7 +251,7 @@ that runs its own synthesis loop (PicoShelf's worker does):
 
 | | |
 | --- | --- |
-| The package (`npm pack`) | 1,002 KB packed, 1.5 MB unpacked - the G2P network 788 KB and the voice network 419 KB of it, as base64 |
+| The package (`npm pack`) | 1,007 KB packed, 1.5 MB unpacked - the G2P network 787 KB and the voice network 419 KB of it, as base64 |
 | The voice network | 280,547 parameters, 7-bit weights (GPTQ) - 309 KB gzipped |
 | The G2P network | 660,714 parameters (with its spelled head's 24,866; and the heteronym context network's 47,795), 7-bit weights (GPTQ) - 596 KB gzipped |
 | Speed, Apple M3 Max (Node) | The voice network about 127x real time, the renderer about 97x; synthesis end to end (24 kHz) about 55x |
@@ -765,7 +774,8 @@ held-out WER 58.6% (four float seeds of the recipe ended at 57.6% to 58.8% - 55.
 word is relabeled when the voices' majority isn't the first (significant - the Wilson 95% lower bound above one half,
 from 3 or more books, the independent unit: the voices share one front end), the difference is lexical (a stressed
 vowel's quality, or the primary stress moving with it - not vowel reduction or stress alone), and it isn't a function
-word. The committed words were chosen from the LibriTTS-R readers' usage before 2.0 (their evidence is in the file);
+word or a word labeled by hand (`train/data/g2p-books.json`'s labels - the voices' reading can be the engine's own
+error: "puss" said as "pus", "solace", "vive"). The committed words were chosen from the LibriTTS-R readers' usage before 2.0 (their evidence is in the file);
 with `--keep` (make train's heteronyms stage), a committed word the training speech can't judge - its readings
 unmeasured, or no significant majority either way - is kept, and one whose first reading the voices significantly
 prefer is dropped, and the stage checks the result reproduces `train/data/g2p-relabel.json`.
@@ -825,16 +835,16 @@ for the reading by one model and labeled blind by another (1,304 written; the 25
 sure of were dropped) - never training examples (the labels hold out their windows, as the regression set's). Each is
 marked by what decides its reading (`decides`: `grammar` - 1,172 - or `meaning` - 107), where the deciding clue is
 (`clue`: `near`, within three words of it - 955 - or `far` - 324), and whether every speaker says it so (`firm`).
-It is the measure the regression set's few sentences a word can't be: the module reads 1,218 (95.2%; 2.0.9's 1,170,
-91.5%, 2.0.8's 1,091, 85.3%) - 97.5% with the clue near, 88.6% far; 96.0% of grammar's, 86.9% of meaning's; a
-training's draw - six seeds of one training speech's labels read 1,186 to 1,220 (`node
-tools/heteronyms.js --show` prints the slices, the words' misses, and the misses plain and close - 45 and 16: a close
+It is the measure the regression set's few sentences a word can't be: the module reads 1,222 (95.5%; 2.0.12's 1,218,
+95.2%; 2.0.9's 1,170, 91.5%; 2.0.8's 1,091, 85.3%) - 98.0% with the clue near, 88.3% far; 96.5% of grammar's, 85.0% of
+meaning's; a training's draw - six seeds of one training speech's labels read 1,186 to 1,220 (`node tools/heteronyms.js
+--show` prints the slices, the words' misses, and the misses plain and close - 46 and 11: a close
 miss differs by stress alone or a final S or Z alone, or is of a sentence speakers say either way; a measure beside
 the score, which counts every miss; `--show-exam` each miss). Its minimum (0.8) is a
 guard; a change of the labels is judged by its mean over seeds (`picovox_train.contextcheck seeds` - below).
 
 The capitals regression set (`train/data/capitals-test.json`, kinds `acronym` and `shouted`): 47 sentences with a word
-in capitals that is spelled (AI, TOC, FBI, HTTPS - the letters' names) and 54 with one that is read (an emphasized word
+in capitals that is spelled (AI, TOC, FBI, HTTPS - the letters' names) and 55 with one that is read (an emphasized word
 - NOT, NEVER; a heading - THE END; an acronym said as a word - NASA, UNESCO, JSON, GIF). Their minimums are 0.9 and 0.95 (see
 [Words in capitals](#words-in-capitals)).
 
@@ -855,7 +865,13 @@ depend on its seed (October 2026: five seeds of the same labels differed on 14% 
 regression set's cases a pair, and adding a few seeds for one word flipped others). So four teacher networks (their
 own seeds) are trained first, and the shipped network - the same size - is trained toward their mean probabilities on
 its examples and on unlabeled transfer windows (the ambiguous words' other windows in the books), with context words
-dropped at random (`itemDropout`).
+dropped at random (`itemDropout`). A side task teaches it grammar while it trains: a layer that isn't part of the
+network predicts the part-of-speech tag of every item of the window (spaCy's, made by the labels stage) from the
+network's reading of the window, `tags` of that loss added - the tagger and the layer are training-time only, and the
+shipped network is the same size. Over twelve seeds, with it the network read 1,214.1 of the exam's 1,279 sentences
+against 1,209.0 (a difference of 5.1, its standard error 1.9), and two trainings disagreed on 1.4% of the unseen
+heteronym tokens against 2.3%; of the regression sentences it steadied "He noted every minute change." (wrong in 8 of
+the 12 without it, none with) and "The bass swam away." (8, 3), and unsteadied "Progress so far." (none, 3).
 
 ```sh
 PYTHONPATH=train/src build/venv-train/bin/python -B -m picovox_train.contextlabels books                                 # the recipe's books (pinned texts)
@@ -941,13 +957,26 @@ The two logits are a word's two places: alone among lowercase words ("the US gov
 beside words in capitals that are read ("LEAVE US ALONE", a heading - read: its neighbors in its phrase, both if it
 has two - not "the US NATO allies"). A spelled word is its letters' names, each pronounced by the network ("a" as "ay"); a
 lowercase or capitalized word is never asked, and a word in capitals with an -s ("CEOs", "IBM's") is asked of its
-capitals - spelled, its last letter takes the -s (the network's "o's", "m's"). An initial - a capital letter with its
+capitals - spelled, its letters' names take the -s (the possessive's rule, below). An initial - a capital letter with its
 period ("Dr. A. B. Jones") - is its letter's name too, as a dotted abbreviation's letters are ("the U.S.", "a Ph.D."),
 and their periods don't end a phrase; the sentence splitter (`lib/sentences.js`) ends a sentence at one only before a
 word that starts a sentence, or after the pronoun ("said I."). A capital "A" after a word of its line is its letter's
 name as well - a note, a grade, a label: "held A minor", "vitamin A", "from A to B" - where it isn't the article: not
 first in a sentence or after punctuation, not in a shout ("TELL US A STORY"), and not before a capitalized word (a
 title's article - "read A Tale of Two Cities") other than a note's ("in A Major").
+
+A possessive is its word with its -s (`lib/lexicon.js` `suffixedPhones` - the front end's one pronunciation rule: IH0 Z
+after a sibilant, S after another voiceless consonant, else Z; a contraction's -s too - "it's", "here's" - and a spelled
+word's; a word of one letter is asked whole, "p's"). The network is asked of the word, so a possessive is said as its
+word is, whatever the word - and an ambiguous word's possessive takes the reading its context chooses ("the lead's
+weight"). Left to the network, a possessive it wasn't taught was its word plus the suffix for 87% of frequent words and
+72% of the dictionary's (96% of those it was taught): a listener's report was "Gabe's" said as "gabies" beside "Gabe"
+said right, again and again in one book. Teaching the network the rule's forms (8% of the samples) brought the unseen
+words' possessives to 84%, with two more of the ten thousand most frequent words wrong; the rule is exact, costs
+nothing, and of the pinned books' 8,554 possessives (89,727 tokens) changes 1,293 (5,403 tokens) - of the 1,732 the
+dictionary has, 117 now differ from its form, 65 of them in a reduced vowel or a secondary stress only, the rest where
+the dictionary's possessive isn't its own word's first form with the suffix ("here's" with the vowel of "his", the
+names "Catherine's", "Weber's", and its slips - "fight's" with a Z).
 
 The head's labels (`picovox_train/spelled.py`, the recipe's `context.g2p.spelled`) are of letter strings, from the
 G2P's own data: every string of two or three letters (18,252) - read when it is a common word (in the books 20 times

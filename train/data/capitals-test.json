@@ -99,5 +99,6 @@
     {"word": "ascii", "text": "The log is plain ASCII text.", "occurrence": 1, "kind": "shouted", "accept": ["AE1 S K IY0"], "reject": []},
     {"word": "uefa", "text": "UEFA moved the final to Lisbon.", "occurrence": 1, "kind": "shouted", "accept": ["Y UW0 EY1 F AH0"], "reject": []},
     {"word": "cmos", "text": "The camera has a CMOS sensor.", "occurrence": 1, "kind": "shouted", "accept": ["S IY1 M AO2 S"], "reject": []},
-    {"word": "wav", "text": "Export the clip as a WAV file.", "occurrence": 1, "kind": "shouted", "accept": ["W EY1 V"], "reject": []}
+    {"word": "wav", "text": "Export the clip as a WAV file.", "occurrence": 1, "kind": "shouted", "accept": ["W EY1 V"], "reject": []},
+    {"word": "wifi", "text": "FREE COFFEE. NO WIFI.", "occurrence": 1, "kind": "shouted", "accept": ["W AY1 F AY2"], "reject": []}
 ]

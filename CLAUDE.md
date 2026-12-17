@@ -165,7 +165,8 @@ dependency, optimizing or simplifying code, or preparing a release:
   exist there - both platforms' branches are tested on each, by the modules' `WINDOWS`), and there the tests' corpora
   are read, not memory-mapped (`data.MMAP_MODE`, set in `tests/__init__.py` - a mapped file can't be removed).
 - The tests' context window is three items each side, whatever the recipe's (`tests/__init__.py` sets
-  `context.WINDOW` and `contextlabels.WINDOW`) - their sentences' windows are written out.
+  `context.WINDOW` and `contextlabels.WINDOW`) - their sentences' windows are written out - and their folds gate's
+  margin 20 points (`context.GATE_MARGIN`).
 - The test environment (`train/build/venv/`) installs `train/pyproject.toml`'s dependencies - pinned as
   `train/requirements.txt` pins them (`tests/test_package.py` checks); `make train` uses `build/venv-train` and
   `PYTHONPATH=train/src`.
@@ -184,7 +185,8 @@ JIT, by `tools/perf/speed.js`).
 - Code style: 4-space indent, single-quoted strings, single-quoted object keys, a short comment above each function and
   block, descriptive names (no one-letter names - `id-length`), lines at most 140 characters (the generated models,
   120). The API's exports have JSDoc comments (`make doc`).
-- The package is NN-only at runtime: every word is pronounced by the G2P network - no dictionary, no rules - and it
+- The package is NN-only at runtime: every word is pronounced by the G2P network - no dictionary, no rules but one (a
+  possessive is its word as the network says it, with its -s: `lib/lexicon.js` `suffixedPhones`) - and it
   imports nothing but its own modules (`test/testIndex.js` checks).
 - Voice changes are judged by measurement, every measure against the source: the gap (`picovox_train.quality gap` -
   fdL12, each voice's distance from its TTS source clips in the pinned recognizer's layer 12; the paper's Section 13.9

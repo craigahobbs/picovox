@@ -1,5 +1,5 @@
 {
- "description": "The heteronym labels' curated part (picovox_train/contextlabels.py - read by readings.py load_spec): words with their own part-of-speech tag mappings (a variant of the reading: the spaCy tags; \"Cap\" before a tag - a capitalized token), readings the dictionary lacks (\"missing\"), family words left out (\"exclude\"), collocations (a regular expression over the 40 characters each side, lowercased, and the reading it fixes - reviewed by hand), and hand-labeled seed sentences per reading - written apart from the regression set (tools/heteronyms.js), never reusing a probe's word pairs, so the probes measure how the network generalizes.",
+ "description": "The heteronym labels' curated part (picovox_train/contextlabels.py - read by readings.py load_spec): words with their own part-of-speech tag mappings (a variant of the reading: the spaCy tags; \"Cap\" before a tag - a capitalized token), readings the dictionary lacks (\"missing\"), family words left out (\"exclude\"), a reading's G2P target where the dictionary's variant isn't the one to say (\"targets\" - the dictionary's variant: the target, an accepted variant of the same reading: the verb \"conduct\" is the dictionary's K AA0 N D AH1 K T, its own \"conducted\" and \"conducts\" K AH0 N D AH1 K T - a listener's report, 2026-12-16), collocations (a regular expression over the 40 characters each side, lowercased, and the reading it fixes - reviewed by hand), and hand-labeled seed sentences per reading - written apart from the regression set (tools/heteronyms.js), never reusing a probe's word pairs, so the probes measure how the network generalizes.",
  "words": {
   "read": {
    "tags": {
@@ -318,6 +318,11 @@
  "exclude": [
   "effect"
  ],
+ "targets": {
+  "conduct": {
+   "K AA0 N D AH1 K T": "K AH0 N D AH1 K T"
+  }
+ },
  "collocations": {
   "lead": [
    [

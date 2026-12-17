@@ -3,6 +3,7 @@
 
 # pylint: disable=missing-class-docstring, missing-function-docstring, missing-module-docstring
 
+import contextlib
 import hashlib
 import json
 import os
@@ -49,6 +50,16 @@ class FakeNlp:
             tokens.append(FakeToken(match.start(), tag))
             previous = word
         return tokens
+
+
+# The fake spaCy as the module, its pipeline the given one, and the worker pool in this process
+def fake_tagger(nlp):
+    spacy = types.ModuleType('spacy')
+    spacy.load = lambda name, disable: nlp
+    stack = contextlib.ExitStack()
+    stack.enter_context(unittest.mock.patch.dict(sys.modules, {'spacy': spacy}))
+    stack.enter_context(unittest.mock.patch.object(contextlabels.multiprocessing, 'Pool', data_fixtures.FakePool))
+    return stack
 
 
 # The tiny candidate words
@@ -304,6 +315,23 @@ class TestContextLabels(unittest.TestCase):
         self.assertEqual(stdout.getvalue(), '')
         self.assertTrue(stderr.getvalue().startswith('tag: book pg1 (Project Gutenberg #1): the copy '))
 
+    def test_window_text(self):
+        # A window's text for the tagger - a titled word's capital and a sentence's first word's restored (the text's
+        # first word's too, not the window's own first item's), the items' offsets (none beyond the text)
+        self.assertEqual(contextlabels.window_text(['', 'he', 'spoke', 'polish*', '.', 'we', 'left']),
+                         ('He spoke Polish . We left', [None, 0, 3, 9, 16, 18, 21]))
+        self.assertEqual(contextlabels.window_text(['read', '!', 'they', 'read', '.', '', '']),
+                         ('read ! They read .', [0, 5, 7, 12, 17, None, None]))
+        self.assertEqual(contextlabels.window_text(['', '', '', 'read', '?', '', '']), ('Read ?', [None, None, None, 0, 5, None, None]))
+
+    def test_tag_windows(self):
+        nlp = FakeNlp()
+        with unittest.mock.patch.object(contextlabels, '_TAGGER', (nlp, {})):
+            tags = contextlabels.tag_windows([['', 'i', 'had', 'read', 'it', '.', ''], ['', '', 'their', 'lives', '.', '', '']])
+        # (an item beyond the text and a mark the tagger gives no token have no tag)
+        self.assertEqual(tags, [['', 'NN', 'NN', 'VBD', 'NN', '', ''], ['', '', 'NN', 'NNS', '', '', '']])
+        self.assertEqual(nlp.calls, [(['I had read it .', 'Their lives .'], 64)])
+
     def test_regression_windows(self):
         items = [{'word': 'read', 'text': 'I read what I read.', 'occurrence': 2}, {'word': 'lives', 'text': 'Their lives were long.'}]
         with helpers.json_files(contextlabels, {contextlabels.TEST_PATH: items, contextlabels.EXAM_PATH: []}):
@@ -400,7 +428,7 @@ class TestContextLabels(unittest.TestCase):
             books.extend({'book': 'pg1', 'text': f'The {word}.', 'tags': {'4': 'NN'}} for _ in range(nouns))
             books.extend({'book': 'pg1', 'text': f'They {word} it.', 'tags': {'5': 'VB'}} for _ in range(verbs))
         self.write(os.path.join(out, 'books.jsonl'), ''.join(json.dumps(record) + '\n' for record in books))
-        spec = {'collocations': {}, 'seeds': [{'word': 'object', 'phones': 'AH0 B JH EH1 K T', 'texts': ['I object.']}]}
+        spec = {'collocations': {}, 'targets': {}, 'seeds': [{'word': 'object', 'phones': 'AH0 B JH EH1 K T', 'texts': ['I object.']}]}
         with unittest.mock.patch.object(contextlabels, 'load_spec', lambda: spec), \
                 unittest.mock.patch.object(contextlabels, 'candidate_words', lambda spec: words), \
                 unittest.mock.patch.object(contextlabels, 'default_readings', lambda words: {word: 0 for word in words}), \
@@ -411,7 +439,7 @@ class TestContextLabels(unittest.TestCase):
                 unittest.mock.patch.object(contextlabels, 'MIN_ALTERNATE_SHARE', 0), \
                 unittest.mock.patch.object(contextlabels, 'MIN_UNMEASURED_ALTERNATE', 3), \
                 unittest.mock.patch.object(contextlabels, 'MAX_SILVER', 10), \
-                captured():
+                fake_tagger(FakeNlp()), captured():
             self.assertEqual(contextlabels.main(['labels', '--out', out]), 0)
         with open(os.path.join(out, 'labels.json'), encoding='utf-8') as file:
             labels = json.load(file)
@@ -469,12 +497,15 @@ class TestContextLabels(unittest.TestCase):
             {'book': 'pg2', 'text': 'You read.', 'tags': {}}
         ]
         self.write(os.path.join(out, 'books.jsonl'), ''.join(json.dumps(record) + '\n' for record in books))
+        # (a reading's target that isn't the dictionary's variant - the metal, here)
         spec = {'collocations': {'lead': [['\\blead pipes?\\b', 'L EH1 D'], ['\\bwhite lead\\b', 'L EH1 D']]},
+                'targets': {'lead': {'L EH1 D': 'L EH2 D'}},
                 'seeds': [{'word': 'lead', 'phones': 'L IY1 D', 'texts': ['They lead the way.', 'Lead on.']},
                           {'word': 'bass', 'phones': 'B EY1 S', 'texts': ['The bass singer.']}]}
         defaults = {word: 0 for word in words}
         defaults['nodefault'] = None
         held_out = {('', '', 'they', 'lead', 'the', 'way', '.')}
+        nlp = FakeNlp()
         with unittest.mock.patch.object(contextlabels, 'load_spec', lambda: spec), \
                 unittest.mock.patch.object(contextlabels, 'candidate_words', lambda spec: words), \
                 unittest.mock.patch.object(contextlabels, 'default_readings', lambda words: defaults), \
@@ -486,13 +517,15 @@ class TestContextLabels(unittest.TestCase):
                 unittest.mock.patch.object(contextlabels, 'MAX_SILVER', 1), \
                 unittest.mock.patch.object(contextlabels, 'MAX_TRANSFER', 2), \
                 unittest.mock.patch.object(contextlabels, 'HELD_OUT_BOOKS', {'pg2'}), \
-                captured() as (stdout, _):
-            self.assertEqual(contextlabels.main(['labels', '--out', out]), 0)
+                unittest.mock.patch.object(contextlabels, 'TAG_CHUNK', 4), \
+                fake_tagger(nlp), captured() as (stdout, _):
+            self.assertEqual(contextlabels.main(['labels', '--out', out, '-j', '2']), 0)
         with open(os.path.join(out, 'labels.json'), encoding='utf-8') as file:
             labels = json.load(file)
         self.assertEqual(sorted(labels['words']), ['lead', 'read'])
         self.assertEqual(labels['words']['read'], {'readings': [['R IY1 D'], ['R EH1 D']], 'order': [0, 1]})
-        self.assertEqual(set(labels), {'words', 'examples', 'transfer'})
+        self.assertEqual(labels['words']['lead'], {'readings': [['L IY1 D'], ['L EH2 D', 'L EH1 D']], 'order': [0, 1]})
+        self.assertEqual(set(labels), {'words', 'tags', 'examples', 'transfer', 'transferTags'})
         sources = sorted((example['word'], example['source'], example['split'], example['slot']) for example in labels['examples'])
         # (the aligned examples' split by their book - pg2 held out)
         self.assertEqual(sources.count(('read', 'aligned', 'heldout', 0)), 1)
@@ -508,9 +541,20 @@ class TestContextLabels(unittest.TestCase):
         # the way), not the held-out books', MAX_TRANSFER a word
         self.assertEqual(labels['transfer'], [['read', '.', 'they', 'lead', 'the', 'way', '.'], ['', '', 'we', 'read', '.', 'they', 'lead'],
                                               ['', '', 'they', 'read', '.', '', '']])
+        # The windows' items' tags - the examples' and the transfer windows', tagged as texts in chunks of whole batches
+        # (a tag's number its place in the names, from 1; 0 - no item, or a mark)
+        self.assertEqual(labels['tags'], ['NN', 'VB', 'VBD'])
+        tagged = {tuple(example['window']): example['tags'] for example in labels['examples']}
+        self.assertEqual(tagged[('', 'i', 'had', 'read', 'it', '.', '')], [0, 1, 1, 3, 1, 0, 0])
+        self.assertEqual(tagged[('', 'i', 'will', 'read', 'it', '.', '')], [0, 1, 1, 2, 1, 0, 0])
+        self.assertEqual(labels['transferTags'], [[2, 0, 1, 1, 1, 1, 0], [0, 0, 1, 2, 0, 1, 1], [0, 0, 1, 2, 0, 0, 0]])
+        windows = len(labels['examples']) + len(labels['transfer'])
+        self.assertEqual([len(texts) for texts, _ in nlp.calls], [4] * (windows // 4) + [windows % 4] * (windows % 4 > 0))
+        self.assertEqual(nlp.calls[-1][0][-1], 'They read .')
+        self.assertEqual({batch_size for _, batch_size in nlp.calls}, {64})
         lines = stdout.getvalue().split('\n')
         self.assertTrue(lines[0].startswith('labels: 2 ambiguous words (8 candidates, 7 with a validated mapping), '))
-        self.assertTrue(lines[0].endswith('; 3 transfer windows'))
+        self.assertTrue(lines[0].endswith('; 3 transfer windows; 3 tags'))
         self.assertEqual(lines[1], 'collocations: the corpus\'s readings disagree on 1 of 2 of their tokens')
         self.assertEqual(lines[2], 'families (aligned agreement): stress 1/1')
 

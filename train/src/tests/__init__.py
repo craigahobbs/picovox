@@ -14,3 +14,6 @@ data.MMAP_MODE = None if sys.platform == 'win32' else data.MMAP_MODE
 
 # The tests' context window is three items each side, whatever the recipe's - their sentences' windows are written out
 context.WINDOW = contextlabels.WINDOW = 3
+
+# The tests' gate margin is 20 points, whatever the recipe's - their expected lines are written out
+context.GATE_MARGIN = 0.2

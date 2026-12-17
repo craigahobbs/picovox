@@ -135,7 +135,15 @@ On 2026-12-10, six more seeds of one labels file (7 to 12) scored the exam 1,168
 1,174.5, and differed from them by two seeds on 2 of the 154 regression sentences, by one on 5, and by none on 147.
 
 And the G2P network over two seeds and two label sets: book-token error 0.005-0.008%, top-10K wrong 0-1, Wikipedia
-error 0.08-0.11%, monitoring WER 41.5-43.4%, held-out WER 56.5-59.0%.
+error 0.08-0.11%, monitoring WER 41.5-43.4%, held-out WER 56.5-59.0%. (2026-12-16's three trainings, their label sets a
+few words apart: 0.004-0.007%, 0-2, 0.074-0.099%, 41.9-43.2%. The held-out words' labels were corrected that day -
+twelve conversion artifacts - so their WER starts again: the installed module's 58.5% on them, the retrained 55.2%.)
+
+The context network's folds gate (`10 folds: held-out aligned`) drew 87.5%, 87.7%, 87.7%, and 88.3% over four
+trainings of this training speech's labels (2.0.10's - installed - a baseline retrain, and 2026-12-16's with and
+without the side task: "read" 240 to 242 of 285, "lives" 202 to 203 of 221) against a majority of 68.2% - 19.3 to 20.1
+points. Its margin is 18 points (the recipe's `context.gate.margin`; 20 until 2026-12-16, when three of the four
+would have failed it by one to four tokens of 506).
 
 So: one sentence more or less on the context or default set, two on the probes, fifteen on the exam (a point), or one
 sentence wrong in two more seeds of six, is the seed. The same sentence wrong in most seeds is the labels - a pattern
@@ -149,6 +157,12 @@ sentence either way (the exam's `firm` false); the paper's Section 9.16 measured
 labels moves
 a few hundred rare words either way: 66 added pronunciations raised the Wikipedia error from 0.085% to 0.105% - the
 network is full at 128 units, and a new label displaces rare words.
+
+A word no label covers is a draw as well: its reading changes from one training to the next while every aggregate
+stays where it was (2026-12-16: the installed recipe trained again said "Maverik", "touchscreen", and "subnet" right,
+and other such words wrong). So a reported word gets a label - it isn't fixed by a training that happens to say it -
+and a change's effect on unlabeled words is read from the aggregates (the monitoring and held-out words) and from a
+text nobody labeled (Section 8, step 8), never from the reported words.
 
 ## 6. After a training (when the user asks)
 
@@ -268,7 +282,9 @@ through steps 1 to 5; the batch through steps 6 to 9 once. Don't skip a step bec
 2. **Hear it.** `node tools/pronounce.js "TEXT" ...` prints what the shipped module says: each phrase's words as the
    front end speaks them, their phones, and `*` on a word whose reading the context network chose (`-m MODULE` for
    another module - the last release's, `git show vX.Y.Z:lib/models/g2pModel.js > FILE`, when a report says it used
-   to be right). A report that isn't reproduced is answered with that output, not fixed.
+   to be right). It speaks as the package does - sentence by sentence, each sentence's text for speaking (its dashes,
+   its Roman numerals): a heteronym is chosen from its own sentence's words, so give the report's whole sentence. A
+   report that isn't reproduced is answered with that output, not fixed.
 3. **Name the part that decided it** - by the output, not by the report's guess:
 
    | What the output shows | The part | The fix | Its regression sentence | Trains again (Section 2) |
@@ -281,6 +297,8 @@ through steps 1 to 5; the batch through steps 6 to 9 once. Don't skip a step bec
    | The phones are the dictionary's, and the word sounds wrong - a vowel that glides between two ("wa-ah") | The word's label against the voices: the source voices say another of the dictionary's forms, so the voice model learned a blend (`picovox_train.measure --said WORD` - a closed-class word's form is never measured) | The form the voices say, in `train/data/g2p-books.json` `labels` - when the votes are 10 or more and all for it (fewer: with a word of the same shape that has them) | `train/data/names-test.json` | All of g2p-network - 31 minutes or more (the voice isn't trained again: it says the new phones as it learned them in other words) |
    | The words and phones are right, and a pause is too long, too short, or missing | The voice model's durations (a comma's pause is the model's own, at most `lib/synthesis.js` `maxCommaPause`) | Not this runbook's: a voice change, judged by measurement (`CLAUDE.md`) - report the measurement | None - `node tools/pauses.js "TEXT"` is the measurement: each voice's pauses as shipped and as the model alone predicts them | The voice |
 
+   A possessive is its word with its -s (the front end's rule - `lib/lexicon.js` `suffixedPhones`): a possessive said
+   wrong is its word said wrong, so the word is labeled, never the possessive - the network isn't asked of it.
    One report can have two parts ("JSON": read, not spelled - and its pronunciation). A pause isn't a pronunciation:
    measure it, compare it with the same voices' pauses at a clause's comma, and report it (2026-12-10: "century-old,
    dusty files" pauses 335 to 380 ms in every voice, at the cap - the model predicts 370 to 465 ms there, more than at
@@ -316,7 +334,13 @@ through steps 1 to 5; the batch through steps 6 to 9 once. Don't skip a step bec
 8. **Report** a table - each report: what was said, the part, the cause, the fix, and its evidence (right in how many
    of six seeds; the gate's line) - then the exam and Section 5's table before and after, the sentences that changed
    either way, and what isn't fixed and why. A report fixed in one seed's training but not in five of six is reported as
-   not fixed.
+   not fixed. The reports say nothing of a text nobody labeled, so a batch that changes the G2P's labels is also
+   measured on one (the paper's Section 9.17): a text written to order by a writer who sees nothing of the project,
+   spoken as the package speaks it by the installed module and the trained one, every word no label covers, every
+   word said unlike its label, and every heteronym in its sentence on one sheet - each distinct pronunciation once,
+   shuffled, the modules unnamed - judged by a reader who sees only the sheet; report the wrong tokens per 1,000
+   words, each module's, and which words decide the difference (a name repeated through a text can be all of it).
+   Its words are never labeled afterwards - a text that taught the labels is no longer unseen.
 9. **Release, when the user asks** (Rule 1): the work's commit; the changelog and the version in a second commit;
    `main` pushed and the site built and pushed (`make gh-pages`) before saying it is ready to publish; publishing and
    closing the issue are the user's.

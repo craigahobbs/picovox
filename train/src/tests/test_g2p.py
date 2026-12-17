@@ -219,6 +219,13 @@ class TestG2p(unittest.TestCase):
         self.files[g2p.BOOKS_PATH]['heldOut'] = {'zork': 'Z AO1 R K', 'blorp': 'B L AO1 R P', 'cat': 'K AE1 T', 'catz': 'K AE1 T S'}
         self.assertEqual(g2p.load_data()['heldOut'], {'blorp': ['B', 'L', 'AO1', 'R', 'P'], 'zork': ['Z', 'AO1', 'R', 'K']})
 
+    def test_book_labels(self):
+        self.assertEqual(g2p.book_labels({'cat': 'K AE1 T', 'film': 'F IH1 L M'}),
+                         {'cat': ['K', 'AE1', 'T'], 'film': ['F', 'IH1', 'L', 'M']})
+        with self.assertRaises(ValueError) as raised:
+            g2p.book_labels({'cerium': 'S IH1 ER0 IY0 AH0 M', 'cat': 'K AE1 T', 'baptism': 'B AE1 P T IH2 Z M', 'nations': 'N EY1 SH N Z'})
+        self.assertEqual(str(raised.exception), 'g2p-books.json: a conversion artifact in the label of baptism, cerium, nations')
+
     def test_load_data_books_relabeled(self):
         # A possessive the books added (add_books - no longer a label) follows its stem's relabel
         self.files[g2p.BOOKS_PATH] = {'labels': {}, 'books': {'one': {'counts': {'cat\'s': 1}}}}
@@ -262,12 +269,6 @@ class TestG2p(unittest.TestCase):
         self.assertEqual(list(books['books']), ['heavy', 'other', 'tale'])
         self.assertEqual(books['eval'], {'held': books['books']['tale']})
         self.assertEqual(text.splitlines()[-5:], [' },', ' "eval": {', '  "held": ' + json.dumps(books['eval']['held']), ' }', '}'])
-
-    def test_s_suffix(self):
-        self.assertEqual(g2p.s_suffix(['K', 'AE1', 'T']), ['S'])
-        self.assertEqual(g2p.s_suffix(['B', 'AH1', 'S']), ['IH0', 'Z'])
-        self.assertEqual(g2p.s_suffix(['D', 'AO1', 'G']), ['Z'])
-        self.assertEqual(g2p.s_suffix([]), ['Z'])
 
     def test_training_items(self):
         data = g2p.load_data(self.relabel_path)

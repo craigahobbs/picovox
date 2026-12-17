@@ -40,8 +40,13 @@ def window(*items):
     return padded
 
 
+# A window's items' tag numbers - a word's NN, the word in the middle's VB, a mark's and no item's none
+def window_tags(items):
+    return [0 if item in ('', '.') else 2 if index == context.WINDOW else 1 for index, item in enumerate(items)]
+
+
 # Tiny labels (contextlabels.py's format) - read, lives, and the S/Z-only use; aligned examples over many books (both
-# folds' sides), silver and seed examples, train and held out
+# folds' sides), silver and seed examples, train and held out; the windows' items' tags
 def tiny_labels():
     words = {
         'read': {'readings': [['R IY1 D'], ['R EH1 D']], 'order': [0, 1]},
@@ -62,7 +67,10 @@ def tiny_labels():
     examples.append({'window': window('', 'she', 'will', 'read', '.', '', ''), 'word': 'read', 'slot': 0, 'source': 'seed',
                      'split': 'train', 'group': 'seed'})
     transfer = [window('', 'we', 'may', 'read', 'more', '.', ''), window('', '', 'their', 'lives', '.', '', '')]
-    return {'words': words, 'examples': examples, 'transfer': transfer}
+    for example in examples:
+        example['tags'] = window_tags(example['window'])
+    return {'words': words, 'tags': ['NN', 'VB'], 'examples': examples, 'transfer': transfer,
+            'transferTags': [window_tags(items) for items in transfer]}
 
 
 # Tiny labels of the spelled head (spelled.py spelled_labels' format)
@@ -340,6 +348,18 @@ class TestContext(unittest.TestCase):
         del labels['transfer']
         alone = context.train_context(labels, dict(CONTEXT_TINY, distill=0.5, transferShare=0.5), lines.append, teachers)
         self.assertTrue(same_weights(distilled, alone))
+
+        # The side task - the items' tags predicted by a layer that isn't the network's (the same parameters): without it
+        # ("tags" 0) another training, with the items' dropout and with the transfer windows too
+        lines = []
+        untagged = context.train_context(tiny_labels(), dict(CONTEXT_TINY, tags=0.0), lines.append)
+        self.assertFalse(same_weights(plain, untagged))
+        self.assertEqual({name: tensor.shape for name, tensor in plain.state_dict().items()},
+                         {name: tensor.shape for name, tensor in untagged.state_dict().items()})
+        settings = dict(CONTEXT_TINY, tags=0.0, itemDropout=0.3)
+        self.assertFalse(same_weights(dropped, context.train_context(tiny_labels(), settings, lines.append)))
+        settings = dict(CONTEXT_TINY, tags=0.0, distill=0.5, transferShare=0.5)
+        self.assertFalse(same_weights(transferred, context.train_context(tiny_labels(), settings, lines.append, teachers)))
 
     def test_teacher_probabilities(self):
         torch.manual_seed(0)
