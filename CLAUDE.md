@@ -2,6 +2,14 @@
 
 Notes for coding agents working in this repository.
 
+## The plan
+
+[`PLAN.md`](PLAN.md) is the working plan - where the project stands against its goal (the scoreboard), what is being
+done now (its mode), the ranked list of what comes next and why, the user's decisions, and the dead ends. Read it
+before starting work, and keep it current as its first section says: a result, a change of rank, a start or a stop, or
+a decision is written there in the same sitting, and a change to it alone is committed locally (never pushed without
+the user's word).
+
 ## Project overview
 
 PicoVox (the npm package `picovox`, github.com/craigahobbs/picovox) -
