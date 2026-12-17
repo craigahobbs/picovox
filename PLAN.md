@@ -127,4 +127,5 @@ addition beside the network-only rule.
 
 - 2026-12-17: 2.0.13 released and deployed; this file written from the round's results and the 2026-12-15 review.
   Item 2 drafted, then the list set aside at the user's word.
-- 2026-12-17: "cy" after a number is cubic yards ("5 cy" was "five sy"), in `lib/lexicon.js`'s unit table and its port.
+- 2026-12-17: "cy" after a number is cubic yards ("5 cy" was "five sy"), in `lib/lexicon.js`'s unit table and its port;
+  pushed, and the apps take it at the next release (the user: no spot deploy).
