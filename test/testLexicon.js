@@ -11,12 +11,6 @@ import {loadG2p} from '../lib/g2p.js';
 import test from 'node:test';
 
 
-// A fresh instance of the lexicon module, with no pronouncer set
-function freshLexicon(name) {
-    return import(`../lib/lexicon.js?${name}`);
-}
-
-
 // The phones of a phrase's words as ARPAbet strings (stress digits appended)
 function wordPhones(phrase) {
     return phrase.words.map((word) => word.phones.map(({ph, stress}) => (stress === null ? ph : `${ph}${stress}`)).join(' '));
@@ -39,42 +33,55 @@ function miniPronouncer(word) {
 }
 
 
+// The module has no pronouncer until it's set
+const noPronouncerError = {'message': 'No pronouncer - call setPronouncer(pronounce) first'};
+assert.throws(() => textToPhrases('walk'), noPronouncerError);
+
+
 // The module's pronouncer - the G2P network, as the package sets it
-setPronouncer(await loadG2p(g2pModel));
+const g2pPronouncer = await loadG2p(g2pModel);
+setPronouncer(g2pPronouncer);
 
 
-test('lexicon.textToPhrases, no pronouncer', async () => {
-    const lexicon = await freshLexicon('no-pronouncer');
-    assert.throws(() => lexicon.textToPhrases('walk'), {'message': 'No pronouncer - call setPronouncer(pronounce) first'});
+// Unset the module's pronouncer for a test
+function unsetPronouncer(context) {
+    setPronouncer(null);
+    context.after(() => setPronouncer(g2pPronouncer));
+}
+
+
+test('lexicon.textToPhrases, no pronouncer', (context) => {
+    unsetPronouncer(context);
+    assert.throws(() => textToPhrases('walk'), noPronouncerError);
 
     // Unset again
-    lexicon.setPronouncer(miniPronouncer);
-    assert.deepEqual(wordPhones(lexicon.textToPhrases('walk')[0]), ['W AO1 K']);
-    lexicon.setPronouncer(null);
-    assert.throws(() => lexicon.textToPhrases('walk'), {'message': 'No pronouncer - call setPronouncer(pronounce) first'});
+    setPronouncer(miniPronouncer);
+    assert.deepEqual(wordPhones(textToPhrases('walk')[0]), ['W AO1 K']);
+    setPronouncer(null);
+    assert.throws(() => textToPhrases('walk'), noPronouncerError);
 });
 
 
-test('lexicon.setPronouncer', async () => {
-    const lexicon = await freshLexicon('set-pronouncer');
+test('lexicon.setPronouncer', (context) => {
+    unsetPronouncer(context);
 
     // The pronouncer pronounces every word - function words lose their stress
     const words = [];
-    lexicon.setPronouncer((word) => {
+    setPronouncer((word) => {
         words.push(word);
         return word === 'the' ? ['DH', 'IY1'] : ['B', 'AA1', 'K', 'S'];
     });
-    assert.deepEqual(wordPhones(lexicon.textToPhrases('the walk')[0]), ['DH IY0', 'B AA1 K S']);
+    assert.deepEqual(wordPhones(textToPhrases('the walk')[0]), ['DH IY0', 'B AA1 K S']);
     assert.deepEqual(words, ['the', 'walk']);
 
     // Setting it again replaces it
-    lexicon.setPronouncer(miniPronouncer);
-    assert.deepEqual(wordPhones(lexicon.textToPhrases('the walk')[0]), ['DH AH0', 'W AO1 K']);
+    setPronouncer(miniPronouncer);
+    assert.deepEqual(wordPhones(textToPhrases('the walk')[0]), ['DH AH0', 'W AO1 K']);
 });
 
 
-test('lexicon.setPronouncer, readings from context', async () => {
-    const lexicon = await freshLexicon('set-pronouncer-readings');
+test('lexicon.setPronouncer, readings from context', (context) => {
+    unsetPronouncer(context);
 
     // An ambiguous word takes the reading the pronouncer chooses from the text's items (its words and phrase-end marks)
     const choices = [];
@@ -89,8 +96,8 @@ test('lexicon.setPronouncer, readings from context', async () => {
         choices.push([items, index]);
         return items[index - 1] === 'will' ? 1 : 0;
     };
-    lexicon.setPronouncer(pronounce);
-    const phrases = lexicon.textToPhrases('I will read; I read it. Read!');
+    setPronouncer(pronounce);
+    const phrases = textToPhrases('I will read; I read it. Read!');
     assert.deepEqual(phrases.map(wordPhones), [['W ER0 D', 'W ER0 D', 'R IY1 D'], ['W ER0 D', 'R EH1 D', 'W ER0 D'], ['R EH1 D']]);
     assert.deepEqual(phrases.map((phrase) => phrase.end), ['comma', 'period', 'exclamation']);
     const items = ['i', 'will', 'read', ',', 'i', 'read', 'it', '.', 'read', '!'];
@@ -98,14 +105,14 @@ test('lexicon.setPronouncer, readings from context', async () => {
 
     // A capitalized word not first in its sentence is marked in the items
     choices.length = 0;
-    lexicon.textToPhrases('Read it. I Read, Read; Read and JavaScript');
+    textToPhrases('Read it. I Read, Read; Read and JavaScript');
     const marked = ['read', 'it', '.', 'i', 'read*', ',', 'read*', ',', 'read*', 'and', 'java*', 'script*', '.'];
     assert.deepEqual(choices, [[marked, 0], [marked, 4], [marked, 6], [marked, 8]]);
 });
 
 
-test('lexicon.setPronouncer, possessives', async () => {
-    const lexicon = await freshLexicon('set-pronouncer-possessives');
+test('lexicon.setPronouncer, possessives', (context) => {
+    unsetPronouncer(context);
 
     // A possessive (a contraction's -s too) is its word's phones with its -s - IH0 Z after a sibilant, S after another
     // voiceless consonant, else Z: the pronouncer is asked of the word, so a possessive is said as its word is (a word of
@@ -125,14 +132,14 @@ test('lexicon.setPronouncer, possessives', async () => {
         choices.push([items, index]);
         return items[index - 1] === 'the' ? 1 : 0;
     };
-    lexicon.setPronouncer(pronounce);
-    assert.deepEqual(lexicon.textToPhrases('The fox\'s, the judge\'s, Pat\'s, Gabe\'s: it\'s P\'s').map(wordPhones),
+    setPronouncer(pronounce);
+    assert.deepEqual(textToPhrases('The fox\'s, the judge\'s, Pat\'s, Gabe\'s: it\'s P\'s').map(wordPhones),
         [['W ER0 D', 'F AA1 K S IH0 Z'], ['W ER0 D', 'JH AH1 JH IH0 Z'], ['P AE1 T S'], ['G EY1 B Z'], ['IH1 T S', 'P IY1 Z']]);
     assert.deepEqual(asked, ['the', 'fox', 'the', 'judge', 'pat', 'gabe', 'it', 'p\'s']);
 
     // An ambiguous word's possessive takes the reading its context chooses for the word - the items' word in its place,
     // its capital's mark kept
-    assert.deepEqual(lexicon.textToPhrases('The read\'s end. He saw Read\'s end').map(wordPhones),
+    assert.deepEqual(textToPhrases('The read\'s end. He saw Read\'s end').map(wordPhones),
         [['W ER0 D', 'R IY1 D Z', 'W ER1 D'], ['W ER0 D', 'W ER1 D', 'R EH1 D Z', 'W ER1 D']]);
     assert.deepEqual(choices, [
         [['the', 'read', 'end', '.', 'he', 'saw', 'read\'s*', 'end', '.'], 1],
@@ -141,8 +148,8 @@ test('lexicon.setPronouncer, possessives', async () => {
 });
 
 
-test('lexicon.setPronouncer, words in capitals', async () => {
-    const lexicon = await freshLexicon('set-pronouncer-capitals');
+test('lexicon.setPronouncer, words in capitals', (context) => {
+    unsetPronouncer(context);
 
     // A word in capitals the pronouncer finds spelled is its letters' names ("a" as "ay", "i" as "eye") - asked only of
     // words in capitals (two letters or more), and a spelled word isn't a function word or an ambiguous one. The
@@ -156,8 +163,8 @@ test('lexicon.setPronouncer, words in capitals', async () => {
         asked.add(`${word} ${beside}`);
         return word === 'ai' || (word === 'us' && !beside);
     };
-    lexicon.setPronouncer(pronounce);
-    const phrases = lexicon.textToPhrases('The AI, US. It is NOT ait; I read. A US');
+    setPronouncer(pronounce);
+    const phrases = textToPhrases('The AI, US. It is NOT ait; I read. A US');
     assert.deepEqual(phrases.map(wordTexts), [['the', 'ai'], ['us'], ['it', 'is', 'not', 'ait'], ['i', 'read'], ['a', 'us']]);
     assert.deepEqual(phrases.map(wordPhones), [
         ['W ER0 D', 'EY1 AY1'], ['Y UW1 EH1 S'], ['W ER0 D', 'W ER0 D', 'W ER1 D', 'W ER1 D'], ['W ER0 D', 'R IY1 D'],
@@ -167,7 +174,7 @@ test('lexicon.setPronouncer, words in capitals', async () => {
 
     // Beside words in capitals that are read - its neighbors in its phrase, both if it has two - a word is asked as one
     // beside them ("us" is read); beside a lowercase word or a spelled one, as one alone. A capital letter alone is read
-    assert.deepEqual(lexicon.textToPhrases('NOT US, the US AI. US, NOT them; NOT US AI, tell US A lie, NOT US A').map(wordPhones), [
+    assert.deepEqual(textToPhrases('NOT US, the US AI. US, NOT them; NOT US AI, tell US A lie, NOT US A').map(wordPhones), [
         ['W ER1 D', 'R IY0 D'], ['W ER0 D', 'Y UW1 EH1 S', 'EY1 AY1'], ['Y UW1 EH1 S'], ['W ER1 D', 'W ER0 D'],
         ['W ER1 D', 'Y UW1 EH1 S', 'EY1 AY1'], ['W ER1 D', 'Y UW1 EH1 S', 'W ER0 D', 'W ER1 D'], ['W ER1 D', 'R IY0 D', 'W ER0 D']
     ]);
@@ -175,13 +182,13 @@ test('lexicon.setPronouncer, words in capitals', async () => {
 
     // A spelled word's -s follows its last letter's name ("AIs", "US's" - the pronouncer is asked of the capitals)
     asked.clear();
-    assert.deepEqual(lexicon.textToPhrases('AIs, the US\'s nots').map(wordPhones),
+    assert.deepEqual(textToPhrases('AIs, the US\'s nots').map(wordPhones),
         [['EY1 AY1 Z'], ['W ER0 D', 'Y UW1 EH1 S IH0 Z', 'W ER1 D']]);
     assert.deepEqual([...asked].toSorted(), ['ai false', 'us false']);
 
     // A pronouncer without a spelled head reads every word
-    lexicon.setPronouncer(miniPronouncer);
-    assert.deepEqual(wordPhones(lexicon.textToPhrases('THE BOX')[0]), ['DH AH0', 'B AA1 K S']);
+    setPronouncer(miniPronouncer);
+    assert.deepEqual(wordPhones(textToPhrases('THE BOX')[0]), ['DH AH0', 'B AA1 K S']);
 });
 
 
@@ -371,10 +378,10 @@ test('lexicon.textToPhrases, the G2P network', () => {
 });
 
 
-test('lexicon.textToPhrases, function words', async () => {
-    const lexicon = await freshLexicon('function-words');
-    lexicon.setPronouncer(miniPronouncer);
-    const [phrase] = lexicon.textToPhrases('have the box');
+test('lexicon.textToPhrases, function words', (context) => {
+    unsetPronouncer(context);
+    setPronouncer(miniPronouncer);
+    const [phrase] = textToPhrases('have the box');
 
     // Function words are unaccented - their vowels' stress is reduced
     assert.deepEqual(wordPhones(phrase), ['HH AE0 V', 'DH AH0', 'B AA1 K S']);

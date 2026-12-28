@@ -2,6 +2,8 @@
 // stages.jsonl, util.log, logs/, runs/, samples/; tools/dashboard/train.js models it) served by python3 -m http.server,
 // and refreshes every second. Read-only: it never touches the training.
 
+import * as trainModel from './train.js';
+
 
 // Where the repository and the build live relative to this page, and timing (ms)
 const rootUrl = new URL('../../', import.meta.url);
@@ -9,10 +11,6 @@ const refreshMs = 1000;
 const stalledMs = 3 * 60 * 1000;
 const sessionGapMs = 60 * 60 * 1000;
 const stoppedMs = 30 * 60 * 1000;
-
-
-// The make train model (loaded fresh, like this script)
-const trainModel = await import(`./train.js?v=${Date.now()}`);
 
 
 // Elements

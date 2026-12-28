@@ -641,8 +641,10 @@
     </div>
 </main>
 <script type="module">
-    // Load the dashboard's script fresh (python3 -m http.server sends no cache headers, so a browser may reuse a stale copy)
-    import(`./dashboard.js?v=${Date.now()}`);
+    // Load the dashboard's scripts fresh (python3 -m http.server sends no cache headers, so a browser may reuse a stale
+    // copy) - the browser checks its copies with the server, and then imports them
+    await Promise.all(['dashboard.js', 'train.js'].map((name) => fetch(name, {'cache': 'no-cache'})));
+    await import('./dashboard.js');
 </script>
 </body>
 </html>
