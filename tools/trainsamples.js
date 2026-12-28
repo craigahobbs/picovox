@@ -30,14 +30,14 @@ const repository = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 
 // Render the samples
-async function main() {
-    const args = parseArgs(process.argv.slice(2));
+export async function main(argv, {stdout} = process) {
+    const args = parseArgs(argv);
     const settings = JSON.parse(readFileSync(resolve(repository, 'train/data/train.json'), 'utf8')).samples;
     const out = resolve(args.out);
     const work = join(out, `.work-${args.stage}`);
     rmSync(work, {'recursive': true, 'force': true});
     mkdirSync(work, {'recursive': true});
-    const log = (message) => process.stdout.write(`trainsamples: ${message}\n`);
+    const log = (message) => stdout.write(`trainsamples: ${message}\n`);
 
     // The G2P network - the package's pronouncer - and the model
     setPronouncer(await loadG2p(g2pModel));
@@ -71,4 +71,9 @@ async function main() {
     updateIndex(out, args.stage, samples);
     log(`${args.stage}: ${samples.length} samples rendered - ${join(args.out, 'index.json')}`);
 }
-await main();
+
+
+// The command line
+if (import.meta.main) {
+    await main(process.argv.slice(2));
+}

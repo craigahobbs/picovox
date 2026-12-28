@@ -20,7 +20,7 @@ const gapHops = 20;
 
 
 // The silent gaps (ms) inside audio blocks - not the silence it starts with
-function silentGaps(blocks) {
+export function silentGaps(blocks) {
     const samples = Float32Array.from(blocks.flatMap((block) => [...block]));
     const levels = [];
     for (let start = 0; start + levelHop <= samples.length; start += levelHop) {
@@ -49,19 +49,21 @@ function silentGaps(blocks) {
 
 
 // Main - load the models and print each text's gaps, a line a voice
-async function main() {
-    const args = process.argv.slice(2);
-    const only = args[0] === '-v' ? args.splice(0, 2)[1] : null;
+export async function main(argv, {stdout} = process) {
+    const [only, texts] = argv[0] === '-v' ? [argv[1], argv.slice(2)] : [null, argv];
     const model = await modelLoader(() => import('../lib/models/g2pModel.js'), () => import('../lib/models/voiceModel.js'))();
-    for (const text of args) {
-        process.stdout.write(`${text}\n`);
+    for (const text of texts) {
+        stdout.write(`${text}\n`);
         for (const {key} of voiceTable.filter((voice) => only === null || voice.key === only)) {
             const shipped = silentGaps([...textBlocks(model, text, {'voice': key})]);
             const alone = silentGaps([...textBlocks(model, text, {'speaker': voiceSpeaker(model, key)})]);
-            process.stdout.write(`    ${key.padEnd(8)} shipped ${shipped.join(', ').padEnd(20)} the model alone ${alone.join(', ')}\n`);
+            stdout.write(`    ${key.padEnd(8)} shipped ${shipped.join(', ').padEnd(20)} the model alone ${alone.join(', ')}\n`);
         }
     }
 }
 
 
-await main();
+// The command line
+if (import.meta.main) {
+    await main(process.argv.slice(2));
+}

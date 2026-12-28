@@ -74,11 +74,15 @@ function normalize(samples, peak) {
 }
 
 
-async function main() {
-    const args = parseArgs(process.argv.slice(2));
+// Main - speak the command line's text, or the batch's
+export async function main(argv) {
+    const args = parseArgs(argv);
     if (args.model === null) {
         throw new Error('usage: node tools/speak.js -m MODEL (an export without its .json and .bin, or a packaged module) TEXT -o WAV');
     }
+
+    // Every word pronounced by the G2P network, as the package pronounces
+    setPronouncer(await loadG2p(g2pModel));
     const startLoad = performance.now();
     const model = await loadVoice(args.model);
     const loadSeconds = (performance.now() - startLoad) / 1000;
@@ -110,6 +114,8 @@ async function main() {
         'realTimeTotal': audioSeconds / (networkSeconds + renderSeconds)}));
 }
 
-// Every word pronounced by the G2P network, as the package pronounces
-setPronouncer(await loadG2p(g2pModel));
-await main();
+
+// The command line
+if (import.meta.main) {
+    await main(process.argv.slice(2));
+}

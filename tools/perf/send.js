@@ -9,7 +9,7 @@ import process from 'node:process';
 
 
 // Queue the command, then wait for its result
-async function main(argv) {
+export async function main(argv) {
     const option = (name, fallback) => {
         const index = argv.indexOf(name);
         return index >= 0 ? argv.splice(index, 2)[1] : fallback;
@@ -39,4 +39,7 @@ async function main(argv) {
 }
 
 
-process.exitCode = await main(process.argv.slice(2));
+// The command line
+if (import.meta.main) {
+    process.exitCode = await main(process.argv.slice(2));
+}

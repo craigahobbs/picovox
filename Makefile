@@ -20,7 +20,8 @@ $(eval $(call WGET, https://craigahobbs.github.io/javascript-build/Makefile.base
 $(eval $(call WGET, https://craigahobbs.github.io/javascript-build/jsdoc.json))
 
 
-# Include javascript-build
+# Include javascript-build (jsdom - the development pages' tests)
+USE_JSDOM := 1
 include Makefile.base
 
 
@@ -36,8 +37,9 @@ site: doc
 _gh-pages: site
 
 
-# The development tools are linted too; the generated model modules (lib/models/) aren't
+# The development tools are linted and covered, too; the generated model modules (lib/models/) aren't linted
 LINT_ARGS := $(LINT_ARGS) tools/ --ignore-pattern 'lib/models/**'
+COVER_ARGS := $(COVER_ARGS) --test-coverage-include='tools/**'
 
 
 # The voice lab (tools/voicelab/) staged with the package's lib/ in build/voicelab/ - published as an artifact (Claude's

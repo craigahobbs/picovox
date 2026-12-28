@@ -36,23 +36,25 @@ function pronounceLines(text, ambiguous) {
 
 
 // Main - load the G2P module and print the arguments' texts (or standard input's lines)
-async function main() {
-    const args = process.argv.slice(2);
-    const modulePath = args[0] === '-m' ? args.splice(0, 2)[1] : null;
+export async function main(argv, {stdin, stdout} = process) {
+    const [modulePath, args] = argv[0] === '-m' ? [argv[1], argv.slice(2)] : [null, argv];
     const {g2pModel} = await import(modulePath ? pathToFileURL(resolve(modulePath)).href : '../lib/models/g2pModel.js');
     const pronounce = await loadG2p(g2pModel);
     setPronouncer(pronounce);
     let texts = args;
     if (!texts.length) {
         const chunks = [];
-        for await (const chunk of process.stdin) {
+        for await (const chunk of stdin) {
             chunks.push(chunk);
         }
         texts = Buffer.concat(chunks).toString('utf8').split('\n').filter((line) => line.trim() !== '');
     }
     const ambiguous = (word) => pronounce.ambiguous?.(word.toLowerCase()) === true;
-    process.stdout.write(`${texts.flatMap((text) => pronounceLines(text, ambiguous)).join('\n')}\n`);
+    stdout.write(`${texts.flatMap((text) => pronounceLines(text, ambiguous)).join('\n')}\n`);
 }
 
 
-await main();
+// The command line
+if (import.meta.main) {
+    await main(process.argv.slice(2));
+}

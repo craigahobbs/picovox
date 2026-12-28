@@ -21,12 +21,6 @@ import {setPronouncer} from '../lib/lexicon.js';
 import {tokenize} from '../lib/tokens.js';
 
 
-const outPath = process.argv[2] ?? 'build/parity-outputs.json';
-const inputs = JSON.parse(readFileSync(new URL('../test/parity-inputs.json', import.meta.url), 'utf8'));
-const pronounce = await loadG2p(g2pModel);
-setPronouncer(pronounce);
-
-
 // A Math function of doubles, as bits (hex)
 const view = new DataView(new ArrayBuffer(8));
 function mathBits(fn, hex) {
@@ -51,32 +45,44 @@ function exportOutputs({manifest, bin, speaker, texts}) {
 }
 
 
-const vocabulary = JSON.parse(readFileSync(new URL('../train/src/picovox_train/vocab.json', import.meta.url), 'utf8')).tokens;
-const {rng, render: renderInputs} = inputs;
-const seed = streamSeed(rng.seed, rng.stream);
-const outputs = {
-    'tokenize': inputs.tokenize.texts.map((text) => tokenize(text, vocabulary)),
-    'pronounce': inputs.pronounce.words.map((word) => pronounce(word)),
-    'spelled': inputs.pronounce.words.map((word) => [pronounce.spelled(word), pronounce.spelled(word, true)]),
-    'expTanh': {
-        'exp': inputs.expTanh.values.map((hex) => mathBits(Math.exp, hex)),
-        'tanh': inputs.expTanh.values.map((hex) => mathBits(Math.tanh, hex))
-    },
-    'rng': {
-        'streamSeed': seed,
-        'uniform': rng.uniform.map((index) => uniformAt(seed, index)),
-        'gauss': rng.gauss.map((index) => gaussAt(seed, index))
-    },
-    'lfHarmonics': {
-        'real': inputs.lfHarmonics.rows.map((row) => Array.from(lfHarmonics(row).re.slice(0, inputs.lfHarmonics.count))),
-        'imag': inputs.lfHarmonics.rows.map((row) => Array.from(lfHarmonics(row).im.slice(0, inputs.lfHarmonics.count)))
-    },
-    'render': {
-        'samples': Array.from(render(renderInputs.frames, {'sampleRate': renderInputs.sampleRate, 'seed': renderInputs.seed})),
-        'samplesEq': Array.from(render(renderInputs.frames,
-            {'sampleRate': renderInputs.sampleRate, 'seed': renderInputs.seed, 'eq': renderInputs.eq}))
-    },
-    'export': exportOutputs(inputs.export)
-};
-mkdirSync(dirname(outPath), {'recursive': true});
-writeFileSync(outPath, JSON.stringify(outputs));
+// Main - write the inputs' outputs
+export async function main([outPath = 'build/parity-outputs.json']) {
+    const inputs = JSON.parse(readFileSync(new URL('../test/parity-inputs.json', import.meta.url), 'utf8'));
+    const pronounce = await loadG2p(g2pModel);
+    setPronouncer(pronounce);
+    const vocabulary = JSON.parse(readFileSync(new URL('../train/src/picovox_train/vocab.json', import.meta.url), 'utf8')).tokens;
+    const {rng, render: renderInputs} = inputs;
+    const seed = streamSeed(rng.seed, rng.stream);
+    const outputs = {
+        'tokenize': inputs.tokenize.texts.map((text) => tokenize(text, vocabulary)),
+        'pronounce': inputs.pronounce.words.map((word) => pronounce(word)),
+        'spelled': inputs.pronounce.words.map((word) => [pronounce.spelled(word), pronounce.spelled(word, true)]),
+        'expTanh': {
+            'exp': inputs.expTanh.values.map((hex) => mathBits(Math.exp, hex)),
+            'tanh': inputs.expTanh.values.map((hex) => mathBits(Math.tanh, hex))
+        },
+        'rng': {
+            'streamSeed': seed,
+            'uniform': rng.uniform.map((index) => uniformAt(seed, index)),
+            'gauss': rng.gauss.map((index) => gaussAt(seed, index))
+        },
+        'lfHarmonics': {
+            'real': inputs.lfHarmonics.rows.map((row) => Array.from(lfHarmonics(row).re.slice(0, inputs.lfHarmonics.count))),
+            'imag': inputs.lfHarmonics.rows.map((row) => Array.from(lfHarmonics(row).im.slice(0, inputs.lfHarmonics.count)))
+        },
+        'render': {
+            'samples': Array.from(render(renderInputs.frames, {'sampleRate': renderInputs.sampleRate, 'seed': renderInputs.seed})),
+            'samplesEq': Array.from(render(renderInputs.frames,
+                {'sampleRate': renderInputs.sampleRate, 'seed': renderInputs.seed, 'eq': renderInputs.eq}))
+        },
+        'export': exportOutputs(inputs.export)
+    };
+    mkdirSync(dirname(outPath), {'recursive': true});
+    writeFileSync(outPath, JSON.stringify(outputs));
+}
+
+
+// The command line
+if (import.meta.main) {
+    await main(process.argv.slice(2));
+}

@@ -37,6 +37,7 @@
     },
     "devDependencies": {
         "jsdoc": "~4.0",
+        "jsdom": "~31.3",
         "simple-esm-lint": "~1.0"
     }
 }

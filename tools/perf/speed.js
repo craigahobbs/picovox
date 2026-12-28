@@ -22,10 +22,6 @@ import process from 'node:process';
 const jscPath = '/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc';
 
 
-// The timings' directory - the module each engine runs, and JavaScriptCore's copy of the lib
-const speedDirectory = resolve('build/perf/speed');
-
-
 // A model section with its weights inflated
 async function inflated(section, {decodeBase64, inflateRaw}) {
     if (!section.deflate) {
@@ -35,8 +31,8 @@ async function inflated(section, {decodeBase64, inflateRaw}) {
 }
 
 
-// A copy of a lib with the G2P's weights inflated - its directory
-async function inflatedLib(directory) {
+// A copy of a lib, in the timings' directory, with the G2P's weights inflated - its directory
+async function inflatedLib(directory, speedDirectory) {
     const copy = join(speedDirectory, 'lib');
     cpSync(directory, copy, {'recursive': true, 'dereference': true});
     const base = pathToFileURL(resolve(directory)).href;
@@ -48,11 +44,13 @@ async function inflatedLib(directory) {
 }
 
 
-// Time one lib in a new process of an engine - the timing's result
-async function timeLib(directory, voices, {jsc, jit}) {
+// Time one lib in a new process of an engine (run - execFileSync, or a test's) - the timing's result. The timings' directory
+// has the module the engine runs, and JavaScriptCore's copy of the lib
+async function timeLib(directory, voices, {jsc, jit}, run) {
+    const speedDirectory = resolve('build/perf/speed');
     rmSync(speedDirectory, {'recursive': true, 'force': true});
     mkdirSync(speedDirectory, {'recursive': true});
-    const options = {'lib': jsc ? await inflatedLib(directory) : resolve(directory), voices, 'passes': 2, 'stream': false};
+    const options = {'lib': jsc ? await inflatedLib(directory, speedDirectory) : resolve(directory), voices, 'passes': 2, 'stream': false};
     const entry = join(speedDirectory, 'entry.mjs');
     writeFileSync(entry, [
         `const {runTiming} = await import(${JSON.stringify(fileURLToPath(new URL('timing.js', import.meta.url)))});`,
@@ -61,7 +59,7 @@ async function timeLib(directory, voices, {jsc, jit}) {
     ].join('\n'));
     const [engine, args] = jsc ? [process.env.JSC ?? jscPath, [...(jit ? [] : ['--useJIT=false']), '-m', entry]] :
         [process.execPath, [...(jit ? [] : ['--jitless']), entry]];
-    return JSON.parse(execFileSync(engine, args, {'encoding': 'utf8'}).trim().split('\n').pop());
+    return JSON.parse(run(engine, args, {'encoding': 'utf8'}).trim().split('\n').pop());
 }
 
 
@@ -76,7 +74,8 @@ function stageTotals(result) {
 }
 
 
-async function main(argv) {
+// Main - time each lib, and print its speed
+export async function main(argv, run = execFileSync) {
     const option = (name, fallback) => {
         const index = argv.indexOf(name);
         return index >= 0 ? argv.splice(index, 2)[1] : fallback;
@@ -85,7 +84,7 @@ async function main(argv) {
     const engine = {'jsc': argv.includes('--jsc'), 'jit': argv.includes('--jit')};
     for (const name of argv.filter((arg) => !arg.startsWith('--'))) {
         const directory = existsSync(name) ? name : `build/perf/variants/${name}/lib`;
-        const {front, audio, network, render} = stageTotals(await timeLib(directory, voices, engine));
+        const {front, audio, network, render} = stageTotals(await timeLib(directory, voices, engine, run));
         const both = 1000 * audio / (network + render);
         console.log(`${name.padEnd(12)} new words ${Math.round(front)} ms  network ${(1000 * audio / network).toFixed(2)}x  ` +
             `render ${(1000 * audio / render).toFixed(2)}x  both ${both.toFixed(2)}x real time`);
@@ -93,4 +92,7 @@ async function main(argv) {
 }
 
 
-main(process.argv.slice(2));
+// The command line
+if (import.meta.main) {
+    await main(process.argv.slice(2));
+}

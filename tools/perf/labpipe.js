@@ -31,7 +31,7 @@ self.onmessage = async (event) => {
                 port.postMessage({'type': 'begin', eq, 'seed': 1 + sentence.index, pause});
                 for (const chunk of chunks) {
                     const count = chunk.length;
-                    const frames = new Float64Array(count * (count ? chunk[0].length : 0));
+                    const frames = new Float64Array(count * chunk[0].length);
                     for (const [index, frame] of chunk.entries()) {
                         frames.set(frame, index * frame.length);
                     }
@@ -64,7 +64,7 @@ self.onmessage = async (event) => {
                     }
                 }, 'eq': data.eq, 'seed': data.seed, 'pause': data.pause, sampleRate});
             } else if (data.type === 'chunk') {
-                const width = data.count ? data.frames.length / data.count : 0;
+                const width = data.frames.length / data.count;
                 const frames = Array.from({'length': data.count},
                     (_value, index) => data.frames.subarray(index * width, (index + 1) * width));
                 renderer.push(frames);

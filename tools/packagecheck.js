@@ -44,7 +44,7 @@ async function main() {
     const browserRoots = [new URL('../lib/', import.meta.url).href];
     registerHooks({
         resolve(specifier, context, nextResolve) {
-            const parent = context.parentURL ?? '';
+            const parent = context.parentURL;
             if ((browserRoots.some((root) => parent.startsWith(root)) || parent === moduleUrl) &&
                 (specifier.startsWith('node:') || !/^[./]/u.test(specifier))) {
                 throw new Error(`${parent} imports ${specifier}`);

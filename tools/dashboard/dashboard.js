@@ -139,18 +139,6 @@ function median(values) {
 }
 
 
-// A run's card - or, if its log can't be shown, a card saying so (one odd run never blanks the dashboard)
-function safeRunCard(run, onSelect, selected) {
-    try {
-        return runCard(run, onSelect, selected);
-    } catch (error) {
-        const card = make('div', 'run');
-        card.append(make('span', 'run-name', run.name), make('div', 'run-facts', `can't show this run: ${error.message}`));
-        return card;
-    }
-}
-
-
 // A number to three decimals, or '-' if it isn't one (a run's log may lack a field)
 function fixed3(value) {
     return Number.isFinite(value) ? value.toFixed(3) : '-';
@@ -180,7 +168,7 @@ function runStatus(run) {
 
 // make train's training runs (TRAIN_DIR/runs/), in the stages' order
 function runList() {
-    return trainData ? trainData.manifest.stages.filter((stage) => stage.run).map((stage) => trainRuns.get(stage.run)) : [];
+    return trainData.manifest.stages.filter((stage) => stage.run).map((stage) => trainRuns.get(stage.run));
 }
 
 
@@ -199,11 +187,11 @@ function runCard(run, onSelect, selected) {
     bar.append(fill);
     card.addEventListener('click', () => onSelect(run.name));
     if (run.waiting) {
-        card.append(head, bar, make('div', 'facts', run.note || 'not started'));
+        card.append(head, bar, make('div', 'facts', run.note));
         return card;
     }
     const timeLeft = status === 'live' ? `${formatDuration(secondsLeft)} left` : '-';
-    const val = run.entries.val || [];
+    const {val} = run.entries;
     const lastVal = val[val.length - 1];
     const facts = [
         `step ${last ? last.step.toLocaleString() : 0}${run.info.targetSteps ? ` / ${run.info.targetSteps.toLocaleString()}` : ''}`,
@@ -392,7 +380,7 @@ function drawChart(canvas, series, {logScale = false} = {}) {
 // Draw a run's charts into an element (its title into titleElement) - only when its data changed, unless forced
 const chartKeys = new Map();
 function drawRunCharts(element, titleElement, run, force = false) {
-    const dataKey = run ? [run.name, run.modified, (run.entries.train || []).length, (run.entries.val || []).length,
+    const dataKey = run ? [run.name, run.modified, run.entries.train.length, run.entries.val.length,
         element.clientWidth].join(' ') : '';
     if (!force && dataKey === chartKeys.get(element)) {
         return;
@@ -406,8 +394,7 @@ function drawRunCharts(element, titleElement, run, force = false) {
     titleElement.textContent = `Curves - ${run.name}`;
     const styles = getComputedStyle(document.documentElement);
     const colors = ['--accent', '--series-2', '--series-3', '--series-4'].map((name) => styles.getPropertyValue(name));
-    const train = run.entries.train || [];
-    const val = run.entries.val || [];
+    const {train, val} = run.entries;
     const series = (entries, key) => entries.filter((entry) => Number.isFinite(entry[key])).map((entry) => [entry.step, entry[key]]);
     // Each series: [label, kind (train or val), key, smoothed, color]
     const charts = [
@@ -509,7 +496,7 @@ activeToggle.addEventListener('change', () => {
 });
 
 // A stored JSON list - [] if missing or invalid
-function parseStoredList(text) {
+export function parseStoredList(text) {
     try {
         const value = JSON.parse(text ?? '[]');
         return Array.isArray(value) ? value : [];
@@ -828,7 +815,7 @@ async function loadTrain() {
         }
         const waiting = jsonLog === null && textLog === null;
         const entries = jsonLog === null ? {'train': [], 'val': []} : parseJsonLog(jsonLog.text);
-        const train = entries.train || [];
+        const {train} = entries;
         const last = train[train.length - 1] ?? null;
         const secondsPerStep = median(train.slice(-20).map((entry) => entry.secondsPerStep).filter(Number.isFinite));
         const targeted = last !== null && Boolean(info.targetSteps);
@@ -958,7 +945,7 @@ const stageIcons = {'waiting': '○', 'queued': '◌', 'running': '●', 'done':
 function stageProgress(stage, state, data) {
     const run = stage.run ? trainRuns.get(stage.run) : null;
     if (state.status === 'running' || state.status === 'stopped') {
-        let fraction = null;
+        let fraction;
         const counted = data.progress.get(stage.stage);
         let over = false;
         if (run && !run.waiting && run.pace.fraction !== null) {
@@ -969,13 +956,13 @@ function stageProgress(stage, state, data) {
             fraction = elapsed / (elapsed + Math.max(counted.minutesLeft, 1));
         } else if (counted && counted.done !== 0) {
             ({fraction} = counted);
-        } else if (state.start !== null) {
+        } else {
             // (past its expected time with no progress to measure - say so, not "99%")
             fraction = Math.min(0.99, (data.now - state.start) / 60000 / stage.minutes);
             over = (data.now - state.start) / 60000 > stage.minutes;
         }
         const left = data.plan.finishes.get(stage.stage) - data.now;
-        let percent = fraction === null ? '' : `${Math.round(100 * fraction)}%`;
+        let percent = `${Math.round(100 * fraction)}%`;
         if (counted && counted.phase) {
             percent = `${percent} (${counted.phase} ${counted.done} of ${counted.total})`;
         } else if (counted) {
@@ -1014,8 +1001,8 @@ function stageLine(stage, state, data) {
         parts.push('not in this run\'s make target');
     } else {
         const finish = data.plan.finishes.get(stage.stage);
-        const forecastText = finish ? ` · forecast ${clockTime(finish - stage.minutes * 60000)}-${clockTime(finish)}` : '';
-        parts.push(`expected ~${formatDuration(stage.minutes * 60)}${forecastText}`);
+        parts.push(`expected ~${formatDuration(stage.minutes * 60)} · ` +
+            `forecast ${clockTime(finish - stage.minutes * 60000)}-${clockTime(finish)}`);
     }
     if (state.failure) {
         parts.push(state.failure);
@@ -1106,7 +1093,7 @@ function gateState(gate, data) {
         const measures = result.panel || {};
         return `WER ${Number.isFinite(measures.wer) ? measures.wer.toFixed(2) : '-'}% · ` +
             `gap ${Number.isFinite(measures.gap) ? measures.gap.toFixed(0) : '-'} · ${measures.plain ? `${measures.plain} · ` : ''}` +
-            `${result.parameters?.toLocaleString()} parameters · module ` +
+            `${result.parameters?.toLocaleString() ?? '-'} parameters · module ` +
             `${Math.round((result.size?.moduleBytes ?? 0) / 1024)} KB (${Math.round((result.size?.moduleGzipBytes ?? 0) / 1024)} KB gzip)`;
     };
     const {gates} = data;
@@ -1198,8 +1185,7 @@ function renderTrain(force = false) {
         item.className = `step ${state.status}`;
         icon.textContent = stageIcons[state.status];
         percent.textContent = progress.label;
-        fill.style.width = `${(100 * (progress.fraction ?? 0)).toFixed(1)}%`;
-        fill.classList.toggle('indeterminate', state.status === 'running' && progress.fraction === null);
+        fill.style.width = `${(100 * progress.fraction).toFixed(1)}%`;
         const text = stageLine(stage, state, data);
         if (line.textContent !== text) {
             line.textContent = text;
@@ -1209,7 +1195,7 @@ function renderTrain(force = false) {
     for (const group of trainElements.groups) {
         const members = manifest.stages.filter((stage) => stage.group === group.name && states.get(stage.stage).status !== 'skipped');
         const total = members.reduce((sum, stage) => sum + stage.minutes, 0);
-        const stageFraction = (stage) => stageProgress(stage, states.get(stage.stage), data).fraction ?? 0;
+        const stageFraction = (stage) => stageProgress(stage, states.get(stage.stage), data).fraction;
         const done = members.reduce((sum, stage) => sum + stage.minutes * stageFraction(stage), 0);
         const doneCount = members.filter((stage) => states.get(stage.stage).status === 'done').length;
         const active = members.filter((stage) => ['running', 'queued', 'failed', 'stopped'].includes(states.get(stage.stage).status));
@@ -1250,13 +1236,13 @@ function renderTrain(force = false) {
 
     // The training runs' cards (all listed from the start), the selected one's curves
     const trainRunList = runList();
-    if (!trainRuns.has(trainSelectedRun)) {
+    if (!trainRunList.some((run) => run.name === trainSelectedRun)) {
         const [live] = trainRunList.filter((run) => runStatus(run) === 'live');
         trainSelectedRun = (live ?? trainRunList.filter((run) => !run.waiting).pop() ?? trainRunList[0])?.name ?? null;
     }
-    document.getElementById('trainRuns').replaceChildren(...trainRunList.map((run) => safeRunCard(run, selectTrainRun, trainSelectedRun)));
+    document.getElementById('trainRuns').replaceChildren(...trainRunList.map((run) => runCard(run, selectTrainRun, trainSelectedRun)));
     if (currentTab === 'train') {
-        const run = trainRuns.get(trainSelectedRun) ?? null;
+        const run = trainRunList.find((item) => item.name === trainSelectedRun);
         drawRunCharts(document.getElementById('trainCharts'), document.getElementById('trainChartsTitle'),
             run && !run.waiting ? run : null, force);
         renderUtilization(data, force);
@@ -1553,7 +1539,7 @@ setInterval(checkCode, 5000);
 // The first tab - the URL's, else the Train tab while a make train runs (decided on the first refresh), else the
 // remembered one
 const hashTab = window.location.hash.slice(1);
-selectTab(hashTab || storageGet(tabKey) || 'train');
+selectTab(hashTab || storageGet(tabKey));
 let firstRefresh = true;
 
 

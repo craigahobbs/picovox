@@ -38,7 +38,7 @@ function unstressed(phones) {
 
 
 // Whether a word's phones are the expected reading
-function isReading(phones, {accept, reject}) {
+export function isReading(phones, {accept, reject}) {
     if (accept.includes(phones)) {
         return true;
     }
@@ -48,7 +48,7 @@ function isReading(phones, {accept, reject}) {
 
 
 // The phones of a word's nth occurrence in a text, through the front end (null if the word isn't found)
-function wordPhones(text, word, occurrence = 1) {
+export function wordPhones(text, word, occurrence = 1) {
     const words = textToPhrases(text).flatMap((phrase) => phrase.words).filter((item) => item.text === word);
     const found = words[occurrence - 1];
     return found ? found.phones.map(({ph, stress}) => (stress === null ? ph : `${ph}${stress}`)).join(' ') : null;
@@ -73,6 +73,12 @@ function scoreHeteronyms(items) {
 }
 
 
+// The regression sets, and the exam
+export const regressionSets = ['heteronyms-test.json', 'names-test.json', 'capitals-test.json', 'heteronyms-exam.json'].map(
+    (name) => new URL(`../train/data/${name}`, import.meta.url)
+);
+
+
 // The gate's minimums - the default reading, the context-dependent readings and the probes, and the names (the shipped
 // module's score - raised to 0.91 with the dictionary fixes, 67/73, and to 0.93 with Don Quixote's names, 80/86). The
 // probes' minimum guards against a collapse, below their seeds' spread: the context network's seed alone moves its thin
@@ -80,14 +86,14 @@ function scoreHeteronyms(items) {
 // 8 wrong on some; the 2026-11 study's four seeds 27-32), so a minimum at their mean (0.8 was 31) failed half the trainings
 // (and make train's check doesn't compare the probes with the committed module's - picovox_train.context check)
 // (the exam's minimum is a guard too: 2.0.8's module scores 0.85)
-const minimums = {
+export const minimums = {
     'default': 0.9, 'context': 0.85, 'probe': 0.7, 'missing': 0, 'names': 0.93, 'acronym': 0.9, 'shouted': 0.95, 'exam': 0.8
 };
 
 
 // The one-line result - kinds' scores against their minimums, and whether any is below (or has no minimum - a kind
 // without one, or a minimum that isn't a number, fails)
-function resultLine(kinds, kindMinimums) {
+export function resultLine(kinds, kindMinimums) {
     const parts = [];
     const below = [];
     for (const [kind, {right, total}] of Object.entries(kinds)) {
@@ -106,7 +112,7 @@ function resultLine(kinds, kindMinimums) {
 // slight), 'S or Z alone' (the voices render the two nearly alike), or 'another sound' (the paper's Section 9.16: what
 // a listener hears of a miss). A close miss is one of the first two, or of a sentence speakers say either way (not
 // "firm") - a measure beside the exam's score, which counts every miss
-function missDifference(said, wanted) {
+export function missDifference(said, wanted) {
     const [saidPhones, wantedPhones] = [unstressed(String(said)).split(' '), unstressed(wanted).split(' ')];
     if (saidPhones.join(' ') === wantedPhones.join(' ')) {
         return 'stress alone';
@@ -120,7 +126,7 @@ function missDifference(said, wanted) {
 
 // The exam's lines - its slices' scores (where the clue is, what decides), the words with a miss, the most first, and
 // the misses plain and close
-function examLines(items, misses) {
+export function examLines(items, misses) {
     const exam = items.filter(({kind}) => kind === 'exam');
     const missed = new Set(misses.filter(({kind}) => kind === 'exam').map(({text}) => text));
     const slices = [];
@@ -152,17 +158,14 @@ function examLines(items, misses) {
 }
 
 
-// Main - load the G2P module, score, print one line (and the misses with --show) - returns true when a kind is below its
-// minimum
-async function main() {
-    const args = process.argv.slice(2);
+// Main - load the G2P module, score, print one line (and the misses with --show) - returns the exit status: 1 when a kind
+// is below its minimum
+export async function main(args, {stdout = process.stdout, sets = regressionSets} = {}) {
     const option = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
     const modulePath = option('-m', null);
     const {g2pModel} = await import(modulePath ? pathToFileURL(resolve(modulePath)).href : '../lib/models/g2pModel.js');
     setPronouncer(await loadG2p(g2pModel));
-    const items = ['heteronyms-test.json', 'names-test.json', 'capitals-test.json', 'heteronyms-exam.json'].flatMap(
-        (name) => JSON.parse(readFileSync(new URL(`../train/data/${name}`, import.meta.url), 'utf8'))
-    );
+    const items = sets.flatMap((path) => JSON.parse(readFileSync(path, 'utf8')));
     const {kinds, misses} = scoreHeteronyms(items);
     const kindMinimums = {
         'default': Number(option('--min-default', minimums.default)),
@@ -175,16 +178,19 @@ async function main() {
         'exam': Number(option('--min-exam', minimums.exam))
     };
     const {line, failed} = resultLine(kinds, kindMinimums);
-    process.stdout.write(`${line}\n`);
+    stdout.write(`${line}\n`);
     if (args.includes('--show')) {
         for (const miss of misses.filter(({kind}) => kind !== 'exam' || args.includes('--show-exam'))) {
             const got = String(miss.phones).padEnd(22);
-            process.stdout.write(`  ${miss.kind.padEnd(8)} ${miss.word.padEnd(10)} ${got} want ${miss.accept[0]}: ${miss.text}\n`);
+            stdout.write(`  ${miss.kind.padEnd(8)} ${miss.word.padEnd(10)} ${got} want ${miss.accept[0]}: ${miss.text}\n`);
         }
-        process.stdout.write(examLines(items, misses).map((examLine) => `  ${examLine}\n`).join(''));
+        stdout.write(examLines(items, misses).map((examLine) => `  ${examLine}\n`).join(''));
     }
-    return failed;
+    return failed ? 1 : 0;
 }
 
 
-process.exitCode = await main() ? 1 : 0;
+// The command line
+if (import.meta.main) {
+    process.exitCode = await main(process.argv.slice(2));
+}

@@ -25,16 +25,9 @@ import {toWav} from '../lib/index.js';
 import {writeFileSync} from 'node:fs';
 
 
-// The model - the package's, or another voice model module
-const [, , modulePath] = process.argv;
-const loadModel = modelLoader(
-    () => import('../lib/models/g2pModel.js'),
-    () => import(modulePath ? pathToFileURL(resolve(modulePath)).href : '../lib/models/voiceModel.js')
-);
-const model = await loadModel();
-
 // The renderer's noise seed (a text's first sentence's - each sentence's is the next)
 const seed = 1000;
+
 
 // A parameter's index (an unknown name throws)
 function parameterIndex(name) {
@@ -77,7 +70,7 @@ function editFrames(frames, {scale = {}, add = {}, smooth = {}}) {
 
 // Speak text with edited frames - textBlocks's sentences, pauses, and seeds, each sentence's frames edited whole - the
 // blocks
-function editedBlocks(text, voice, edits) {
+function editedBlocks(model, text, voice, edits) {
     const blocks = [];
     for (const sentence of splitSentences(text)) {
         const {chunks, eq} = sentenceFrames(model, speechText(sentence.text), {voice});
@@ -93,22 +86,37 @@ function editedBlocks(text, voice, edits) {
 }
 
 
-// Read standard input (asynchronously - after the awaits above, a synchronous read of a pipe may find it not ready)
-const chunks = [];
-for await (const chunk of process.stdin) {
-    chunks.push(chunk);
+// Main - render standard input's items
+export async function main([modulePath], {stdin} = process) {
+    // The model - the package's, or another voice model module
+    const model = await modelLoader(
+        () => import('../lib/models/g2pModel.js'),
+        () => import(modulePath ? pathToFileURL(resolve(modulePath)).href : '../lib/models/voiceModel.js')
+    )();
+
+    // Read standard input (asynchronously - after the awaits above, a synchronous read of a pipe may find it not ready)
+    const chunks = [];
+    for await (const chunk of stdin) {
+        chunks.push(chunk);
+    }
+
+    // Render each item - its audio as the package speaks it
+    const lines = Buffer.concat(chunks).toString('utf8').split('\n').filter((line) => line.trim() !== '');
+    for (const line of lines) {
+        const {text, wav, voice, edits, hiss} = JSON.parse(line);
+        const speaker = model.manifest.speakers.find((item) => item.key === voice);
+        const modelHiss = speaker.hiss;
+        if (hiss !== undefined) {
+            speaker.hiss = hiss;
+        }
+        const blocks = edits ? editedBlocks(model, text, voice, edits) : [...textBlocks(model, text, {voice, seed})];
+        speaker.hiss = modelHiss;
+        writeFileSync(wav, toWav(concatBlocks(blocks), defaultSampleRate));
+    }
 }
 
-// Render each item - its audio as the package speaks it
-const lines = Buffer.concat(chunks).toString('utf8').split('\n').filter((line) => line.trim() !== '');
-for (const line of lines) {
-    const {text, wav, voice, edits, hiss} = JSON.parse(line);
-    const speaker = model.manifest.speakers.find((item) => item.key === voice);
-    const modelHiss = speaker.hiss;
-    if (hiss !== undefined) {
-        speaker.hiss = hiss;
-    }
-    const blocks = edits ? editedBlocks(text, voice, edits) : [...textBlocks(model, text, {voice, seed})];
-    speaker.hiss = modelHiss;
-    writeFileSync(wav, toWav(concatBlocks(blocks), defaultSampleRate));
+
+// The command line
+if (import.meta.main) {
+    await main(process.argv.slice(2));
 }

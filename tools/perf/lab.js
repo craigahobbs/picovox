@@ -16,7 +16,7 @@ import {defaultTexts, runBench, runTiming} from './timing.js';
 
 
 // The client's id (kept across reloads)
-function clientId() {
+export function clientId() {
     let id;
     try {
         id = localStorage.getItem('perfLabClient');

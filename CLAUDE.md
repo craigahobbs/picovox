@@ -88,7 +88,10 @@ PicoShelf (a separate repository). (The first, rule-based formant synthesizer an
   parity checks' outputs (`parity.js` - make parity).
 - `test/` - unit tests (`node:test`), one `test<Module>.js` per `lib/` module (`testIndex.js` for the API - including
   `speak` with a fake AudioContext, and the package's browser safety and exports), and the dashboard's and make train's
-  (`testTrainDashboard.js`, `testTrainSamplesIndex.js`, `testTrainStages.js`, `testTrainAbReport.js`);
+  (`testTrainDashboard.js`, `testTrainSamplesIndex.js`, `testTrainStages.js`, `testTrainAbReport.js`), the tools'
+  pages (`testDashboard.js`, `testVoicelab.js`, `testPerfLab*.js` - in jsdom, by `pageHelpers.js`), and the command-line
+  tools, a `test<Tool>.js` each (`testPerf<Tool>.js` for `tools/perf/` - by `toolHelpers.js`: a tool's exported `main`
+  called with its arguments, and its command line run once, in a new process, for its `import.meta.main` entry);
   `parity-inputs.json` - the parity checks' inputs (below); `voices.json` - the voices' design record (each a TTS voice's
   archetype; the styles' transforms) of `lib/synthesis.js`'s voice and style tables (`testSynthesis.js` checks them).
 - `downloads/` - gitignored: make train's downloads and its training speech - the pinned files
@@ -111,6 +114,7 @@ Local Makefile overrides:
 - `GHPAGES_SRC` - `build/site/` (`make site`: the API documentation, the paper at `/paper/`, and make train's pinned
   book texts at `/books/`)
 - `LINT_ARGS` - also `tools/` (not the generated `lib/models/`)
+- `COVER_ARGS` - also `tools/`
 
 - `commit` - also runs the training package's gate (`commit-train`: `make -C train commit`, after `make parity`); `make
   clean` cleans it too

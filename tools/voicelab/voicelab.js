@@ -102,7 +102,7 @@ let modelReady = false;
 
 
 // A sentence's frames edited by settings - scaled, added to, and smoothed (5 ms frames)
-function editFrames(frames, settings) {
+export function editFrames(frames, settings) {
     const out = frames.map((frame) => Float64Array.from(frame));
     for (const setting of SETTINGS) {
         const value = settings[setting.key] ?? NEUTRAL[setting.key];
@@ -309,18 +309,12 @@ function describe(settings) {
 const voiceSelect = document.getElementById('explore-voice');
 const modelSelect = document.getElementById('explore-model');
 modelSelect.append(new Option(MODELS.shipped.label, 'shipped'));
-fetch('./trained/voiceModel.js').then((response) => {
-    if (response.ok) {
-        modelSelect.append(new Option(MODELS.trained.label, 'trained'));
-        modelSelect.hidden = false;
-    }
-}, () => null);
 for (const voice of voiceTable) {
     voiceSelect.append(new Option(`${voice.label} (${voice.sex})`, voice.key));
 }
 voiceSelect.value = 'female';
 const textSelect = document.getElementById('explore-text');
-TEXTS.forEach((text, index) => textSelect.append(new Option(text.length > 60 ? `${text.slice(0, 57)}…` : text, String(index))));
+TEXTS.forEach((text, index) => textSelect.append(new Option(`${text.slice(0, 57)}…`, String(index))));
 const explore = {...NEUTRAL};
 const inputs = new Map();
 const outputs = new Map();
@@ -462,9 +456,6 @@ function renderQuestion() {
     note.placeholder = 'Anything you hear (optional - dictation works: the globe key twice on a Mac, or the mic on an iPhone keyboard)';
     note.setAttribute('aria-label', 'Note');
     submit.addEventListener('click', async () => {
-        if (store === null) {
-            return;
-        }
         submit.disabled = true;
         stopPlaying();
         // (the answer in the versions' own terms - a version's letter maps back to the version)
@@ -620,26 +611,38 @@ async function localStore() {
 }
 
 
-// Start - PicoVox, then the store (live questions, answers, and presets - the A/B's, else the artifact's db)
-loadModel().then(() => {
-    modelReady = true;
-    showReady();
-}, (error) => setStatus(`PicoVox failed to load: ${error.message}`, 'warn'));
-const db = await localStore() ?? await globalThis.claude?.use?.('db');
-storeConnected = Boolean(db);
-showReady();
-if (db) {
-    store = db;
-    const stopped = () => setStatus('The store stopped responding - reload to reconnect.', 'warn');
-    db.collection('answers').onSnapshot((snapshot) => {
-        for (const doc of snapshot.docs) {
-            answers.set(doc.id, doc.data());
+// Start - the trained voice's option, if it's staged, PicoVox, then the store (live questions, answers, and presets - the
+// A/B's, else the artifact's db). The page starts once; its tests start it again with another store.
+export async function start() {
+    fetch('./trained/voiceModel.js').then((response) => {
+        if (response.ok) {
+            modelSelect.append(new Option(MODELS.trained.label, 'trained'));
+            modelSelect.hidden = false;
         }
-        renderQuestion();
-    }, stopped);
-    db.collection('questions').orderBy('order').onSnapshot((snapshot) => {
-        questions = snapshot.docs.map((doc) => ({'id': doc.id, ...doc.data()})).filter((question) => !question.retired);
-        renderQuestion();
-    }, stopped);
-    db.collection('presets').orderBy('savedAt', 'desc').onSnapshot(renderPresets, stopped);
+    }, () => null);
+    storeConnected = null;
+    answers.clear();
+    loadModel().then(() => {
+        modelReady = true;
+        showReady();
+    }, (error) => setStatus(`PicoVox failed to load: ${error.message}`, 'warn'));
+    const db = await localStore() ?? await globalThis.claude?.use?.('db');
+    storeConnected = Boolean(db);
+    showReady();
+    if (db) {
+        store = db;
+        const stopped = () => setStatus('The store stopped responding - reload to reconnect.', 'warn');
+        db.collection('answers').onSnapshot((snapshot) => {
+            for (const doc of snapshot.docs) {
+                answers.set(doc.id, doc.data());
+            }
+            renderQuestion();
+        }, stopped);
+        db.collection('questions').orderBy('order').onSnapshot((snapshot) => {
+            questions = snapshot.docs.map((doc) => ({'id': doc.id, ...doc.data()})).filter((question) => !question.retired);
+            renderQuestion();
+        }, stopped);
+        db.collection('presets').orderBy('savedAt', 'desc').onSnapshot(renderPresets, stopped);
+    }
 }
+await start();

@@ -24,12 +24,10 @@ import {networkInterfaces} from 'node:os';
 import process from 'node:process';
 
 
-// The repository, the results file, and the long poll's wait (ms)
+// The repository, and the server's settings - the directory served, the results' directory, the long poll's wait (ms), and
+// the address (every one) and port listened on
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const resultsPath = join(repository, 'build/perf/results.jsonl');
-const devlogPath = join(repository, 'build/perf/devlog.jsonl');
-let servedRoot = repository;
-const waitMs = 20000;
+const settings = {'root': repository, 'results': join(repository, 'build/perf'), 'waitMs': 20000, 'host': '0.0.0.0', 'port': 8090};
 
 
 // The queue - commands by id, each client's pending command ids, the clients' last polls, the results by command id, and
@@ -90,13 +88,13 @@ function queueCommand(command) {
 
 // A client's next command, or null
 function takeCommand(client) {
-    const queue = pending.get(client) ?? [];
-    const id = queue.shift();
+    const id = pending.get(client).shift();
     return id === undefined ? null : commands.get(id);
 }
 
 
-// Wait (up to waitMs) for a value - check() is tried now and whenever wake is called, null meaning not yet
+// Wait (up to the settings' waitMs) for a value - check() is tried now and whenever wake is called, null meaning not yet.
+// The latest wait for a key is the one that's woken (a page that's reloaded polls again) - an earlier one times out.
 function waitFor(waiters, key, check) {
     return new Promise((resolveValue) => {
         const now = check();
@@ -104,22 +102,31 @@ function waitFor(waiters, key, check) {
             resolveValue(now);
             return;
         }
-        const timer = setTimeout(() => {
-            waiters.delete(key);
-            resolveValue(null);
-        }, waitMs);
-        waiters.set(key, () => {
+        const wake = () => {
             clearTimeout(timer);
             resolveValue(check());
-        });
+        };
+        const timer = setTimeout(() => {
+            if (waiters.get(key) === wake) {
+                waiters.delete(key);
+            }
+            resolveValue(null);
+        }, settings.waitMs);
+        waiters.set(key, wake);
     });
+}
+
+
+// Append a JSON line to a file in the results' directory
+function appendLine(name, value) {
+    mkdirSync(settings.results, {'recursive': true});
+    appendFileSync(join(settings.results, name), `${JSON.stringify(value)}\n`);
 }
 
 
 // Record a client's result
 function recordResult(result) {
-    mkdirSync(dirname(resultsPath), {'recursive': true});
-    appendFileSync(resultsPath, `${JSON.stringify({...result, 'received': new Date().toISOString()})}\n`);
+    appendLine('results.jsonl', {...result, 'received': new Date().toISOString()});
     if (result.command !== undefined) {
         results.set(result.command, result);
         const waiter = resultWaiters.get(result.command);
@@ -135,19 +142,18 @@ function recordResult(result) {
 async function handle(request, response) {
     const url = new URL(request.url, 'http://localhost');
     const client = url.searchParams.get('client');
-    if (url.pathname === '/' && servedRoot === repository) {
+    if (url.pathname === '/' && settings.root === repository) {
         response.writeHead(302, {'Location': '/tools/perf/index.html'});
         response.end();
     } else if (url.pathname === '/' || url.pathname.endsWith('/')) {
-        sendFile(response, servedRoot, `${url.pathname}index.html`);
+        sendFile(response, settings.root, `${url.pathname}index.html`);
     } else if (url.pathname === '/log' && request.method === 'POST') {
         const body = await new Promise((resolveBody) => {
             const chunks = [];
             request.on('data', (chunk) => chunks.push(chunk));
             request.on('end', () => resolveBody(Buffer.concat(chunks).toString('utf8')));
         });
-        mkdirSync(dirname(devlogPath), {'recursive': true});
-        appendFileSync(devlogPath, `${JSON.stringify({'received': new Date().toISOString(), 'body': body})}\n`);
+        appendLine('devlog.jsonl', {'received': new Date().toISOString(), body});
         sendJson(response, {'ok': true});
     } else if (url.pathname === '/api/next' && client) {
         clients.set(client, {'lastPoll': Date.now(), 'agent': request.headers['user-agent'] ?? ''});
@@ -169,35 +175,42 @@ async function handle(request, response) {
     } else if (url.pathname === '/api/clients') {
         sendJson(response, Object.fromEntries([...clients].map(([key, value]) => [key, {...value, 'ago': Date.now() - value.lastPoll}])));
     } else {
-        sendFile(response, servedRoot, url.pathname);
+        sendFile(response, settings.root, url.pathname);
     }
 }
 
 
 // The local network's IPv4 addresses
-function localAddresses() {
-    return Object.values(networkInterfaces()).flat().filter((entry) => entry.family === 'IPv4' && !entry.internal)
+export function localAddresses(interfaces) {
+    return Object.values(interfaces).flat().filter((entry) => entry.family === 'IPv4' && !entry.internal)
         .map((entry) => entry.address);
 }
 
 
-// Start the server
-function main(argv) {
+// Main - start the server (options - the settings over the defaults) - returns it
+export function main(argv, {stdout = process.stdout, ...options} = {}) {
+    Object.assign(settings, options);
     const portIndex = argv.indexOf('--port');
-    const port = portIndex >= 0 ? Number(argv[portIndex + 1]) : 8090;
+    if (portIndex >= 0) {
+        settings.port = Number(argv[portIndex + 1]);
+    }
     const rootIndex = argv.indexOf('--root');
     if (rootIndex >= 0) {
-        servedRoot = resolve(argv[rootIndex + 1]);
+        settings.root = resolve(argv[rootIndex + 1]);
     }
     const server = createServer((request, response) => {
         handle(request, response).catch((error) => sendJson(response, {'error': error.message}, 500));
     });
-    server.listen(port, '0.0.0.0', () => {
-        for (const address of localAddresses()) {
-            process.stdout.write(`perf lab: http://${address}:${port}/\n`);
+    server.listen(settings.port, settings.host, () => {
+        for (const address of localAddresses(networkInterfaces())) {
+            stdout.write(`perf lab: http://${address}:${server.address().port}/\n`);
         }
     });
+    return server;
 }
 
 
-main(process.argv.slice(2));
+// The command line
+if (import.meta.main) {
+    main(process.argv.slice(2));
+}

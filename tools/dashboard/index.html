@@ -318,25 +318,6 @@
         background: var(--bad);
         width: 100% !important;
     }
-    .bar > div.indeterminate {
-        width: 30% !important;
-        animation: sweep 1.6s ease-in-out infinite alternate;
-    }
-    @keyframes sweep {
-        from {
-            margin-left: 0;
-        }
-        to {
-            margin-left: 70%;
-        }
-    }
-    @media (prefers-reduced-motion: reduce) {
-        .bar > div.indeterminate {
-            animation: none;
-            width: 100% !important;
-            opacity: 0.35;
-        }
-    }
     .progress-line {
         font: 0.75rem/1.4 var(--mono);
         color: var(--muted);

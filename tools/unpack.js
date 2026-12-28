@@ -14,11 +14,20 @@ import {resolve} from 'node:path';
 import {writeFileSync} from 'node:fs';
 
 
-const [modulePath, outPath] = process.argv.slice(2);
-if (!modulePath || !outPath) {
-    process.stderr.write('usage: node tools/unpack.js MODULE.js OUT\n');
-    process.exit(2);
+// Main - write the module's export - returns the exit status
+export async function main([modulePath, outPath], {stderr} = process) {
+    if (!modulePath || !outPath) {
+        stderr.write('usage: node tools/unpack.js MODULE.js OUT\n');
+        return 2;
+    }
+    const module = await import(pathToFileURL(resolve(modulePath)).href);
+    writeFileSync(`${outPath}.json`, JSON.stringify(module.manifest));
+    writeFileSync(`${outPath}.bin`, new Uint8Array(await packagedWeights(module)));
+    return 0;
 }
-const module = await import(pathToFileURL(resolve(modulePath)).href);
-writeFileSync(`${outPath}.json`, JSON.stringify(module.manifest));
-writeFileSync(`${outPath}.bin`, new Uint8Array(await packagedWeights(module)));
+
+
+// The command line
+if (import.meta.main) {
+    process.exitCode = await main(process.argv.slice(2));
+}

@@ -79,7 +79,8 @@ function frameDifference(params, reference, frames) {
 }
 
 
-async function main(argv) {
+// Main - print each voice's and text's fidelity
+export async function main(argv, texts = defaultTexts) {
     const option = (name, fallback) => {
         const index = argv.indexOf(name);
         return index >= 0 ? argv.splice(index, 2)[1] : fallback;
@@ -90,7 +91,7 @@ async function main(argv) {
     const [variant] = argv.filter((arg) => !arg.startsWith('--'));
     const lib = await importLib(libDirectory(variant));
     for (const voice of voices) {
-        for (const [index, text] of defaultTexts.entries()) {
+        for (const [index, text] of texts.entries()) {
             const ref = speak(reference, text, voice);
             const out = speak(lib, text, voice);
             const refSamples = renderFrames(reference, ref.frames, ref.eq);
@@ -102,4 +103,7 @@ async function main(argv) {
 }
 
 
-main(process.argv.slice(2));
+// The command line
+if (import.meta.main) {
+    await main(process.argv.slice(2));
+}

@@ -13,15 +13,22 @@ import process from 'node:process';
 import {resolve} from 'node:path';
 
 
-// Load the module
-const {g2pModel} = await import(pathToFileURL(resolve(process.argv[2])).href);
-const pronounce = await loadG2p(g2pModel);
+// Main - load the module and pronounce standard input's words
+export async function main([modulePath], {stdin, stdout} = process) {
+    const {g2pModel} = await import(pathToFileURL(resolve(modulePath)).href);
+    const pronounce = await loadG2p(g2pModel);
 
-// Read standard input (asynchronously, after the awaits above)
-const chunks = [];
-for await (const chunk of process.stdin) {
-    chunks.push(chunk);
+    // Read standard input (asynchronously, after the awaits above)
+    const chunks = [];
+    for await (const chunk of stdin) {
+        chunks.push(chunk);
+    }
+    const words = Buffer.concat(chunks).toString('utf8').split('\n').filter((line) => line !== '');
+    stdout.write(words.map((word) => `${pronounce(word).join(' ')}\n`).join(''));
 }
-const words = Buffer.concat(chunks).toString('utf8').split('\n').filter((line) => line !== '');
-const output = words.map((word) => pronounce(word).join(' '));
-process.stdout.write(output.join('\n') + (output.length ? '\n' : ''));
+
+
+// The command line
+if (import.meta.main) {
+    await main(process.argv.slice(2));
+}

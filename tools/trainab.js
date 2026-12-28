@@ -28,22 +28,25 @@ import {setPronouncer} from '../lib/lexicon.js';
 import {spawn} from 'node:child_process';
 
 
-// Print a line
-const print = (line) => process.stdout.write(`${line}\n`);
-
-
 // The repository root (tools/ is below it) - the panel texts and the recipe
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 
-// The command line
-const args = {'lab': 'build/voicelab', 'out': 'build/train/listen', 'summary': null, 'port': '8770', 'open': 'true'};
-for (let index = 2; index < process.argv.length; index += 2) {
-    const name = process.argv[index].replace(/^--/, '');
-    if (!(name in args) || index + 1 >= process.argv.length) {
-        throw new Error('usage: node tools/trainab.js --lab DIR --out DIR [--summary PATH] [--port PORT] [--open false]');
+// The programs that open a browser, by platform
+const openers = {'darwin': 'open', 'linux': 'xdg-open'};
+
+
+// Parse the command line
+function parseArgs(argv) {
+    const args = {'lab': 'build/voicelab', 'out': 'build/train/listen', 'summary': null, 'port': '8770', 'open': 'true'};
+    for (let index = 0; index < argv.length; index += 2) {
+        const name = argv[index].replace(/^--/, '');
+        if (!(name in args) || index + 1 >= argv.length) {
+            throw new Error('usage: node tools/trainab.js --lab DIR --out DIR [--summary PATH] [--port PORT] [--open false]');
+        }
+        args[name] = argv[index + 1];
     }
-    args[name] = process.argv[index + 1];
+    return args;
 }
 
 
@@ -63,11 +66,11 @@ function textFrames(model, voice, text) {
 
 // The candidate trials - each voice speaking each text with the shipped and the trained voice model (the shipped G2P),
 // and the distance of their frames
-async function candidateTrials(texts) {
+async function candidateTrials(labDir, texts) {
     const g2pModule = await import(pathToFileURL(join(repository, 'lib', 'models', 'g2pModel.js')).href);
     setPronouncer(await loadG2p(g2pModule.g2pModel));
     const shipped = await loadPackagedModel(await import(pathToFileURL(join(repository, 'lib', 'models', 'voiceModel.js')).href));
-    const trained = await loadPackagedModel(await import(pathToFileURL(join(resolve(args.lab), 'trained', 'voiceModel.js')).href));
+    const trained = await loadPackagedModel(await import(pathToFileURL(join(labDir, 'trained', 'voiceModel.js')).href));
     return voiceTable.flatMap(({key}) => texts.map((text) => ({
         'voice': key, text,
         'difference': alignedDistance(frameFeatures(textFrames(shipped, key, text)), frameFeatures(textFrames(trained, key, text)))
@@ -75,111 +78,140 @@ async function candidateTrials(texts) {
 }
 
 
-// The trials - the earlier rounds', and a new round when they're all answered: each voice's candidate text that differs
-// most between the voices
-mkdirSync(args.out, {'recursive': true});
-const questionsPath = join(args.out, 'questions.json');
-const answersPath = join(args.out, 'answers.json');
-const reportPath = join(args.out, 'report.json');
-const questions = readJSON(questionsPath, []);
-const answers = readJSON(answersPath, {});
-const unanswered = () => questions.filter((question) => !(question.id in answers));
-
-// (a round with no answers yet hasn't started - it's chosen again, with the current trials)
-const started = new Set(questions.filter((question) => question.id in answers).map((question) => question.round));
-questions.splice(0, questions.length, ...questions.filter((question) => started.has(question.round)));
-if (unanswered().length === 0) {
+// The candidate texts - the panel's Harvard sentences and the recipe's listening samples texts
+export function candidateTexts() {
     const panelTexts = readJSON(join(repository, 'tools', 'panel-texts.json'), null).texts;
     const recipe = readJSON(join(repository, 'train', 'data', 'train.json'), null);
-    const round = questions.reduce((latest, question) => Math.max(latest, question.round), 0) + 1;
-    const texts = [...panelTexts.filter((text) => text.kind === 'harvard'), ...recipe.samples.texts].map((text) => text.text);
-    print(`make train-check: choosing the trials - where the voices differ most, of ${voiceTable.length * texts.length} ` +
-        `(${voiceTable.length} voices, ${texts.length} texts)`);
-    const start = Date.now();
-    const trials = chooseTrials(await candidateTrials(texts));
-    const differences = trials.map((trial) => trial.difference);
-    print(`make train-check: chose ${trials.length} trials in ${Math.round((Date.now() - start) / 1000)} s - their frames' ` +
-        `differences ${Math.min(...differences).toFixed(3)} to ${Math.max(...differences).toFixed(3)}`);
-    questions.push(...makeQuestions({trials, round}));
-    writeJSON(questionsPath, questions);
+    return [...panelTexts.filter((text) => text.kind === 'harvard'), ...recipe.samples.texts].map((text) => text.text);
 }
 
 
-// The report - printed, and written to OUT/report.json - with the listener panel's scores (the gate's summary)
-function report() {
-    const result = abReport(questions, answers);
-    let panel = null;
-    const summary = args.summary === null ? null : readJSON(args.summary, null);
-    if (summary !== null) {
-        const rows = Object.fromEntries(summary.rows.map((row) => [row.name, row]));
-        panel = rows[summary.name] && rows[summary.against] ? {'trained': rows[summary.name], 'shipped': rows[summary.against]} : null;
-    }
-    writeJSON(reportPath, result);
-    print(formatReport(result, panel).join('\n'));
-}
+// Main - ask the round's questions, and return the exit status when it's finished (options, for a test: stdout, the
+// candidate texts, the platform, and spawn, which opens the browser)
+export async function main(argv, {stdout = process.stdout, texts = candidateTexts(), platform = process.platform, run = spawn} = {}) {
+    const args = parseArgs(argv);
+    const labDir = resolve(args.lab);
+    const print = (line) => stdout.write(`${line}\n`);
 
+    // The trials - the earlier rounds', and a new round when they're all answered: each voice's candidate text that differs
+    // most between the voices
+    mkdirSync(args.out, {'recursive': true});
+    const questionsPath = join(args.out, 'questions.json');
+    const answersPath = join(args.out, 'answers.json');
+    const reportPath = join(args.out, 'report.json');
+    const questions = readJSON(questionsPath, []);
+    const answers = readJSON(answersPath, {});
+    const unanswered = () => questions.filter((question) => !(question.id in answers));
 
-// The server - the voice lab's files, and the A/B's API: the questions, the answers, an answer's post, and the round
-// finished early (no audible difference - its unanswered trials dropped, so a rerun starts the next round)
-const labDir = resolve(args.lab);
-const server = createServer((request, response) => {
-    const send = (status, body, type = 'application/json') => {
-        response.writeHead(status, {'Content-Type': type, 'Cache-Control': 'no-store'});
-        response.end(body);
-    };
-    const url = new URL(request.url, 'http://localhost');
-    if (request.method === 'GET' && url.pathname === '/api/questions') {
-        send(200, JSON.stringify(questions));
-    } else if (request.method === 'GET' && url.pathname === '/api/answers') {
-        send(200, JSON.stringify(answers));
-    } else if (request.method === 'POST' && url.pathname === '/api/finish') {
-        const asked = questions.filter((question) => question.id in answers);
-        questions.splice(0, questions.length, ...asked);
+    // (a round with no answers yet hasn't started - it's chosen again, with the current trials)
+    const started = new Set(questions.filter((question) => question.id in answers).map((question) => question.round));
+    questions.splice(0, questions.length, ...questions.filter((question) => started.has(question.round)));
+    if (unanswered().length === 0) {
+        const round = questions.reduce((latest, question) => Math.max(latest, question.round), 0) + 1;
+        print(`make train-check: choosing the trials - where the voices differ most, of ${voiceTable.length * texts.length} ` +
+            `(${voiceTable.length} voices, ${texts.length} texts)`);
+        const start = Date.now();
+        const trials = chooseTrials(await candidateTrials(labDir, texts));
+        const differences = trials.map((trial) => trial.difference);
+        print(`make train-check: chose ${trials.length} trials in ${Math.round((Date.now() - start) / 1000)} s - their frames' ` +
+            `differences ${Math.min(...differences).toFixed(3)} to ${Math.max(...differences).toFixed(3)}`);
+        questions.push(...makeQuestions({trials, round}));
         writeJSON(questionsPath, questions);
-        send(200, '{}');
-        print('make train-check: finished early - no audible difference');
+    }
+
+    // The A/B's end - the report, the server closed, and the exit status (main's)
+    const {promise: finished, resolve: resolveFinished} = Promise.withResolvers();
+    function finish(status) {
         report();
         server.close();
-        process.exit(0);
-    } else if (request.method === 'POST' && url.pathname.startsWith('/api/answers/')) {
-        const id = decodeURIComponent(url.pathname.slice('/api/answers/'.length));
-        const chunks = [];
-        request.on('data', (chunk) => chunks.push(chunk));
-        request.on('end', () => {
-            if (!questions.some((question) => question.id === id)) {
-                send(404, '{}');
-                return;
-            }
-            answers[id] = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-            writeJSON(answersPath, answers);
+        process.off('SIGINT', interrupt);
+        resolveFinished(status);
+    }
+    function interrupt() {
+        print(`\nmake train-check: stopped - ${unanswered().length} trials unanswered (make train-check resumes)`);
+        finish(130);
+    }
+
+    // The report - printed, and written to OUT/report.json - with the listener panel's scores (the gate's summary)
+    function report() {
+        const result = abReport(questions, answers);
+        let panel = null;
+        const summary = args.summary === null ? null : readJSON(args.summary, null);
+        if (summary !== null) {
+            const rows = Object.fromEntries(summary.rows.map((row) => [row.name, row]));
+            panel = rows[summary.name] && rows[summary.against] ? {'trained': rows[summary.name], 'shipped': rows[summary.against]} : null;
+        }
+        writeJSON(reportPath, result);
+        print(formatReport(result, panel).join('\n'));
+    }
+
+    // The server - the voice lab's files, and the A/B's API: the questions, the answers, an answer's post, and the round
+    // finished early (no audible difference - its unanswered trials dropped, so a rerun starts the next round)
+    const server = createServer((request, response) => {
+        const send = (status, body) => {
+            response.writeHead(status, {'Content-Type': 'application/json', 'Cache-Control': 'no-store'});
+            response.end(body);
+        };
+        const url = new URL(request.url, 'http://localhost');
+        if (request.method === 'GET' && url.pathname === '/api/questions') {
+            send(200, JSON.stringify(questions));
+        } else if (request.method === 'GET' && url.pathname === '/api/answers') {
+            send(200, JSON.stringify(answers));
+        } else if (request.method === 'POST' && url.pathname === '/api/finish') {
+            const asked = questions.filter((question) => question.id in answers);
+            questions.splice(0, questions.length, ...asked);
+            writeJSON(questionsPath, questions);
             send(200, '{}');
-            if (unanswered().length === 0) {
-                report();
-                server.close();
-                process.exit(0);
-            }
-        });
-    } else if (request.method === 'GET') {
-        sendFile(response, labDir, url.pathname === '/' ? '/index.html' : url.pathname);
-    } else {
-        send(405, '{}');
-    }
-});
+            print('make train-check: finished early - no audible difference');
+            finish(0);
+        } else if (request.method === 'POST' && url.pathname.startsWith('/api/answers/')) {
+            const chunks = [];
+            request.on('data', (chunk) => chunks.push(chunk));
+            request.on('end', () => {
+                let id;
+                let answer;
+                try {
+                    id = decodeURIComponent(url.pathname.slice('/api/answers/'.length));
+                    if (!questions.some((question) => question.id === id)) {
+                        send(404, '{}');
+                        return;
+                    }
+                    answer = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+                } catch {
+                    send(400, '{}');
+                    return;
+                }
+                answers[id] = answer;
+                writeJSON(answersPath, answers);
+                send(200, '{}');
+                if (unanswered().length === 0) {
+                    finish(0);
+                }
+            });
+        } else if (request.method === 'GET') {
+            sendFile(response, labDir, url.pathname === '/' ? '/index.html' : url.pathname);
+        } else {
+            send(405, '{}');
+        }
+    });
+
+    // Start - the address (and the browser, where one opens), and Ctrl-C's report so far
+    server.listen(Number(args.port), '127.0.0.1', () => {
+        const address = `http://localhost:${server.address().port}/`;
+        const remaining = unanswered().length;
+        print(`make train-check: the blind A/B - ${remaining} trials (about ${Math.ceil(remaining / 4)} minutes) at ${address} ` +
+            '- the report prints here when you finish (Ctrl-C stops; a rerun resumes)');
+        const opener = openers[platform];
+        if (opener && args.open !== 'false') {
+            run(opener, [address], {'stdio': 'ignore', 'detached': true}).on('error', () => null).unref();
+        }
+    });
+    process.on('SIGINT', interrupt);
+    return finished;
+}
 
 
-// Start - the address (and the browser, where one opens), and Ctrl-C's report so far
-server.listen(Number(args.port), '127.0.0.1', () => {
-    const address = `http://localhost:${args.port}/`;
-    const remaining = unanswered().length;
-    print(`make train-check: the blind A/B - ${remaining} trials (about ${Math.ceil(remaining / 4)} minutes) at ${address} ` +
-        '- the report prints here when you finish (Ctrl-C stops; a rerun resumes)');
-    const opener = {'darwin': 'open', 'linux': 'xdg-open'}[process.platform];
-    if (opener && args.open !== 'false') {
-        spawn(opener, [address], {'stdio': 'ignore', 'detached': true}).on('error', () => null).unref();
-    }
-});
-process.on('SIGINT', () => {
-    print(`\nmake train-check: stopped - ${unanswered().length} trials unanswered (make train-check resumes)`);
-    report();
-    process.exit(130);
-});
+// The command line (the exit at once - a browser's open connection doesn't hold it)
+if (import.meta.main) {
+    process.exit(await main(process.argv.slice(2)));
+}
