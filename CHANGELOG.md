@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.0.14 (2026-12-28)
+
+- [b9459ce](https://github.com/craigahobbs/picovox/commit/b9459ce) - make cover covers tools/, too, with tests of each tool and page - and fixes: a bad answer doesn't stop the A/B's server, a reloaded perf lab page gets its next command at once, and the dashboard drops a training run that's gone
+
+- [b62338e](https://github.com/craigahobbs/picovox/commit/b62338e) - remove c8 - make cover uses Node's built-in test coverage \(javascript-build\); the lexicon's tests unset its pronouncer, and don't import it with a query; the dashboard's scripts are loaded fresh by a no-cache fetch, not a query
+
+- [997d7ae](https://github.com/craigahobbs/picovox/commit/997d7ae) - train/: on Linux, PyTorch's CPU wheels - its index is an extra index, as in picohear and picoocr; PyPI's Linux torch is the CUDA build \(about 3 GB with its NVIDIA libraries, in each test environment\)
+
+- [a4bddf0](https://github.com/craigahobbs/picovox/commit/a4bddf0) - "cy" after a number is cubic yards \("5 cy" as five cubic yards, not "five sy"\) - the unit table of lib/lexicon.js and its Python port
+
 ## 2.0.13 (2026-12-17)
 
 - [5f5e4eb](https://github.com/craigahobbs/picovox/commit/5f5e4eb) - pronunciation: the pronunciation network is retrained for a listener's reports - "Maverik", "concrete", "hertz", "bass" in "bass fishing boat", "row" in "eleven in a row", "progress" in "Progress so far.", "lead" in "the cancer-targeting lead", and "conduct" the verb are said right; the heteronym exam 1,222 of 1,279 (1,218), and of the 20,000 most frequent words 11 not as labeled (52)
