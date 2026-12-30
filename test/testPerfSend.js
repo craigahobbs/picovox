@@ -25,7 +25,7 @@ async function startBackend(context, {clients = ['phone'], results = []}) {
         response.end(JSON.stringify(request.method === 'POST' ? {'id': 7, clients} : results.shift()));
     });
     await new Promise((resolve) => {
-        server.listen(0, 'localhost', resolve);
+        server.listen(0, '127.0.0.1', resolve);
     });
     context.after(() => server.close());
     backend.port = String(server.address().port);
