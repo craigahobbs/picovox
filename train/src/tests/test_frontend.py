@@ -25,6 +25,7 @@ TEXTS = [
     'Dr. Who vs. St. Ives etc.',
     'Señor Amadís and Doña Œdipus saw Cæsar in Łódź - Straße, ñ, ŋ.',
     'In 1972, 1905, 1900, and 2001 - the 1970s and 80\'s - the 1st, 22nd, 3rd, and 12th of 23,000,000 (12,3456).',
+    'The 8th\'s end, and the 21st\u2019s.',
     'At 10:30 a.m., 9:00 p.m., or 6pm, I am paying 50% - $1,234.56, $0.50, $5 million, £1.50, and €20 - in the a.m.',
     'He left the room (quietly, as always) and closed the door (1818); (Aside.) The end (truly)',
     'Pi is 3.14159265358979323846; 12345678901234567890 and 9,007,199,254,740,993 are long, $12345678901234567.89 too.',
@@ -142,6 +143,7 @@ class TestFrontend(unittest.TestCase):
         self.assertEqual(frontend.number_token_words('1st'), ['first'])
         self.assertEqual(frontend.number_token_words('12th'), ['twelfth'])
         self.assertEqual(frontend.number_token_words('22nd'), ['twenty', 'second'])
+        self.assertEqual(frontend.number_token_words("8th's"), ["eighth's"])
         self.assertEqual(frontend.number_token_words('40th'), ['fortieth'])
         self.assertEqual(frontend.number_token_words('1900th'), ['one', 'thousand', 'nine', 'hundredth'])
 

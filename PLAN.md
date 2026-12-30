@@ -48,8 +48,9 @@ Picovox 2.0.14 (2e43e38) - its models are 2.0.13's, measured 2026-12-15 (the voi
 no training), *experiment* (seed runs in `build/exp/`), *adopting* (a training in `build/train` and its gate),
 *releasing*.
 
-- **Now:** item 6, its front-end parts (the user, 2026-12-30: the remaining work as Claude sees fit).
-- **Waiting for the user:** nothing.
+- **Now:** nothing. Next is item 3's first step: it needs Ollama and the recognizer (1.3 GB - `downloads/` is empty), not
+  the whole training speech; item 4 needs that speech generated again (about an hour).
+- **Waiting for the user:** the word to start; a push, and a release of the front end's fixes.
 
 
 ## The List
@@ -75,10 +76,12 @@ result ends it.
    synthesizer can reach the source, the network's tracks lack a quarter of the fitted tracks' variance, and the text
    doesn't determine it (the paper's Sections 13.12, 13.13). First step, no training: can a small critic tell fitted
    control tracks from the network's, and by which parameters and rates? A training only after, over seeds.
-6. **Small fixes, one batch** (low / low / low): a regnal numeral is an ordinal ("Henry VIII") and "an IV drip" isn't
-   a numeral; `tools/heteronyms.js` through the package's sentence path; dictionary possessives out of the G2P's
-   training (the rule says them); "nonchalant" and "contemn" (2.0.13's two new errors among frequent
-   words).
+6. **Small fixes, one batch** (low / low / low). The front end's are done 2026-12-30, for the next release: a ruler's
+   numeral is an ordinal ("Henry VIII", "Charles I of England"), an old book's period after a numeral ("Louis XVIII.
+   was") doesn't end the sentence, and "an IV drip", "his CV", and "the CLI" are letters - about 500 sentences of the 133
+   pinned books change, reviewed, none for the worse; `tools/heteronyms.js` speaks as the package does (no reading
+   changed). Left for the next G2P training: dictionary possessives out of it (the rule says them), and "nonchalant" and
+   "contemn" (2.0.13's two new errors among frequent words).
 7. **Weak heteronym readings** (low to medium / medium / medium): "read" past and present first - nothing written to
    order has moved it. Natural book sentences labeled by a reader, never the exam's.
 8. **Ready for another source model** (later / medium / medium): a per-voice profile of the source in the data build
@@ -126,4 +129,5 @@ addition beside the network-only rule.
   Item 2 drafted, then the list set aside at the user's word.
 - 2026-12-28: 2.0.14 released - "cy" after a number is cubic yards (its one change to the package), and tests of every
   tool and page.
-- 2026-12-30: `tools/` optimized and simplified (the dashboard's refresh 64% faster); item 2 done.
+- 2026-12-30: `tools/` optimized and simplified (the dashboard's refresh 64% faster); item 2 done, and
+  item 6's front-end fixes.

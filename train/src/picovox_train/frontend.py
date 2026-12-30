@@ -229,7 +229,7 @@ PLAIN_TOKENS = [
     r'(?<![\d.,/-])\d+-\d+(?![\d/-]|[.,]\d)%?(?![a-z])',
     r'(?<![\d.,])\d+x\d*(?![a-z0-9])',
     r'\d+(?:\.\d+){2,}',
-    rf"{DIGITS_PATTERN}(?:\.\d+%?|%|(?:st|nd|rd|th|'?s)(?![a-z]))?",
+    rf"{DIGITS_PATTERN}(?:\.\d+%?|%|(?:(?:st|nd|rd|th)(?:'s)?|'?s)(?![a-z]))?",
     r'(?<![a-z\d.])\.\d+%?',
     r'[&+=×±≈]|[<>~](?=[ \t]?\d)|#(?=\d)|−(?=\d)|(?<![^ \t\r\n(])-(?=\d)',
     '[.,;:!?()]'
@@ -356,19 +356,20 @@ def simple_fraction_words(token):
 
 # A number token's words - its digits (commas grouping its thousands) in words (integer_words), a four-digit number as
 # a year, a decimal's fraction digit by digit (".75" - no digits before the point - as point seven five), a percentage,
-# and an ordinal (1st, 22nd) or a plural (1970s, 70's) as its last word's (numberTokenWords)
+# and an ordinal (1st, 22nd, the 8th's) or a plural (1970s, 70's) as its last word's (numberTokenWords)
 def number_token_words(token):
     digits, fraction, suffix = NUMBER_REGEX.match(token).groups()
-    is_year = YEAR_REGEX.match(digits) and fraction is None and (suffix == '' or suffix.endswith('s'))
+    plural = suffix in ('s', "'s")
+    is_year = YEAR_REGEX.match(digits) and fraction is None and (suffix == '' or plural)
     words = year_words(int(digits)) if is_year else (integer_words(digits) if digits else [])
     if fraction is not None:
         words.extend(fraction_words(fraction))
     if suffix == '%':
         words.append('percent')
-    elif suffix.endswith('s'):
+    elif plural:
         words.append(plural_word(words.pop()))
     elif suffix != '':
-        words.append(ordinal_word(words.pop()))
+        words.append(ordinal_word(words.pop()) + suffix[2:])
     return words
 
 

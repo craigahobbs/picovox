@@ -556,6 +556,9 @@ test('lexicon.textToPhrases, numbers', () => {
     assert.deepEqual(textToPhrases('12,34567').map(wordTexts),
         [['twelve'], ['thirty', 'four', 'thousand', 'five', 'hundred', 'sixty', 'seven']]);
 
+    // An ordinal's possessive
+    assert.deepEqual(textToPhrases('The 8th\u2019s end, 21st\'s').map(wordTexts), [['the', 'eighth\'s', 'end'], ['twenty', 'first\'s']]);
+
     // Ordinals and plurals - not words (1st is not one saint)
     assert.deepEqual(textToPhrases('The 1st, 4th of the 1970s').map(wordTexts),
         [['the', 'first'], ['fourth', 'of', 'the', 'nineteen', 'seventies']]);
@@ -863,6 +866,7 @@ test('lexicon.numberTokenWords', () => {
     assert.deepEqual(numberTokenWords('1st'), ['first']);
     assert.deepEqual(numberTokenWords('12th'), ['twelfth']);
     assert.deepEqual(numberTokenWords('22nd'), ['twenty', 'second']);
+    assert.deepEqual(numberTokenWords('8th\'s'), ['eighth\'s']);
     assert.deepEqual(numberTokenWords('40th'), ['fortieth']);
     assert.deepEqual(numberTokenWords('1900th'), ['one', 'thousand', 'nine', 'hundredth']);
 

@@ -122,6 +122,20 @@ test('splitSentences, initials', () => {
 });
 
 
+test('splitSentences, a numeral\'s period', () => {
+    // A Roman numeral's period, as old books print it, doesn't end a sentence before a lowercase word in its paragraph
+    assert.deepEqual(sentenceTexts('Louis XVIII. was king. So was Louis XVI. He died.\n\nXIV.\n\nin which\n\nI saw DC. it rained.'), [
+        ['Louis XVIII. was king.', true], ['So was Louis XVI.', false], ['He died.', false], ['XIV.', true], ['in which', true],
+        ['I saw DC.', true], ['it rained.', false]
+    ]);
+
+    // A list's does
+    assert.deepEqual(sentenceTexts('XVIII. it is not thine. II. the whale'), [
+        ['XVIII.', true], ['it is not thine.', false], ['II.', false], ['the whale', false]
+    ]);
+});
+
+
 test('splitSentences, long sentences', () => {
     // A sentence longer than 200 characters is split at a semicolon or a colon followed by a space
     const long = `${'word '.repeat(45)}end; ${'more '.repeat(10)}done: last;tight; and the rest.`;
@@ -202,11 +216,55 @@ test('speechText', () => {
 
     // Other Roman numerals of two or more letters are numbers - not the pronoun I, the abbreviations, the word MIX, or
     // letters that aren't a numeral
-    assert.equal(speechText('World War II, Henry VIII, and Louis XIV in MDCCCXCII.'), 'World War 2, Henry 8, and Louis 14 in 1892.');
+    assert.equal(speechText('World War II, Rocky III, and Super Bowl XL'), 'World War 2, Rocky 3, and Super Bowl 40');
+    assert.equal(speechText('In MDCCCXCII.'), 'In 1892.');
+    assert.equal(speechText('Pages XII\u2013XIV'), 'Pages 12 to 14');
     assert.equal(speechText('I saw DC, CD, MM, and MIX.'), 'I saw DC, CD, MM, and MIX.');
-    assert.equal(speechText('MI, DI, MV, DV, but LV and CI'), 'MI, DI, MV, DV, but 55 and 101');
+    assert.equal(speechText('MI, DI, MV, DV, but LV and CII'), 'MI, DI, MV, DV, but 55 and 102');
+    assert.equal(speechText('His CV, the CLI, CI, DVI, MCI, and an MX record'), 'His CV, the CLI, CI, DVI, MCI, and an MX record');
+    assert.equal(speechText('Chapter CI'), 'Chapter 101');
     assert.equal(speechText('IIII, XM, VIVID, Civil, and ii'), 'IIII, XM, VIVID, Civil, and ii');
 
     // World War I is one, not the pronoun
     assert.equal(speechText('World War I, WORLD WAR I, and War I'), 'World War 1, WORLD WAR 1, and War I');
+});
+
+
+test('speechText, a ruler\'s numeral', () => {
+    // An ordinal - after a ruler's name, or a title and any name
+    assert.equal(speechText('Henry VIII, LOUIS XIV, and John Paul II'), 'Henry the 8th, LOUIS the 14th, and John Paul the 2nd');
+    assert.equal(speechText('Edward III\'s son, John XXIII, John XXI'), 'Edward the 3rd\'s son, John the 23rd, John the 21st');
+    assert.equal(speechText('Henry the VIII and Pius XII'), 'Henry the 8th and Pius the 12th');
+    assert.equal(speechText('King Haakon VII and Queen Maria Theresa II'), 'King Haakon the 7th and Queen Maria Theresa the 2nd');
+    assert.equal(speechText('Haakon VII, Henry, VIII'), 'Haakon 7, Henry, 8');
+
+    // One letter - V or X, but an initial; and I where it isn't the pronoun
+    assert.equal(speechText('Henry V won. "It was Charles X."'), 'Henry the 5th won. "It was Charles the 10th."');
+    assert.equal(speechText('Malcolm X, Charles X-rayed it, Robert C'), 'Malcolm X, Charles X-rayed it, Robert C');
+    assert.equal(speechText('George V. Higgins'), 'George V. Higgins');
+    assert.equal(speechText('Charles I of England, and Francis I\u2019s'), 'Charles the 1st of England, and Francis the 1st\u2019s');
+    assert.equal(speechText('George I, who succeeded James I.'), 'George the 1st, who succeeded James the 1st.');
+    assert.equal(speechText('The Henry I knew was William I. Smith'), 'The Henry I knew was William I. Smith');
+    assert.equal(speechText('George I\u2014the king\u2014and Henry V--his son'), 'George the 1st, the king, and Henry the 5th, his son');
+    assert.equal(speechText('Henri II, Napoléon III, and Joseph II'), 'Henri the 2nd, Napoléon the 3rd, and Joseph the 2nd');
+});
+
+
+test('speechText, a numeral\'s period', () => {
+    // As old books print it - it isn't the sentence's end before a comma, a semicolon, a colon, or a lowercase word
+    assert.equal(speechText('Charles X., in 1829; Louis XVIII. was king.'), 'Charles the 10th, in 1829; Louis the 18th was king.');
+    assert.equal(speechText('Charles I. of England, James I.; James V. and Henry VIII.'),
+        'Charles the 1st of England, James the 1st; James the 5th and Henry the 8th.');
+    assert.equal(speechText('Volume II., Chapter IV.; page XII. and so on'), 'Volume 2, Chapter 4; page 12 and so on');
+    assert.equal(speechText('Part VI. is short; his CV., the CLI. was'), 'Part 6 is short; his CV., the CLI. was');
+    assert.equal(speechText('II.\u2014The Dancing Men; III. the whale'), '2., The Dancing Men; 3. the whale');
+    assert.equal(speechText('CHAPTER I.--THE INVITATION'), 'CHAPTER 1., THE INVITATION');
+});
+
+
+test('speechText, IV and XL', () => {
+    // The letters after an article or a possessive, and before what an IV is - a number elsewhere
+    assert.equal(speechText('She was on an IV drip; the IV beeped.'), 'She was on an IV drip; the IV beeped.');
+    assert.equal(speechText('IV fluids, by IV, and an XL shirt, size XL'), 'IV fluids, by IV, and an XL shirt, size XL');
+    assert.equal(speechText('Parts III and IV, stage IV cancer, and the IV Corps'), 'Parts 3 and 4, stage 4 cancer, and the 4 Corps');
 });

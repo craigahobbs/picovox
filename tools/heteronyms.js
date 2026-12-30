@@ -2,8 +2,8 @@
 // https://github.com/craigahobbs/picovox/blob/main/LICENSE
 
 // Heteronym, names, and capitals regression check - the sentences of train/data/heteronyms-test.json,
-// train/data/names-test.json, and train/data/capitals-test.json through the package's front end (lib/lexicon.js
-// textToPhrases with the G2P network as the pronouncer), each expected reading
+// train/data/names-test.json, and train/data/capitals-test.json as the package says them (sentence by sentence -
+// lib/sentences.js - through lib/lexicon.js textToPhrases, the G2P network the pronouncer), each expected reading
 // scored: right when the word's phones are one of the reading's variants (or match one without stress and no rejected
 // variant's). Kinds: "default" (the reading a context-free G2P should give), "context" (another reading - needs the
 // neighboring words), "missing" (no dictionary variant), "probe" (both readings of the context network's thin words, in
@@ -24,6 +24,7 @@
 //     [--min-names N] [--min-acronym 0.9] [--min-shouted 0.95] [--min-exam 0.8] [--show] [--show-exam]
 
 import {setPronouncer, textToPhrases} from '../lib/lexicon.js';
+import {speechText, splitSentences} from '../lib/sentences.js';
 import {loadG2p} from '../lib/g2p.js';
 import {pathToFileURL} from 'node:url';
 import process from 'node:process';
@@ -47,9 +48,10 @@ export function isReading(phones, {accept, reject}) {
 }
 
 
-// The phones of a word's nth occurrence in a text, through the front end (null if the word isn't found)
+// The phones of a word's nth occurrence in a text, as the package says it (null if the word isn't found)
 export function wordPhones(text, word, occurrence = 1) {
-    const words = textToPhrases(text).flatMap((phrase) => phrase.words).filter((item) => item.text === word);
+    const phrases = splitSentences(text).flatMap((sentence) => textToPhrases(speechText(sentence.text)));
+    const words = phrases.flatMap((phrase) => phrase.words).filter((item) => item.text === word);
     const found = words[occurrence - 1];
     return found ? found.phones.map(({ph, stress}) => (stress === null ? ph : `${ph}${stress}`)).join(' ') : null;
 }
