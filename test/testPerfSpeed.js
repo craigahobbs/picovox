@@ -46,7 +46,7 @@ async function timeLibs(context, cwd, args) {
 test('speed', async (context) => {
     // Two libs, each in a process of Node's interpreter
     const cwd = temporaryDirectory(context);
-    const entry = join(cwd, 'build/perf/speed/entry.mjs');
+    const entry = join(cwd, 'build/perf/speed/entry.js');
     const lib = join(cwd, 'lib');
     writeLib(lib);
     const {lines, runs} = await timeLibs(context, cwd, [lib, lib, '--voices', 'male,female']);
@@ -63,7 +63,7 @@ test('speed', async (context) => {
 test('speed, jsc', async (context) => {
     // JavaScriptCore's shell times a copy of the lib with the G2P's weights inflated - a section that's deflated, or not
     const cwd = temporaryDirectory(context);
-    const entry = join(cwd, 'build/perf/speed/entry.mjs');
+    const entry = join(cwd, 'build/perf/speed/entry.js');
     const lib = join(cwd, 'lib');
     const weights = Buffer.from('the weights').toString('base64');
     const deflated = {'deflate': true, 'weights': deflateRawSync('the weights').toString('base64')};

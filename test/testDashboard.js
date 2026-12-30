@@ -653,6 +653,15 @@ test('dashboard, the curves', async () => {
     assert.equal(byId('trainChartsTitle').textContent, 'Curves');
     assert.deepEqual(texts(byId('trainCharts'), '.empty'), ['Select a run.']);
     document.querySelector('#trainRuns .run').click();
+
+    // A refresh keeps the cards - the focused one keeps the keyboard's focus, its facts current
+    const [card] = document.querySelectorAll('#trainRuns .run');
+    card.focus();
+    const facts = card.querySelector('.facts').textContent;
+    await refresh('12:01');
+    assert.equal(document.querySelector('#trainRuns .run'), card);
+    assert.equal(document.activeElement, card);
+    assert.notEqual(card.querySelector('.facts').textContent, facts);
 });
 
 

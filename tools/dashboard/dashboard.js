@@ -173,12 +173,10 @@ function runStatus(run) {
 }
 
 
-// A run's card
-function runCard(run, onSelect, selected) {
+// Update a run's card (a button - buildTrain's)
+function updateRunCard(card, run, selected) {
     const {last, secondsPerStep, fraction, secondsLeft} = run.pace;
     const status = runStatus(run);
-    const card = make('button', 'run');
-    card.type = 'button';
     card.setAttribute('aria-pressed', String(run.name === selected));
     const head = make('div', 'run-head');
     head.append(make('span', 'run-name', run.name), make('span', `pill ${status}`, status));
@@ -186,10 +184,9 @@ function runCard(run, onSelect, selected) {
     const fill = make('div');
     fill.style.width = `${(100 * (fraction ?? 0)).toFixed(1)}%`;
     bar.append(fill);
-    card.addEventListener('click', () => onSelect(run.name));
     if (run.waiting) {
-        card.append(head, bar, make('div', 'facts', run.note));
-        return card;
+        card.replaceChildren(head, bar, make('div', 'facts', run.note));
+        return;
     }
     const timeLeft = status === 'live' ? `${formatDuration(secondsLeft)} left` : '-';
     const {val} = run.entries;
@@ -210,8 +207,7 @@ function runCard(run, onSelect, selected) {
     for (const fact of facts) {
         factsElement.append(make('div', '', fact));
     }
-    card.append(head, bar, factsElement);
-    return card;
+    card.replaceChildren(head, bar, factsElement);
 }
 
 
@@ -1025,6 +1021,15 @@ function buildTrain(manifest) {
     });
     document.getElementById('trainStages').replaceChildren(...groups.map((group) => group.element));
 
+    // The training runs' cards
+    const cards = new Map(manifest.stages.filter((stage) => stage.run).map((stage) => {
+        const card = make('button', 'run');
+        card.type = 'button';
+        card.addEventListener('click', () => selectTrainRun(stage.run));
+        return [stage.run, card];
+    }));
+    document.getElementById('trainRuns').replaceChildren(...cards.values());
+
     // The gates - each the stage that produces it
     const gateSpecs = [
         {'key': 'heteronyms', 'title': 'Heteronym relabeling reproduces train/data/g2p-relabel.json', 'stage': 'heteronyms'},
@@ -1044,7 +1049,7 @@ function buildTrain(manifest) {
         gates.set(spec.key, {...spec, item, icon, percent, line});
         return item;
     }));
-    trainElements = {groups, rows, gates};
+    trainElements = {groups, rows, cards, gates};
 }
 
 
@@ -1204,7 +1209,9 @@ function renderTrain(force = false) {
         const live = trainRunList.find((run) => runStatus(run) === 'live');
         trainSelectedRun = (live ?? trainRunList.findLast((run) => !run.waiting) ?? trainRunList[0])?.name ?? null;
     }
-    document.getElementById('trainRuns').replaceChildren(...trainRunList.map((run) => runCard(run, selectTrainRun, trainSelectedRun)));
+    for (const run of trainRunList) {
+        updateRunCard(trainElements.cards.get(run.name), run, trainSelectedRun);
+    }
     if (currentTab === 'train') {
         const run = trainRunList.find((item) => item.name === trainSelectedRun);
         drawRunCharts(run && !run.waiting ? run : null, force);

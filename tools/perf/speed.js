@@ -51,7 +51,7 @@ async function timeLib(directory, voices, {jsc, jit}, run) {
     rmSync(speedDirectory, {'recursive': true, 'force': true});
     mkdirSync(speedDirectory, {'recursive': true});
     const options = {'lib': jsc ? await inflatedLib(directory, speedDirectory) : resolve(directory), voices, 'passes': 2, 'stream': false};
-    const entry = join(speedDirectory, 'entry.mjs');
+    const entry = join(speedDirectory, 'entry.js');
     writeFileSync(entry, [
         `const {runTiming} = await import(${JSON.stringify(fileURLToPath(new URL('timing.js', import.meta.url)))});`,
         `(globalThis.print ?? console.log)(JSON.stringify(await runTiming(${JSON.stringify(options)})));`,
