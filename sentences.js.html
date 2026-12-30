@@ -68,8 +68,9 @@ function isInitial(before, after) {
 }
 
 
-// A lowercase word next, in the same paragraph - after "!" or "?", or a quotation's closing period, it continues the
-// sentence: a quotation's attribution ('"Help!" he screamed.') or an exclamation's run-on ('Alas! poor Yorick.')
+// A lowercase word next, in the same paragraph - after "!" or "?", a quotation's closing period, or a word's Roman numeral's, it
+// continues the sentence: a quotation's attribution ('"Help!" he screamed.'), an exclamation's run-on ('Alas! poor
+// Yorick.'), or a numeral as old books print it ('Louis XVIII. was king.')
 const lowercaseNext = /[ \t\r]*\n?[ \t\r]*\p{Ll}/uy;
 
 
@@ -95,8 +96,8 @@ function isParagraphBreak(text, index) {
 
 /**
  * Split text into sentences - long sentences at semicolons and colons, and paragraphs at blank lines. A lowercase word
- * after "!" or "?" (or a quotation's closing period) continues its sentence - a quotation's attribution ('"Help!" he
- * screamed.') is the quotation's sentence. Text without a letter or a digit isn't a sentence.
+ * after "!" or "?" (or a quotation's closing period, or a Roman numeral's) continues its sentence - a quotation's
+ * attribution ('"Help!" he screamed.') is the quotation's sentence. Text without a letter or a digit isn't a sentence.
  *
  * @param {string} text - The text
  * @returns {Sentence[]} The sentences
@@ -135,13 +136,15 @@ export function splitSentences(text) {
                 continue;
             }
             lowercaseNext.lastIndex = end;
-            if ((char !== '.' || /["'\u201d\u2019]/.test(text.slice(ix + 1, end))) &amp;&amp; lowercaseNext.test(text)) {
+            const isContinued = lowercaseNext.test(text);
+            if (isContinued &amp;&amp; (char !== '.' || /["'\u201d\u2019]/.test(text.slice(ix + 1, end)))) {
                 continue;
             }
             if (char === '.') {
                 // a.m. and p.m., a dotted abbreviation in lowercase ("r.p.m."), and a unit after a number ("5 ft. tall",
                 // "1/4 in. below") end a sentence only before a word that isn't lowercase - "i.e.", "e.g.", and "a.k.a."
-                // never; an abbreviation doesn't end one, nor an initial (isInitial)
+                // never; an abbreviation doesn't end one, nor an initial (isInitial), nor a word's Roman numeral before a
+                // lowercase word
                 const before = text.slice(Math.max(start, ix - 20), ix);
                 const after = text.slice(end, end + 40);
                 if (/(?:^|[^A-Za-z.])(?:i\.e|e\.g|a\.k\.a)$/i.test(before)) {
@@ -155,7 +158,8 @@ export function splitSentences(text) {
                     const word = before.match(/([A-Za-z]+)$/);
                     if (word !== null &amp;&amp; (abbreviations.has(word[1].toLowerCase()) ||
                         (Object.hasOwn(titleAbbreviations, word[1]) &amp;&amp; /^\s*[A-Z]/.test(after)) ||
-                        (/^[A-Z]$/.test(word[1]) &amp;&amp; isInitial(before, after)) || (/^no$/i.test(word[1]) &amp;&amp; /^\s*\d/.test(after)))) {
+                        (/^[A-Z]$/.test(word[1]) &amp;&amp; isInitial(before, after)) || (/^no$/i.test(word[1]) &amp;&amp; /^\s*\d/.test(after)) ||
+                        (isContinued &amp;&amp; isRomanNumber(word[1]) &amp;&amp; /\p{L}\s+\S+$/u.test(before)))) {
                         continue;
                     }
                 }
@@ -174,14 +178,41 @@ const headingLabels = [
     'Chapter', 'CHAPTER', 'Book', 'BOOK', 'Part', 'PART', 'Volume', 'VOLUME', 'Act', 'ACT', 'Scene', 'SCENE', 'Stave', 'STAVE',
     'Letter', 'LETTER', 'Canto', 'CANTO', 'Section', 'SECTION'
 ];
-const romanHeadingPattern = new RegExp(`\\b(${headingLabels.join('|')})\\s+([IVXLCDM]+)\\b`, 'g');
+const romanHeadingPattern = new RegExp(`\\b(${headingLabels.join('|')})\\s+([IVXLCDM]+)\\b(?:\\.(?=[,;:]|\\s+\\p{Ll}))?`, 'gu');
 
-// Roman numerals elsewhere ('World War II', 'Henry VIII') - an uppercase numeral of two or more letters, written as a
-// numeral is (CMXC, not XM), with an I, V, or X (not the abbreviations CC, CD, DC, MC, MD, and MM), and not a word (MIX,
-// and MI, DI, MV, and DV - numerals no book writes)
-const romanPattern = /\b[IVXLCDM]{2,}\b/g;
+// Roman numerals elsewhere ('World War II') - an uppercase numeral of two or more letters, written as a numeral is (CMXC,
+// not XM), with an I, V, or X (not the abbreviations CC, CD, DC, MC, MD, and MM), and not a word or an abbreviation (MIX,
+// CV, CLI - numerals no book writes but in a heading). An old book's period after a word's numeral ('Charles X., in
+// 1829', 'Louis XVIII. was') isn't spoken - a list's is ('XVIII. it is not thine').
+const romanPattern = /\b([IVXLCDM]+)\b(?:(?&lt;=\p{L}\s+[IVXLCDM]+)\.(?=[,;:]|\s+\p{Ll}))?/gu;
 const romanNumeralPattern = /^(?=.*[IVX])M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})$/;
-const romanWords = new Set(['MIX', 'MI', 'DI', 'MV', 'DV']);
+const romanWords = new Set(['MIX', 'MI', 'DI', 'MV', 'DV', 'CI', 'CLI', 'CV', 'DVI', 'MCI', 'MX']);
+function isRomanNumber(roman) {
+    return roman.length > 1 &amp;&amp; romanNumeralPattern.test(roman) &amp;&amp; !romanWords.has(roman);
+}
+
+// IV and XL are letters after an article or a possessive ('an IV', 'the IV' - not 'the IV Corps'), and before what an IV is
+const lettersBeforePattern = /\b(?:an?|the|his|her|my|your|their|our|another|by|via|size)\s+$/i;
+const lettersAfterPattern = /^\s+(?:antibiotics?|bags?|catheter|drip|fluids?|infusions?|lines?|needles?|pole|stand|tubes?|tubing)\b/;
+
+// A ruler's numeral is an ordinal ('Henry VIII' - the eighth): after one of the names rulers share, or a title and any
+// name. A single letter is one, too - V or X, but an initial ('George V. Higgins'), and I where it isn't the pronoun.
+const rulerNames = new Set([
+    'albert', 'alexander', 'alfonso', 'amenhotep', 'baldwin', 'benedict', 'boniface', 'carlos', 'catherine', 'charles', 'christian',
+    'clement', 'constantine', 'darius', 'edmund', 'edward', 'elizabeth', 'emmanuel', 'ferdinand', 'francis', 'frederick', 'george',
+    'gregory', 'gustav', 'harold', 'henri', 'henry', 'innocent', 'isabella', 'ivan', 'james', 'john', 'joseph', 'julius', 'leo',
+    'leopold', 'louis', 'margaret', 'mary', 'maximilian', 'mehmed', 'mohammed', 'napoleon', 'napol\u00e9on', 'nicholas', 'otto',
+    'paul', 'peter', 'philip', 'pius', 'ptolemy', 'ramesses', 'ramses', 'richard', 'robert', 'rudolf', 'sixtus', 'suleiman',
+    'theodosius', 'thutmose', 'urban', 'wilhelm', 'william', 'xerxes'
+]);
+const namePattern = /(\p{L}+)\s+(the\s+)?$/u;
+const titledNamePattern =
+    /\b(?:King|Queen|Pope|Emperor|Empress|Tsar|Czar|Kaiser|Sultan|Pharaoh)(?:\s+\p{Lu}\p{L}+){1,2}\s+(?:the\s+)?$/u;
+const rulerLetterPatterns = {
+    'I': /^(?:\s+of\b|['\u2019]s\b|\.?[,;:!?)]|\.\s+\p{Ll}|\s*(?:[\u2014\u2013]|--)|\.?["\u201d\u2019)]*$)/u,
+    'V': /^(?!\.\s*\p{Lu}|-\p{L})/u,
+    'X': /^(?!\.\s*\p{Lu}|-\p{L})/u
+};
 
 
 // A Roman numeral's value
@@ -193,6 +224,29 @@ function romanValue(roman) {
         total += ix + 1 &lt; roman.length &amp;&amp; values[roman[ix + 1]] > value ? -value : value;
     }
     return total;
+}
+
+
+// A Roman numeral of a sentence as it's spoken - a number, a ruler's ordinal, or the match (its letters), unchanged
+function romanText(match, roman, offset, sentence) {
+    const [before, after] = [sentence.slice(0, offset), sentence.slice(offset + roman.length)];
+    const single = roman.length === 1;
+    if (single ? !rulerLetterPatterns[roman]?.test(after) : !isRomanNumber(roman)) {
+        return match;
+    }
+
+    // A ruler's
+    const name = namePattern.exec(before);
+    if (name !== null &amp;&amp; (rulerNames.has(name[1].toLowerCase()) || (!single &amp;&amp; titledNamePattern.test(before)))) {
+        const value = romanValue(roman);
+        const suffix = Math.floor(value / 10) % 10 === 1 ? 'th' : ['th', 'st', 'nd', 'rd'][value % 10] ?? 'th';
+        return `${name[2] ? '' : 'the '}${value}${suffix}`;
+    }
+
+    // The letters
+    const letters = (roman === 'IV' || roman === 'XL') &amp;&amp;
+        ((lettersBeforePattern.test(before) &amp;&amp; !/^\s+[A-Z]/.test(after)) || lettersAfterPattern.test(after));
+    return single || letters ? match : `${romanValue(roman)}`;
 }
 
 
@@ -284,7 +338,7 @@ export function quoteSpans(sentences) {
  * A sentence's text for speaking - an en dash between numbers as "to" ('1812–15' to '1812 to 15'), other dashes as
  * pauses (em and en dashes, a hyphen with spaces around it - 'the page - its text' - and a double hyphen), ellipses
  * as periods, no invisible formatting characters, and Roman numerals as numbers ('Chapter IV' to 'Chapter 4', 'World
- * War II' to 'World War 2', 'World War I' to 'World War 1')
+ * War II' to 'World War 2', 'World War I' to 'World War 1'), a ruler's as an ordinal ('Henry VIII' to 'Henry the 8th')
  *
  * @param {string} text - The sentence's text
  * @returns {string} The text to speak
@@ -293,13 +347,13 @@ export function speechText(text) {
     return text.
         replace(/[\u2060\u00ad\u200b\ufeff]/g, '').
         replace(/[\u200a\u2009\u202f\u00a0]/g, ' ').
-        replace(/(\d)\s*\u2013\s*(?=\d)/g, '$1 to ').
-        replace(/\s*[\u2014\u2013]+\s*|\s+-\s+|\s*-{2,}\s*/g, ', ').
-        replace(/\u2026/g, '...').
         replace(romanHeadingPattern, (match, label, roman) => `${label} ${romanValue(roman)}`).
         replace(/^([IVXLCDM]+)\.$/, (match, roman) => `${romanValue(roman)}.`).
         replace(/\b(World War|WORLD WAR) I\b/g, '$1 1').
-        replace(romanPattern, (roman) => (romanNumeralPattern.test(roman) &amp;&amp; !romanWords.has(roman) ? `${romanValue(roman)}` : roman));
+        replace(romanPattern, romanText).
+        replace(/(\d)\s*\u2013\s*(?=\d)/g, '$1 to ').
+        replace(/\s*[\u2014\u2013]+\s*|\s+-\s+|\s*-{2,}\s*/g, ', ').
+        replace(/\u2026/g, '...');
 }
 </code></pre>
         </article>
