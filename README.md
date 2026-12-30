@@ -885,6 +885,7 @@ PYTHONPATH=train/src build/venv-train/bin/python -B -m picovox_train.context tra
 PYTHONPATH=train/src build/venv-train/bin/python -B -m picovox_train.context folds build/train/context/folds --labels build/train/context/labels.json
 PYTHONPATH=train/src build/venv-train/bin/python -B -m picovox_train.context export --g2p build/train/context/g2p.pt --context build/train/context/context.pt
 node tools/heteronyms.js                                                            # the regression set (exit 1 below the gate)
+PYTHONPATH=train/src build/venv-train/bin/python -B -m picovox_train.unseen report   # the wrong words per 1,000 of two texts nobody labeled
 ```
 
 (`tag` and `train-context` take `-j`, their worker processes - the results are the same for any count.

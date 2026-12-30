@@ -26,7 +26,7 @@ source is). Judged by measurement against the source's own clips, over seeds; li
 
 ## Scoreboard
 
-Picovox 2.0.13 (4eff67d), measured 2026-12-15 (the voice) and 2026-12-16 (the pronunciation).
+Picovox 2.0.14 (2e43e38) - its models are 2.0.13's, measured 2026-12-15 (the voice) and 2026-12-16 (the pronunciation).
 
 | Measure | Now | The source's floor or the target | Seen by |
 | --- | --- | --- | --- |
@@ -36,9 +36,9 @@ Picovox 2.0.13 (4eff67d), measured 2026-12-15 (the voice) and 2026-12-16 (the pr
 | Steadiness of voiced sound | -0.17 dB (worst voice -1.02) | 0 dB | `quality` |
 | Pitch spread; duration | 95%; 100% | 100% | `quality` |
 | Prosody - pauses, contour, emphasis | not measured | the source's | item 4 |
-| Unseen text, wrong words per 1,000 | 1.6 (2.0.12: 1.5) | 0 | item 2 |
+| Unseen text, wrong words per 1,000 | 1.6 (2.0.12: 2.1) | 0 | `unseen report` |
 | The heteronym exam | 1,222 of 1,279 | seeds draw 1,186 to 1,222 | `tools/heteronyms.js` |
-| The 20,000 most frequent words not as labeled | 11 | 0 | scratch - item 2 |
+| The 20,000 most frequent words not as labeled | 11 | 0 | scratch |
 | The package, packed | 1,007 KB | about a megabyte | `npm pack --dry-run` |
 
 
@@ -48,8 +48,8 @@ Picovox 2.0.13 (4eff67d), measured 2026-12-15 (the voice) and 2026-12-16 (the pr
 no training), *experiment* (seed runs in `build/exp/`), *adopting* (a training in `build/train` and its gate),
 *releasing*.
 
-- **Now:** nothing - the list waits for the user's word to start (2026-12-17). Item 2 is first, and has a draft.
-- **Waiting for the user:** the word to start.
+- **Now:** item 6, its front-end parts (the user, 2026-12-30: the remaining work as Claude sees fit).
+- **Waiting for the user:** nothing.
 
 
 ## The List
@@ -58,13 +58,10 @@ Ranked by impact, effort, and what it teaches (high, medium, low). Each item nam
 result ends it.
 
 1. **This file.** Done 2026-12-17.
-2. **The unseen-text measure, in the repository** (medium / low / high). The only number that sees what a listener
-   hears in a new book: two written-to-order texts spoken as the package speaks them by two modules, every unlabeled
-   word, word unlike its label, and heteronym on one blind sheet, judged by a reader who sees only the sheet; the
-   paper's Section 9.17, `train/RUNBOOK.md` Section 8 step 8. Its tools are scratch outside the repository. First
-   step: the tools as a tested module, the two texts and the 2026-12-16 verdicts with them. The texts' words are never
-   labeled. Started 2026-12-17 and set aside: a draft (`~/tmp/picovox-unseen/draft/` on the training machine, with
-   its README) reproduces 2026-12-16's 34 and 36 wrong of 22,867; its tests and notes are owed.
+2. **The unseen-text measure, in the repository.** Done 2026-12-30: `picovox_train.unseen`, with the two texts and the
+   verdicts (`train/RUNBOOK.md` Section 8 step 8). It reproduces 2026-12-16's counts, and corrected them: 77 of 2.0.12's
+   words were never judged - 2.0.12 has 48 wrong of 22,867, not 34, so 2.0.13's labels did help (36), on the words they
+   cover alone: the words no label covers are 25 and 28.
 3. **Probe: the source labels unseen words** (high / medium / high). Three quarters of the wrong words in unseen text
    are words no label covers, and the last round moved them not at all. The source voices say every word some way:
    have them speak unlabeled words, and let the recognizer vote among candidate pronunciations (as `measure` does for
@@ -127,5 +124,6 @@ addition beside the network-only rule.
 
 - 2026-12-17: 2.0.13 released and deployed; this file written from the round's results and the 2026-12-15 review.
   Item 2 drafted, then the list set aside at the user's word.
-- 2026-12-17: "cy" after a number is cubic yards ("5 cy" was "five sy"), in `lib/lexicon.js`'s unit table and its port;
-  pushed, and the apps take it at the next release (the user: no spot deploy).
+- 2026-12-28: 2.0.14 released - "cy" after a number is cubic yards (its one change to the package), and tests of every
+  tool and page.
+- 2026-12-30: `tools/` optimized and simplified (the dashboard's refresh 64% faster); item 2 done.

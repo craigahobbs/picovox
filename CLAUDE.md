@@ -45,7 +45,8 @@ PicoShelf (a separate repository). (The first, rule-based formant synthesizer an
   `measure.py` - the heteronym tokens' readings
   measured in the training speech, by the CTC vote, gated by its controls - the G2P's
   heteronym evidence; `--said`, the forms the voices say of words - a report of a word whose phones are the
-  dictionary's), the data (`tts.py` - the training speech: book sentences, the heteronyms' coverage first,
+  dictionary's; `unseen.py` - the wrong words per 1,000 of two texts nobody labeled, by blind readers' verdicts, which are
+  kept (`train/data/unseen.json`, `train/data/unseen/` - the texts' words are never labeled)), the data (`tts.py` - the training speech: book sentences, the heteronyms' coverage first,
   spoken by a local TTS model through Ollama - the recipe's `tts`, its model pinned by digest, a voice of it for each of
   the package's voices - cached, CTC-aligned, checked, and built in `data.py`'s format; `ctc.py` - our speech
   measurement, a wav2vec2 phoneme recognizer (`wav2vec2.py` - its network in plain PyTorch, from the pinned
@@ -74,7 +75,7 @@ PicoShelf (a separate repository). (The first, rule-based formant synthesizer an
   exported or packaged model - the listener panel's renderer), `pronounce.js` (texts as the package says them - the
   words spoken, their phones, the heteronyms marked), `pauses.js` (each voice's pauses in a text, as shipped and as the
   model alone predicts them), `loadVoice.js` (a model's loader, for `speak.js`,
-  `trainsamples.js`, and `trainab.js`), `unpack.js`, `packagecheck.js`, `pronounceLines.js` (for the Python checks), and `renderLines.js`
+  `trainsamples.js`, and `trainab.js`), `unpack.js`, `packagecheck.js`, `pronounceLines.js` and `pronounceTokens.js` (for the Python checks), and `renderLines.js`
   (`picovox_train.quality`'s renderer), `serve.js` (the local servers' static files); the training dashboard (`dashboard/`), the performance lab (`perf/` - the playback pipeline timed on a
   phone, and without a JIT under Node and JavaScriptCore - `speed.js`, `--jsc`), the voice lab (`voicelab/` - the package synthesizing in a page with adjustable
   frame edits, for Claude's blind A/B questions in an artifact; `make voicelab` stages it with `lib/` in

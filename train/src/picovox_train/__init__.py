@@ -22,6 +22,8 @@ The front end and the G2P:
   sentences' - a reading decided far from its word), and the check of the sentences a writer returns;
   readings.py - the dictionary's variants clustered into readings, how two readings are told apart in the audio, the
   measured words and the corpus's coverage of them, and the shared phone helpers
+- unseen.py - the unseen texts' measure: the wrong words per 1,000 of two texts nobody labeled, as a G2P module says them
+  - by blind readers' verdicts, kept (train/data/unseen.json), with the sheet of what has none (train/RUNBOOK.md Section 8)
 - spelled.py - the words in capitals: the labels of the G2P's spelled head (context.py trains it in the reading stage) -
   whether a word in capitals is spelled, its letters' names ("AI", "TOC"), or read ("NOT", "NASA")
 - lib/tokens.js - the same tokens in JavaScript, from lib/lexicon.js, for browser-side inference

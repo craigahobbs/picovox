@@ -1510,27 +1510,39 @@ the four readings recorded (`train/RUNBOOK.md` Section 5).
 written to order - eight contemporary pieces each (fiction, news, science, travel, an essay), by a writer who saw
 nothing of the project: 11,439 and 11,428 spoken words. Each was spoken as the package speaks it, by 2.0.12's module and
 by the retrained one (both with the possessive rule), and every word no label covers, every word said unlike its label,
-and every heteronym in its sentence went onto one sheet - each distinct pronunciation once, shuffled, the modules
-unnamed, 485 lines - for a reader who saw only the sheet and marked each right, arguable, or wrong:
+and every heteronym in its sentence went onto one sheet - shuffled, the modules unnamed, 485 lines (378 pronunciations: an
+unlabeled word had a line for each sentence, and the reader judged every repeat alike) - for a reader who saw only the
+sheet and marked each right, arguable, or wrong:
 
 | Wrong tokens (per 1,000 words) | picovox 2.0.12 | Retrained |
 | --- | --- | --- |
-| The first text | 23 (2.0) | 14 (1.2) |
-| The second text | 11 (1.0) | 22 (1.9) |
-| Both - of 22,867 | 34 (1.5) | 36 (1.6) |
+| The first text | 25 (2.2) | 14 (1.2) |
+| The second text | 23 (2.0) | 22 (1.9) |
+| Both - of 22,867 | 48 (2.1) | 36 (1.6) |
+| Words no label covers | 25 | 28 |
+| Words said unlike their label | 18 | 5 |
 | Their heteronym tokens (about 120) | 5 | 3 |
-| Arguable tokens (a name's stress, a foreign name) | 31 | 39 |
+| Arguable tokens (a name's stress, a foreign name) | 55 | 39 |
 
-The same - and a name decides each text. The first is 2.0.12's by seven tokens of an invented drug's name ("velorasib",
-a syllable dropped), the second the retrained module's by eight of a character's ("Marisol", its stress on the second
-syllable): a name is said one way through a book, so a wrong one is wrong every time it comes, which is what the
-listener heard and what a label fixes and a training doesn't. Beside the names, each module misses a handful of ordinary
-new words the other has ("clipboards", "snowfield"; "eardrum", "logins"), and three or five heteronyms - "read" in the
-present, "Compound 1,186", "the on-call lead". (The first text isn't quite unseen: its "in row twelve" is why the "row"
-sentences were written - by its frame, not its words - and judging it found the labels' artifacts. The second was
-written after the last label.) One word in 650 is a mispronunciation every four minutes of listening, and three quarters
-of them are words no label covers: the next gain is a text that carries its own pronunciations, and a list of a text's
-words the network is unsure of before it is heard.
+(As first published, 2.0.12 had 34 wrong and the two were called the same. That sheet took every form the dictionary lists
+for right, the ones this round's labels had just dropped too, so 20 pronunciations of 2.0.12's - 77 tokens: "heifer",
+"hertz", "Tuesday" - were never judged. A second reader judged them blind on 2026-12-30: 14 tokens wrong, ten of them
+"heifer", and 24 arguable.)
+
+The labels bought what they cover, and nothing beyond it: the words said unlike their label fell from 18 to 5, and the
+words no label covers didn't move. There a name decides each text. The first has seven tokens of an invented drug's name
+in 2.0.12 ("velorasib", a syllable dropped), the second eight of a character's in the retrained module ("Marisol", its
+stress on the second syllable): a name is said one way through a book, so a wrong one is wrong every time it comes,
+which is what the listener heard and what a label fixes and a training doesn't. Beside the names, each module misses a
+handful of ordinary new words the other has ("clipboards", "snowfield"; "eardrum", "logins"), and three or five
+heteronyms - "read" in the present, "Compound 1,186", "the on-call lead". (The first text isn't quite unseen: its "in
+row twelve" is why the "row" sentences were written - by its frame, not its words - and judging it found the labels'
+artifacts. The second was written after the last label.) One word in 650 is a mispronunciation every four minutes of
+listening, and three quarters of them are words no label covers: the next gain is a text that carries its own
+pronunciations, and a list of a text's words the network is unsure of before it is heard.
+
+The measure is `picovox_train.unseen` - the two texts and the readers' verdicts (`train/data/unseen.json`), which are
+kept, so the next module is judged only on what no module said before it.
 
 
 **The module.** One training (`make -j train-g2p`), the networks the size they were:

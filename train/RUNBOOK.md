@@ -335,12 +335,20 @@ through steps 1 to 5; the batch through steps 6 to 9 once. Don't skip a step bec
    of six seeds; the gate's line) - then the exam and Section 5's table before and after, the sentences that changed
    either way, and what isn't fixed and why. A report fixed in one seed's training but not in five of six is reported as
    not fixed. The reports say nothing of a text nobody labeled, so a batch that changes the G2P's labels is also
-   measured on one (the paper's Section 9.17): a text written to order by a writer who sees nothing of the project,
-   spoken as the package speaks it by the installed module and the trained one, every word no label covers, every
-   word said unlike its label, and every heteronym in its sentence on one sheet - each distinct pronunciation once,
-   shuffled, the modules unnamed - judged by a reader who sees only the sheet; report the wrong tokens per 1,000
-   words, each module's, and which words decide the difference (a name repeated through a text can be all of it).
-   Its words are never labeled afterwards - a text that taught the labels is no longer unseen.
+   measured on two (`picovox_train.unseen`; the paper's Section 9.17) - written to order by a writer who saw nothing of
+   the project, spoken as the package speaks them, by the installed module (its file, `git show
+   vX.Y.Z:lib/models/g2pModel.js > FILE`, once the trained one is installed) and the trained one:
+
+   - `python -m picovox_train.unseen sheet OUT INSTALLED TRAINED` - the sheet of what has no verdict yet: every word no
+     label covers, every word said unlike its label, and every heteronym in its sentence, each pronunciation once,
+     shuffled, the modules unnamed.
+   - A reader who sees only `OUT.txt` judges every line "ok", "borderline", or "wrong", with a note.
+   - `python -m picovox_train.unseen judged OUT.json VERDICTS.json` keeps the verdicts (`train/data/unseen.json`), and
+     `python -m picovox_train.unseen report INSTALLED TRAINED` counts the wrong words per 1,000. Both modules have no
+     word unjudged, or they aren't compared: a changed label leaves the old module's word without a verdict.
+
+   Report each module's figure, and which words decide the difference (a name repeated through a text can be all of it).
+   The texts' words are never labeled - a text that taught the labels is no longer unseen.
 9. **Release, when the user asks** (Rule 1): the work's commit; the changelog and the version in a second commit;
    `main` pushed and the site built and pushed (`make gh-pages`) before saying it is ready to publish; publishing and
    closing the issue are the user's.
