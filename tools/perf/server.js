@@ -17,11 +17,11 @@
 import {appendFileSync, mkdirSync} from 'node:fs';
 import {contentTypes, sendFile} from '../serve.js';
 import {dirname, join, resolve} from 'node:path';
-import {Buffer} from 'node:buffer';
 import {createServer} from 'node:http';
 import {fileURLToPath} from 'node:url';
 import {networkInterfaces} from 'node:os';
 import process from 'node:process';
+import {text as readText} from 'node:stream/consumers';
 
 
 // The repository, and the server's settings - the directory served, the results' directory, the long poll's wait (ms), and
@@ -30,9 +30,8 @@ const repository = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const settings = {'root': repository, 'results': join(repository, 'build/perf'), 'waitMs': 20000, 'host': '0.0.0.0', 'port': 8090};
 
 
-// The queue - commands by id, each client's pending command ids, the clients' last polls, the results by command id, and
-// the waiters (long polls) for a client's command or a command's result
-const commands = new Map();
+// The queue - each client's pending commands, the clients' last polls, the results by command id, and the waiters (long
+// polls) for a client's command or a command's result
 const pending = new Map();
 const clients = new Map();
 const results = new Map();
@@ -42,19 +41,8 @@ let nextId = 1;
 
 
 // Read a request's JSON body
-function readJson(request) {
-    return new Promise((resolveBody, reject) => {
-        const chunks = [];
-        request.on('data', (chunk) => chunks.push(chunk));
-        request.on('end', () => {
-            try {
-                resolveBody(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'));
-            } catch (error) {
-                reject(error);
-            }
-        });
-        request.on('error', reject);
-    });
+async function readJson(request) {
+    return JSON.parse(await readText(request) || '{}');
 }
 
 
@@ -68,33 +56,20 @@ function sendJson(response, value, status = 200) {
 // Queue a command for one client or every known client - its id
 function queueCommand(command) {
     const id = nextId++;
-    const entry = {...command, id};
-    commands.set(id, entry);
     const targets = command.client ? [command.client] : [...clients.keys()];
     for (const client of targets) {
         if (!pending.has(client)) {
             pending.set(client, []);
         }
-        pending.get(client).push(id);
-        const waiter = commandWaiters.get(client);
-        if (waiter) {
-            commandWaiters.delete(client);
-            waiter();
-        }
+        pending.get(client).push({...command, id});
+        commandWaiters.get(client)?.();
     }
     return id;
 }
 
 
-// A client's next command, or null
-function takeCommand(client) {
-    const id = pending.get(client).shift();
-    return id === undefined ? null : commands.get(id);
-}
-
-
-// Wait (up to the settings' waitMs) for a value - check() is tried now and whenever wake is called, null meaning not yet.
-// The latest wait for a key is the one that's woken (a page that's reloaded polls again) - an earlier one times out.
+// Wait (up to the settings' waitMs) for a value - check() is tried now and when the key's waiter is called, null meaning not
+// yet. The latest wait for a key is the one that's woken (a page that's reloaded polls again) - an earlier one times out.
 function waitFor(waiters, key, check) {
     return new Promise((resolveValue) => {
         const now = check();
@@ -104,6 +79,7 @@ function waitFor(waiters, key, check) {
         }
         const wake = () => {
             clearTimeout(timer);
+            waiters.delete(key);
             resolveValue(check());
         };
         const timer = setTimeout(() => {
@@ -129,11 +105,7 @@ function recordResult(result) {
     appendLine('results.jsonl', {...result, 'received': new Date().toISOString()});
     if (result.command !== undefined) {
         results.set(result.command, result);
-        const waiter = resultWaiters.get(result.command);
-        if (waiter) {
-            resultWaiters.delete(result.command);
-            waiter();
-        }
+        resultWaiters.get(result.command)?.();
     }
 }
 
@@ -145,22 +117,14 @@ async function handle(request, response) {
     if (url.pathname === '/' && settings.root === repository) {
         response.writeHead(302, {'Location': '/tools/perf/index.html'});
         response.end();
-    } else if (url.pathname === '/' || url.pathname.endsWith('/')) {
+    } else if (url.pathname.endsWith('/')) {
         sendFile(response, settings.root, `${url.pathname}index.html`);
     } else if (url.pathname === '/log' && request.method === 'POST') {
-        const body = await new Promise((resolveBody) => {
-            const chunks = [];
-            request.on('data', (chunk) => chunks.push(chunk));
-            request.on('end', () => resolveBody(Buffer.concat(chunks).toString('utf8')));
-        });
-        appendLine('devlog.jsonl', {'received': new Date().toISOString(), body});
+        appendLine('devlog.jsonl', {'received': new Date().toISOString(), 'body': await readText(request)});
         sendJson(response, {'ok': true});
     } else if (url.pathname === '/api/next' && client) {
         clients.set(client, {'lastPoll': Date.now(), 'agent': request.headers['user-agent'] ?? ''});
-        if (!pending.has(client)) {
-            pending.set(client, []);
-        }
-        const command = await waitFor(commandWaiters, client, () => takeCommand(client));
+        const command = await waitFor(commandWaiters, client, () => pending.get(client)?.shift() ?? null);
         clients.set(client, {'lastPoll': Date.now(), 'agent': request.headers['user-agent'] ?? ''});
         sendJson(response, command ?? {'type': 'none'});
     } else if (url.pathname === '/api/result' && request.method === 'POST') {

@@ -85,25 +85,21 @@ function parseFile(result, parse, options = null) {
 }
 
 
+// Parse JSON - null if it's missing (undefined) or invalid (partly written)
+function parseJson(text) {
+    try {
+        return JSON.parse(text);
+    } catch {
+        return null;
+    }
+}
+
+
 // Parse a run's structured log - {train: [...], val: [...]}
 function parseJsonLog(text) {
-    const entries = {'train': [], 'val': []};
-    for (const line of text.split('\n')) {
-        if (line.trim() === '') {
-            continue;
-        }
-        try {
-            const record = JSON.parse(line);
-            for (const [kind, value] of Object.entries(record)) {
-                if (value && typeof value === 'object' && typeof value.step === 'number') {
-                    (entries[kind] ||= []).push(value);
-                }
-            }
-        } catch {
-            // A partly written last line
-        }
-    }
-    return entries;
+    const records = trainModel.jsonLines(text);
+    const entries = (kind) => records.filter((record) => kind in record).map((record) => record[kind]);
+    return {'train': entries('train'), 'val': entries('val')};
 }
 
 
@@ -120,10 +116,9 @@ function parseTextLog(text) {
         info.parameters = Number(parameters[1]);
     }
     // An error counts only in the latest launch (after the last header) - a resumed run's log keeps earlier failures
-    const launches = text.split(/^.*steps from \d+.*$/m);
-    const latest = launches[launches.length - 1];
+    const latest = text.split(/^.*steps from \d+.*$/m).at(-1);
     if (/Traceback|Error:/.test(latest)) {
-        info.error = latest.split('\n').filter((line) => /Error/.test(line)).pop();
+        info.error = latest.split('\n').findLast((line) => /Error/.test(line));
     }
     return info;
 }
@@ -175,12 +170,6 @@ function runStatus(run) {
         return 'live';
     }
     return quiet < stoppedMs ? 'stalled' : 'stopped';
-}
-
-
-// make train's training runs (TRAIN_DIR/runs/), in the stages' order
-function runList() {
-    return trainData.manifest.stages.filter((stage) => stage.run).map((stage) => trainRuns.get(stage.run));
 }
 
 
@@ -291,9 +280,7 @@ function helpTip(key, text) {
     show(openHelp.has(key));
     button.addEventListener('click', (event) => {
         event.stopPropagation();
-        if (openHelp.has(key)) {
-            openHelp.delete(key);
-        } else {
+        if (!openHelp.delete(key)) {
             openHelp.add(key);
         }
         show(openHelp.has(key));
@@ -325,7 +312,8 @@ function drawChart(canvas, series, {logScale = false} = {}) {
     const styles = getComputedStyle(document.documentElement);
     const muted = styles.getPropertyValue('--muted');
     const rule = styles.getPropertyValue('--rule');
-    const all = series.flatMap((item) => item.points).filter(([, yValue]) => Number.isFinite(yValue) && (!logScale || yValue > 0));
+    const isDrawn = ([, yValue]) => Number.isFinite(yValue) && (!logScale || yValue > 0);
+    const all = series.flatMap((item) => item.points).filter(isDrawn);
     if (all.length < 2) {
         context.fillStyle = muted;
         context.font = '12px system-ui, sans-serif';
@@ -366,16 +354,12 @@ function drawChart(canvas, series, {logScale = false} = {}) {
 
     // Series
     for (const item of series) {
-        const points = item.points.filter(([, yValue]) => Number.isFinite(yValue) && (!logScale || yValue > 0));
+        const points = item.points.filter(isDrawn);
         context.strokeStyle = item.color;
         context.lineWidth = 1.6;
         context.beginPath();
         points.forEach(([xValue, yValue], index) => {
-            if (index === 0) {
-                context.moveTo(plotX(xValue), plotY(yValue));
-            } else {
-                context.lineTo(plotX(xValue), plotY(yValue));
-            }
+            context[index === 0 ? 'moveTo' : 'lineTo'](plotX(xValue), plotY(yValue));
         });
         context.stroke();
         if (points.length !== 0) {
@@ -389,21 +373,23 @@ function drawChart(canvas, series, {logScale = false} = {}) {
 }
 
 
-// Draw a run's charts into an element (its title into titleElement) - only when its data changed, unless forced
-const chartKeys = new Map();
-function drawRunCharts(element, titleElement, run, force = false) {
+// Draw a run's charts (null - none) - only when its data changed, unless forced
+const chartsElement = document.getElementById('trainCharts');
+const chartsTitle = document.getElementById('trainChartsTitle');
+let chartsKey = null;
+function drawRunCharts(run, force) {
     const dataKey = run ? [run.name, run.modified, run.entries.train.length, run.entries.val.length,
-        element.clientWidth].join(' ') : '';
-    if (!force && dataKey === chartKeys.get(element)) {
+        chartsElement.clientWidth].join(' ') : '';
+    if (!force && dataKey === chartsKey) {
         return;
     }
-    chartKeys.set(element, dataKey);
+    chartsKey = dataKey;
     if (!run) {
-        titleElement.textContent = 'Curves';
-        element.replaceChildren(make('p', 'empty', 'Select a run.'));
+        chartsTitle.textContent = 'Curves';
+        chartsElement.replaceChildren(make('p', 'empty', 'Select a run.'));
         return;
     }
-    titleElement.textContent = `Curves - ${run.name}`;
+    chartsTitle.textContent = `Curves - ${run.name}`;
     const styles = getComputedStyle(document.documentElement);
     const colors = ['--accent', '--series-2', '--series-3', '--series-4'].map((name) => styles.getPropertyValue(name));
     const {train, val} = run.entries;
@@ -431,7 +417,7 @@ function drawRunCharts(element, titleElement, run, force = false) {
     const known = new Set(['step', 'lr', 'secondsPerStep', 'total', 'spectral', 'durPhone', 'durPaused', 'f0Cents']);
     const extraKeys = [...new Set([...train, ...val].flatMap((entry) => Object.keys(entry)))].filter((key) => !known.has(key));
     for (const key of extraKeys) {
-        charts.push({'title': key, 'help': key, 'logScale': false, 'series': [
+        charts.push({'title': key, 'help': key, 'series': [
             ['train (smoothed)', 'train', key, true, colors[0]], ['val', 'val', key, false, colors[1]]
         ]});
     }
@@ -444,7 +430,7 @@ function drawRunCharts(element, titleElement, run, force = false) {
             return {label, 'points': smoothed ? smoothSeries(points, 0.8) : points, color};
         });
     }
-    element.replaceChildren(...charts.map((chart) => {
+    chartsElement.replaceChildren(...charts.map((chart) => {
         const wrap = make('div', 'chart');
         const canvas = make('canvas');
         const legend = make('div', 'legend');
@@ -491,33 +477,24 @@ const activeKey = 'training-dashboard-active-logs-v1';
 const expandedKey = 'training-dashboard-expanded-logs-v1';
 const olderToggle = document.getElementById('olderLogs');
 const activeToggle = document.getElementById('activeLogs');
-olderToggle.checked = storageGet(olderKey) === 'true';
-activeToggle.checked = storageGet(activeKey) === 'true';
 const expandedLogs = new Set(parseStoredList(storageGet(expandedKey)));
-olderToggle.addEventListener('change', () => {
-    storageSet(olderKey, String(olderToggle.checked));
-    renderLogs(lastLogs);
-});
-activeToggle.addEventListener('change', () => {
-    storageSet(activeKey, String(activeToggle.checked));
-    renderLogs(lastLogs);
+[[olderToggle, olderKey], [activeToggle, activeKey]].forEach(([toggle, key]) => {
+    toggle.checked = storageGet(key) === 'true';
+    toggle.addEventListener('change', () => {
+        storageSet(key, String(toggle.checked));
+        renderLogs(lastLogs);
+    });
 });
 
 // A stored JSON list - [] if missing or invalid
 export function parseStoredList(text) {
-    try {
-        const value = JSON.parse(text ?? '[]');
-        return Array.isArray(value) ? value : [];
-    } catch {
-        return [];
-    }
+    const value = parseJson(text);
+    return Array.isArray(value) ? value : [];
 }
 
 // Expand or collapse a log
 function toggleLog(path) {
-    if (expandedLogs.has(path)) {
-        expandedLogs.delete(path);
-    } else {
+    if (!expandedLogs.delete(path)) {
         expandedLogs.add(path);
     }
     storageSet(expandedKey, JSON.stringify([...expandedLogs]));
@@ -554,10 +531,7 @@ function renderLogs(allLogs) {
     logHeads = [];
     logPres = new Map();
     if (logs.length === 0) {
-        let empty = 'No logs yet.';
-        if (allLogs.length !== 0) {
-            empty = 'No active logs - none updated in the last 3 minutes.';
-        }
+        const empty = allLogs.length === 0 ? 'No logs yet.' : 'No active logs - none updated in the last 3 minutes.';
         logsElement.replaceChildren(make('p', 'empty', empty));
         return;
     }
@@ -603,7 +577,7 @@ const trainSamplesHelp = 'make train renders listening samples of the trained vo
 document.getElementById('trainSamplesTitle').append(' ', helpTip('trainSamples', trainSamplesHelp));
 let trainSamplesKey = null;
 const trainSampleTiles = new Map();
-let newestTrainSamples = null;
+let newestSamplesKey = null;
 async function renderTrainSamples() {
     const section = document.getElementById('trainSamplesSection');
     if (!trainData) {
@@ -649,18 +623,15 @@ async function renderTrainSamples() {
     const modelBlock = (model) => {
         const element = make('div', 'checkpoint');
         const head = make('div', 'checkpoint-head');
-        const title = make('h3', '', listenTitles[model.key] ?? model.key);
-        head.append(title);
+        head.append(make('h3', '', listenTitles[model.key] ?? model.key));
         element.append(head);
         if (model.samples.length === 0) {
-            const stageName = model.stage;
             const status = {
                 'waiting': `waiting - rendered when the ${model.key === 'reference' ? 'voices\' data' : 'voice-eval'} stage finishes`,
                 'queued': 'rendering...', 'running': 'rendering...', 'stopped': 'stopped - make train isn\'t running',
-                'failed': `failed - see logs/${stageName}.log`, 'skipped': 'not in this run\'s make target'
+                'failed': `failed - see logs/${model.stage}.log`, 'skipped': 'not in this run\'s make target'
             }[model.status] ?? model.status;
             head.append(make('span', 'facts', `${listenNotes[model.key] ?? ''} · ${status}`));
-            element.classList.add('waiting');
             return element;
         }
         const [first] = model.samples;
@@ -671,7 +642,7 @@ async function renderTrainSamples() {
             const line = make('div', 'sample-text');
             line.append(make('strong', '', text?.label ?? textKey), make('span', 'muted', text?.text ?? ''));
             // (three across - the recipe's three female speakers, then its three male)
-            const voices = make('div', 'voices speakers');
+            const voices = make('div', 'voices');
             for (const sample of model.samples.filter((item) => item.text === textKey)) {
                 const tile = make('div', 'voice');
                 const voiceHead = make('div', 'voice-head');
@@ -706,10 +677,9 @@ async function renderTrainSamples() {
     section.hidden = false;
 
     // The newest model rendered (the Listen tab's dot and fact)
-    const newest = trained.find((model) => model.samples.length !== 0) ?? null;
-    newestTrainSamples = newest === null ? null :
-        {'key': `${samplesUrl.href} ${newest.key}`, 'title': listenTitles[newest.key] ?? newest.key};
-    setTabFact('tabFactListen', newestTrainSamples?.title.toLowerCase() ?? '');
+    const newest = trained.find((model) => model.samples.length !== 0);
+    newestSamplesKey = newest === undefined ? null : `${samplesUrl.href} ${newest.key}`;
+    setTabFact('tabFactListen', newest === undefined ? '' : (listenTitles[newest.key] ?? newest.key).toLowerCase());
     updateListenDot();
 }
 
@@ -733,8 +703,7 @@ function recipeStop(recipe, path) {
 
 // The last line of a text matching a pattern - or null
 function lastMatch(text, pattern) {
-    const lines = (text || '').split('\n').filter((line) => pattern.test(line));
-    return lines.length === 0 ? null : lines[lines.length - 1].trim();
+    return (text || '').split('\n').findLast((line) => pattern.test(line))?.trim() ?? null;
 }
 
 
@@ -763,12 +732,7 @@ async function loadTrain() {
     }
     // (the expected minutes are this run's - runManifest, below, once the stages' logs are read)
     let manifest = trainManifest;
-    let recipe;
-    try {
-        recipe = JSON.parse((await fetchText(new URL('train/data/train.json', rootUrl)))?.text);
-    } catch {
-        recipe = null;
-    }
+    const recipe = parseJson((await fetchText(new URL('train/data/train.json', rootUrl)))?.text);
 
     // The bookkeeping - the stage events and the utilization samples
     const [eventsResult, utilResult] = await Promise.all([
@@ -888,21 +852,14 @@ async function loadTrain() {
     const [baselineResult, voiceResult, summaryResult] = await Promise.all(['eval/baseline/result.json', 'eval/voice/result.json',
         'eval/summary.json'].
         map((path) => fetchText(new URL(path, dirUrl))));
-    const parse = (result) => {
-        try {
-            return result === null ? null : JSON.parse(result.text);
-        } catch {
-            return null;
-        }
-    };
     const logText = (stage) => stageLogs.get(stage)?.text;
     const gates = {
         'heteronyms': lastMatch(logText('heteronyms'), /^check: (?:the \d+ relabeled|the relabeled)/),
         'g2pCheck': lastMatch(logText('g2p'), /^check: .*g2pModel/),
         'g2pFolds': lastMatch(logText('context-network'), /^\d+ folds: /),
-        'baseline': parse(baselineResult),
-        'voice': parse(voiceResult),
-        'summary': parse(summaryResult)
+        'baseline': parseJson(baselineResult?.text),
+        'voice': parseJson(voiceResult?.text),
+        'summary': parseJson(summaryResult?.text)
     };
 
     // make train's logs (for the Logs tab) - the stages' and the utilization samples', as fetched above
@@ -1029,12 +986,7 @@ const trainGroupsKey = 'training-dashboard-train-groups-v1';
 let trainBuilt = null;
 let trainElements = null;
 function buildTrain(manifest) {
-    let groupsOpen = {};
-    try {
-        groupsOpen = JSON.parse(storageGet(trainGroupsKey)) || {};
-    } catch {
-        groupsOpen = {};
-    }
+    const groupsOpen = parseJson(storageGet(trainGroupsKey)) ?? {};
     const groupNames = [...new Set(manifest.stages.map((stage) => stage.group))];
     const rows = new Map();
     const groups = groupNames.map((name) => {
@@ -1247,16 +1199,15 @@ function renderTrain(force = false) {
     }
 
     // The training runs' cards (all listed from the start), the selected one's curves
-    const trainRunList = runList();
+    const trainRunList = manifest.stages.filter((stage) => stage.run).map((stage) => trainRuns.get(stage.run));
     if (!trainRunList.some((run) => run.name === trainSelectedRun)) {
-        const [live] = trainRunList.filter((run) => runStatus(run) === 'live');
-        trainSelectedRun = (live ?? trainRunList.filter((run) => !run.waiting).pop() ?? trainRunList[0])?.name ?? null;
+        const live = trainRunList.find((run) => runStatus(run) === 'live');
+        trainSelectedRun = (live ?? trainRunList.findLast((run) => !run.waiting) ?? trainRunList[0])?.name ?? null;
     }
     document.getElementById('trainRuns').replaceChildren(...trainRunList.map((run) => runCard(run, selectTrainRun, trainSelectedRun)));
     if (currentTab === 'train') {
         const run = trainRunList.find((item) => item.name === trainSelectedRun);
-        drawRunCharts(document.getElementById('trainCharts'), document.getElementById('trainChartsTitle'),
-            run && !run.waiting ? run : null, force);
+        drawRunCharts(run && !run.waiting ? run : null, force);
         renderUtilization(data, force);
     }
 }
@@ -1356,17 +1307,13 @@ function drawUtilization(canvas, data) {
             context.fillRect(plotX(previous.time), pad.top, plotX(sample.time) - plotX(previous.time), linesHeight);
         }
     });
-    for (const [key, name] of [['cpu', '--series-3'], ['gpu', '--accent']]) {
-        context.strokeStyle = color(name);
+    for (const key of ['cpu', 'gpu']) {
+        context.strokeStyle = classColor[key];
         context.lineWidth = 1.6;
         context.beginPath();
         samples.forEach((sample, index) => {
             const gap = index === 0 || sample.time - samples[index - 1].time > 180000;
-            if (gap) {
-                context.moveTo(plotX(sample.time), plotY(sample[key]));
-            } else {
-                context.lineTo(plotX(sample.time), plotY(sample[key]));
-            }
+            context[gap ? 'moveTo' : 'lineTo'](plotX(sample.time), plotY(sample[key]));
         });
         context.stroke();
     }
@@ -1491,12 +1438,9 @@ window.addEventListener('hashchange', () => selectTab(window.location.hash.slice
 
 
 // Marking the newest make train samples heard (the Listen tab's dot)
-function listenKey() {
-    return newestTrainSamples?.key ?? null;
-}
 function markHeard() {
-    if (listenKey() !== null) {
-        storageSet(heardKey, listenKey());
+    if (newestSamplesKey !== null) {
+        storageSet(heardKey, newestSamplesKey);
     }
     document.getElementById('tabDotListen').hidden = true;
 }
@@ -1504,7 +1448,7 @@ function updateListenDot() {
     if (currentTab === 'listen') {
         markHeard();
     } else {
-        document.getElementById('tabDotListen').hidden = listenKey() === null || storageGet(heardKey) === listenKey();
+        document.getElementById('tabDotListen').hidden = newestSamplesKey === null || storageGet(heardKey) === newestSamplesKey;
     }
 }
 

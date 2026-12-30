@@ -18,14 +18,11 @@
 /* simple-esm-lint-disable no-unresolved-import -- the lab runs staged (make voicelab): the package's lib/ is beside it as
    picovox/lib/, and make train's voice as trained/ */
 import {
-    createSentenceRenderer, defaultSampleRate, paragraphPause, sentenceFrames, sentencePause, voiceTable
+    createSentenceRenderer, defaultSampleRate, modelLoader, paragraphPause, sentenceFrames, sentencePause, voiceTable
 } from './picovox/lib/synthesis.js';
 import {speechText, splitSentences} from './picovox/lib/sentences.js';
 import {NAMES} from './picovox/lib/params.js';
 import {concatBlocks} from './picovox/lib/render.js';
-import {loadG2p} from './picovox/lib/g2p.js';
-import {loadPackagedModel} from './picovox/lib/package.js';
-import {setPronouncer} from './picovox/lib/lexicon.js';
 
 
 // The settings - frame edits (scale, add, floor - a minimum, or smooth - a centered moving average, ms - named parameters), the
@@ -77,27 +74,11 @@ function setStatus(text, kind = '') {
 
 // The models - the package's (shipped), and make train's voice with the package's G2P (trained - so a comparison is the
 // voice's alone), each loaded once when first used
+const importG2p = () => import('./picovox/lib/models/g2pModel.js');
 const MODELS = {
-    'shipped': {
-        'label': 'Shipped models', 'g2p': () => import('./picovox/lib/models/g2pModel.js'),
-        'voice': () => import('./picovox/lib/models/voiceModel.js')
-    },
-    'trained': {
-        'label': 'Trained voice (make train)', 'g2p': () => import('./picovox/lib/models/g2pModel.js'),
-        'voice': () => import('./trained/voiceModel.js')
-    }
+    'shipped': {'label': 'Shipped models', 'load': modelLoader(importG2p, () => import('./picovox/lib/models/voiceModel.js'))},
+    'trained': {'label': 'Trained voice (make train)', 'load': modelLoader(importG2p, () => import('./trained/voiceModel.js'))}
 };
-const loadedModels = new Map();
-function loadModel(name = 'shipped') {
-    if (!loadedModels.has(name)) {
-        const {g2p, voice} = MODELS[name];
-        const loading = Promise.all([g2p().then((module) => loadG2p(module.g2pModel)), voice().then((module) => loadPackagedModel(module))])
-            .then(([pronounce, model]) => ({pronounce, model}));
-        loading.catch(() => loadedModels.delete(name));
-        loadedModels.set(name, loading);
-    }
-    return loadedModels.get(name);
-}
 let modelReady = false;
 
 
@@ -138,7 +119,7 @@ export function editFrames(frames, settings) {
 
 
 // Render text in a voice with a model and settings - {samples (Float32Array), sampleRate}, cached (the playback settings
-// aside). The G2P is the lexicon's pronouncer, so it's the model's for the rendering (synchronous, after the load).
+// aside)
 const renders = new Map();
 async function render(voice, modelName, text, settings, seed = 1000) {
     const sampleRate = settings.sampleRate ?? defaultSampleRate;
@@ -147,11 +128,10 @@ async function render(voice, modelName, text, settings, seed = 1000) {
     ));
     const key = JSON.stringify([voice, modelName, text, rendered, seed]);
     if (!renders.has(key)) {
-        const {pronounce, model} = await loadModel(modelName);
+        const model = await MODELS[modelName].load();
         await new Promise((resolve) => {
             setTimeout(resolve, 0);
         });
-        setPronouncer(pronounce);
         const blocks = [];
         for (const sentence of splitSentences(text)) {
             const {chunks, eq} = sentenceFrames(model, speechText(sentence.text), {voice});
@@ -622,7 +602,7 @@ export async function start() {
     }, () => null);
     storeConnected = null;
     answers.clear();
-    loadModel().then(() => {
+    MODELS.shipped.load().then(() => {
         modelReady = true;
         showReady();
     }, (error) => setStatus(`PicoVox failed to load: ${error.message}`, 'warn'));

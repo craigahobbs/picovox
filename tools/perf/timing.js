@@ -213,12 +213,6 @@ export async function runTiming({lib = '/lib', texts = defaultTexts, voices = ['
                 if (stream) {
                     run.stream = summarize(timeStream(modules, voiceModel, text, speaker, sampleRate));
                 }
-                if (modules.render.renderProfile) {
-                    run.profile = modules.render.renderProfile(true);
-                }
-                if (modules.model.modelProfile) {
-                    run.modelProfile = modules.model.modelProfile(true);
-                }
                 result.runs.push(run);
             }
         }

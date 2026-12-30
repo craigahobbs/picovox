@@ -15,16 +15,14 @@
 import {abReport, alignedDistance, chooseTrials, formatReport, frameFeatures, makeQuestions} from './trainabreport.js';
 import {dirname, join, resolve} from 'node:path';
 import {existsSync, mkdirSync, readFileSync, renameSync, writeFileSync} from 'node:fs';
-import {fileURLToPath, pathToFileURL} from 'node:url';
-import {sentenceFrames, voiceTable} from '../lib/synthesis.js';
+import {modelLoader, sentenceFrames, voiceTable} from '../lib/synthesis.js';
 import {speechText, splitSentences} from '../lib/sentences.js';
-import {Buffer} from 'node:buffer';
 import {createServer} from 'node:http';
-import {loadG2p} from '../lib/g2p.js';
-import {loadPackagedModel} from '../lib/package.js';
+import {fileURLToPath} from 'node:url';
+import {loadVoice} from './loadVoice.js';
 import process from 'node:process';
+import {text as readText} from 'node:stream/consumers';
 import {sendFile} from './serve.js';
-import {setPronouncer} from '../lib/lexicon.js';
 import {spawn} from 'node:child_process';
 
 
@@ -67,10 +65,8 @@ function textFrames(model, voice, text) {
 // The candidate trials - each voice speaking each text with the shipped and the trained voice model (the shipped G2P),
 // and the distance of their frames
 async function candidateTrials(labDir, texts) {
-    const g2pModule = await import(pathToFileURL(join(repository, 'lib', 'models', 'g2pModel.js')).href);
-    setPronouncer(await loadG2p(g2pModule.g2pModel));
-    const shipped = await loadPackagedModel(await import(pathToFileURL(join(repository, 'lib', 'models', 'voiceModel.js')).href));
-    const trained = await loadPackagedModel(await import(pathToFileURL(join(labDir, 'trained', 'voiceModel.js')).href));
+    const shipped = await modelLoader(() => import('../lib/models/g2pModel.js'), () => import('../lib/models/voiceModel.js'))();
+    const trained = await loadVoice(join(labDir, 'trained', 'voiceModel.js'));
     return voiceTable.flatMap(({key}) => texts.map((text) => ({
         'voice': key, text,
         'difference': alignedDistance(frameFeatures(textFrames(shipped, key, text)), frameFeatures(textFrames(trained, key, text)))
@@ -145,6 +141,22 @@ export async function main(argv, {stdout = process.stdout, texts = candidateText
         print(formatReport(result, panel).join('\n'));
     }
 
+    // Save a question's answer (its id escaped, in the request's path) - the response's status
+    async function saveAnswer(request, escapedId) {
+        try {
+            const body = await readText(request);
+            const id = decodeURIComponent(escapedId);
+            if (!questions.some((question) => question.id === id)) {
+                return 404;
+            }
+            answers[id] = JSON.parse(body);
+        } catch {
+            return 400;
+        }
+        writeJSON(answersPath, answers);
+        return 200;
+    }
+
     // The server - the voice lab's files, and the A/B's API: the questions, the answers, an answer's post, and the round
     // finished early (no audible difference - its unanswered trials dropped, so a rerun starts the next round)
     const server = createServer((request, response) => {
@@ -165,26 +177,9 @@ export async function main(argv, {stdout = process.stdout, texts = candidateText
             print('make train-check: finished early - no audible difference');
             finish(0);
         } else if (request.method === 'POST' && url.pathname.startsWith('/api/answers/')) {
-            const chunks = [];
-            request.on('data', (chunk) => chunks.push(chunk));
-            request.on('end', () => {
-                let id;
-                let answer;
-                try {
-                    id = decodeURIComponent(url.pathname.slice('/api/answers/'.length));
-                    if (!questions.some((question) => question.id === id)) {
-                        send(404, '{}');
-                        return;
-                    }
-                    answer = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-                } catch {
-                    send(400, '{}');
-                    return;
-                }
-                answers[id] = answer;
-                writeJSON(answersPath, answers);
-                send(200, '{}');
-                if (unanswered().length === 0) {
+            saveAnswer(request, url.pathname.slice('/api/answers/'.length)).then((status) => {
+                send(status, '{}');
+                if (status === 200 && unanswered().length === 0) {
                     finish(0);
                 }
             });

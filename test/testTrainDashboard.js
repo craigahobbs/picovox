@@ -291,7 +291,9 @@ test('train.listenModels', () => {
         {'stage': 'samples-voice-a', 'on': 'cpu', 'minutes': 1, 'needs': ['voice-a'], 'samples': 'voice-a'},
         {'stage': 'samples-reference', 'on': 'cpu', 'minutes': 1, 'needs': [], 'samples': 'reference'}
     ]};
-    const states = new Map([['samples-voice-a', {'status': 'running'}], ['samples-voice-b', {'status': 'waiting'}]]);
+    const states = new Map([
+        ['samples-reference', {'status': 'waiting'}], ['samples-voice-a', {'status': 'running'}], ['samples-voice-b', {'status': 'waiting'}]
+    ]);
     const voiceA = {'stage': 'voice-a', 'file': 'voice-a-female-ishmael.wav', 'mos': 3.9};
     const reference = {'stage': 'reference', 'file': 'reference-female-ishmael.wav', 'mos': 4.0};
     assert.deepEqual(train.listenModels(listenManifest, states, [voiceA, reference]), [

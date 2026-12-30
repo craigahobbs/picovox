@@ -25,7 +25,7 @@ test('labpipe, the network', async () => {
     const {port1, port2} = new MessageChannel();
     const messages = [];
     port2.onmessage = ({data}) => messages.push(data);
-    await self.onmessage({'data': {'role': 'network', lib, 'port': port1, texts}});
+    await self.onmessage({'data': {'role': 'network', lib, 'port': port1, texts, 'voice': 'male'}});
     await until(() => messages.at(-1)?.type === 'finish');
     port1.close();
     assert.deepEqual(messages[0], {'type': 'start'});
@@ -40,9 +40,9 @@ test('labpipe, the network', async () => {
     assert.equal(first.reduce((sum, chunk) => sum + chunk.count, 0), frames.length);
     assert.deepEqual(first.flatMap((chunk) => [...chunk.frames]), frames.flatMap((frame) => [...frame]));
 
-    const [{type, networkMs, loadMs}] = posted.splice(0);
+    const [{type, networkMs}] = posted.splice(0);
     assert.equal(type, 'done');
-    assert.ok(networkMs > 0 && loadMs > 0);
+    assert.ok(networkMs > 0);
 });
 
 

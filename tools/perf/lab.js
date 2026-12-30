@@ -17,17 +17,14 @@ import {defaultTexts, runBench, runTiming} from './timing.js';
 
 // The client's id (kept across reloads)
 export function clientId() {
-    let id;
+    const created = `client-${Math.random().toString(36).slice(2, 8)}`;
     try {
-        id = localStorage.getItem('perfLabClient');
-        if (!id) {
-            id = `client-${Math.random().toString(36).slice(2, 8)}`;
-            localStorage.setItem('perfLabClient', id);
-        }
+        const id = localStorage.getItem('perfLabClient') || created;
+        localStorage.setItem('perfLabClient', id);
+        return id;
     } catch {
-        id = `client-${Math.random().toString(36).slice(2, 8)}`;
+        return created;
     }
-    return id;
 }
 const client = clientId();
 
@@ -52,32 +49,10 @@ function deviceInfo() {
 }
 
 
-// Run a timing in a new worker (a fresh module map and JIT) - its result
-function workerTiming(options) {
+// Send a message (and what it transfers) to a new worker (a fresh module map and JIT) - its answer
+function askWorker(script, message, transfer = []) {
     return new Promise((resolve, reject) => {
-        const worker = new Worker(new URL('labworker.js', import.meta.url), {'type': 'module'});
-        worker.onmessage = (event) => {
-            worker.terminate();
-            if (event.data.type === 'result') {
-                resolve(event.data.result);
-            } else {
-                reject(new Error(event.data.message));
-            }
-        };
-        worker.onerror = (event) => {
-            worker.terminate();
-            reject(new Error(event.message || 'worker error'));
-        };
-        worker.postMessage(options);
-    });
-}
-
-
-// Run a pipeline - a network worker and a render worker joined by a channel - {network, render} (their done messages)
-function pipelineTiming(options) {
-    const channel = new MessageChannel();
-    const run = (role, port) => new Promise((resolve, reject) => {
-        const worker = new Worker(new URL('labpipe.js', import.meta.url), {'type': 'module'});
+        const worker = new Worker(new URL(script, import.meta.url), {'type': 'module'});
         worker.onmessage = (event) => {
             worker.terminate();
             resolve(event.data);
@@ -86,8 +61,25 @@ function pipelineTiming(options) {
             worker.terminate();
             reject(new Error(event.message || 'worker error'));
         };
-        worker.postMessage({...options, role, port}, [port]);
+        worker.postMessage(message, transfer);
     });
+}
+
+
+// Run a timing in a new worker - its result
+async function workerTiming(options) {
+    const answer = await askWorker('labworker.js', options);
+    if (answer.type === 'error') {
+        throw new Error(answer.message);
+    }
+    return answer.result;
+}
+
+
+// Run a pipeline - a network worker and a render worker joined by a channel - {network, render} (their done messages)
+function pipelineTiming(options) {
+    const channel = new MessageChannel();
+    const run = (role, port) => askWorker('labpipe.js', {...options, role, port}, [port]);
     return Promise.all([run('render', channel.port2), run('network', channel.port1)]).then(([render, network]) => ({network, render}));
 }
 
@@ -107,12 +99,9 @@ function timingSummary(result) {
 // Run a command - its result
 async function runCommand(command) {
     if (command.type === 'timing') {
-        const {where = 'worker', ...options} = command;
-        delete options.type;
-        delete options.id;
-        delete options.client;
+        const {where = 'worker'} = command;
         const start = performance.now();
-        const result = where === 'main' ? await runTiming(options) : await workerTiming(options);
+        const result = where === 'main' ? await runTiming(command) : await workerTiming(command);
         result.where = where;
         result.wallMs = Math.round(performance.now() - start);
         log(timingSummary(result));
@@ -123,22 +112,20 @@ async function runCommand(command) {
         const {pipelines = 1, lib = '/lib', texts = defaultTexts, voice = 'male'} = command;
         const results = await Promise.all(Array.from({'length': pipelines}, () => pipelineTiming({lib, texts, voice})));
         const audio = results.reduce((sum, result) => sum + result.render.audio, 0);
-        const wallMs = Math.max(...results.map((result) => result.render.wallMs));
-        const summary = {pipelines, 'audio': Math.round(10 * audio) / 10, 'aggregateSpeed': Math.round(100 * audio * 1000 / wallMs) / 100,
-            'pipelineSpeeds': results.map((result) => Math.round(100 * result.render.audio * 1000 / result.render.wallMs) / 100),
-            'networkSpeeds': results.map((result) => Math.round(100 * result.render.audio * 1000 / result.network.networkMs) / 100),
-            'renderSpeeds': results.map((result) => Math.round(100 * result.render.audio * 1000 / result.render.renderMs) / 100),
-            'firstMs': results.map((result) => Math.round(result.render.firstMs))};
+        const speed = (seconds, ms) => Math.round(100 * seconds * 1000 / ms) / 100;
+        const summary = {pipelines, 'audio': Math.round(10 * audio) / 10,
+            'aggregateSpeed': speed(audio, Math.max(...results.map(({render}) => render.wallMs))),
+            'pipelineSpeeds': results.map(({render}) => speed(render.audio, render.wallMs)),
+            'networkSpeeds': results.map(({network, render}) => speed(render.audio, network.networkMs)),
+            'renderSpeeds': results.map(({render}) => speed(render.audio, render.renderMs)),
+            'firstMs': results.map(({render}) => Math.round(render.firstMs))};
         log(`pipeline ${pipelines}: aggregate ${summary.aggregateSpeed}x, each ${summary.pipelineSpeeds.join(' ')}x`);
         return summary;
     } else if (command.type === 'parallel') {
         // Workers timings at once - the aggregate speed: every worker's audio over the wall time
-        const {workers = 2, ...options} = command;
-        delete options.type;
-        delete options.id;
-        delete options.client;
+        const {workers = 2} = command;
         const start = performance.now();
-        const results = await Promise.all(Array.from({'length': workers}, () => workerTiming({...options, 'stages': false})));
+        const results = await Promise.all(Array.from({'length': workers}, () => workerTiming({...command, 'stages': false})));
         const wallMs = performance.now() - start;
         const audio = results.reduce((total, result) => total + result.runs.reduce((sum, run) => sum + run.stream.audio, 0), 0);
         const work = results.reduce((total, result) => total + result.runs.reduce((sum, run) => sum + run.stream.streamMs, 0), 0);

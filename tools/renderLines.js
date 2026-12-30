@@ -15,11 +15,11 @@ import {
     createSentenceRenderer, defaultSampleRate, modelLoader, paragraphPause, sentenceFrames, sentencePause, textBlocks
 } from '../lib/synthesis.js';
 import {speechText, splitSentences} from '../lib/sentences.js';
-import {Buffer} from 'node:buffer';
 import {NAMES} from '../lib/params.js';
 import {concatBlocks} from '../lib/render.js';
 import {pathToFileURL} from 'node:url';
 import process from 'node:process';
+import {text as readText} from 'node:stream/consumers';
 import {resolve} from 'node:path';
 import {toWav} from '../lib/index.js';
 import {writeFileSync} from 'node:fs';
@@ -94,15 +94,9 @@ export async function main([modulePath], {stdin} = process) {
         () => import(modulePath ? pathToFileURL(resolve(modulePath)).href : '../lib/models/voiceModel.js')
     )();
 
-    // Read standard input (asynchronously - after the awaits above, a synchronous read of a pipe may find it not ready)
-    const chunks = [];
-    for await (const chunk of stdin) {
-        chunks.push(chunk);
-    }
-
-    // Render each item - its audio as the package speaks it
-    const lines = Buffer.concat(chunks).toString('utf8').split('\n').filter((line) => line.trim() !== '');
-    for (const line of lines) {
+    // Render each item - its audio as the package speaks it (standard input read asynchronously - after the await above, a
+    // synchronous read of a pipe may find it not ready)
+    for (const line of (await readText(stdin)).split('\n').filter((item) => item.trim() !== '')) {
         const {text, wav, voice, edits, hiss} = JSON.parse(line);
         const speaker = model.manifest.speakers.find((item) => item.key === voice);
         const modelHiss = speaker.hiss;

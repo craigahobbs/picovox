@@ -149,7 +149,8 @@ test('lab, a timing', async () => {
     const {result} = await run({'id': 3, 'type': 'timing', client, 'passes': 2});
     assert.deepEqual([result.where, result.runs, Number.isInteger(result.wallMs)], ['worker', timing.runs, true]);
     assert.deepEqual(workers.map(({url, options, message, terminated}) => ({url, options, message, terminated})),
-        [{'url': 'labworker.js', 'options': {'type': 'module'}, 'message': {'passes': 2}, 'terminated': true}]);
+        [{'url': 'labworker.js', 'options': {'type': 'module'}, 'message': {'id': 3, 'type': 'timing', client, 'passes': 2},
+            'terminated': true}]);
     assert.equal(logLines()[0], 'timing /lib: male/0: network 20x render 30x; male/1:  stream 12x (speed check 4 ms)');
 
     // On the page's main thread
@@ -209,7 +210,9 @@ test('lab, timings in parallel', async () => {
     const {result} = await run({'id': 10, 'type': 'parallel', 'workers': 3, 'voices': ['amy']});
     assert.deepEqual([result.workers, result.audio, result.perWorkerSpeed, result.results.length], [3, 18, 3, 3]);
     assert.ok(result.aggregateSpeed > 0);
-    assert.deepEqual(workers.map((worker) => worker.message), Array(3).fill({'voices': ['amy'], 'stages': false}));
+    assert.deepEqual(workers.map((worker) => worker.message), Array(3).fill(
+        {'id': 10, 'type': 'parallel', 'workers': 3, 'voices': ['amy'], 'stages': false}
+    ));
     assert.equal(logLines()[0], `parallel 3: aggregate ${result.aggregateSpeed}x, each 3x`);
     assert.equal((await run({'id': 11, 'type': 'parallel'})).result.workers, 2);
 });

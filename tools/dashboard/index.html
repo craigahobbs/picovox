@@ -276,6 +276,7 @@
         grid-template-columns: 18px 1fr auto;
         gap: 2px 6px;
         align-items: baseline;
+        min-height: 3.1rem;
         font-size: 0.85rem;
     }
     .step .icon {
@@ -294,9 +295,6 @@
     }
     .step.waiting {
         color: var(--muted);
-    }
-    .step {
-        min-height: 3.1rem;
     }
     .step .facts {
         white-space: nowrap;
@@ -411,8 +409,13 @@
     }
     .voices {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 8px;
+    }
+    @media (max-width: 720px) {
+        .voices {
+            grid-template-columns: minmax(0, 1fr);
+        }
     }
     .voice {
         display: grid;
@@ -434,14 +437,6 @@
     .sample-text .muted {
         font-size: 0.8rem;
         overflow-wrap: anywhere;
-    }
-    .voices.speakers {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    @media (max-width: 720px) {
-        .voices.speakers {
-            grid-template-columns: minmax(0, 1fr);
-        }
     }
     .voice-take {
         display: flex;
@@ -554,18 +549,18 @@
         <span id="updated" class="updated"></span>
     </header>
     <nav class="tabs" role="tablist" aria-label="Dashboard pages">
-        <button type="button" role="tab" id="tab-train" data-tab="train" aria-controls="panel-train">
+        <button type="button" role="tab" id="tab-train" aria-controls="panel-train">
             Train <span class="tab-fact" id="tabFactTrain"></span>
         </button>
-        <button type="button" role="tab" id="tab-listen" data-tab="listen" aria-controls="panel-listen">
+        <button type="button" role="tab" id="tab-listen" aria-controls="panel-listen">
             Listen <span class="tab-fact" id="tabFactListen"></span><span class="tab-dot" id="tabDotListen" hidden></span>
         </button>
-        <button type="button" role="tab" id="tab-logs" data-tab="logs" aria-controls="panel-logs">
+        <button type="button" role="tab" id="tab-logs" aria-controls="panel-logs">
             Logs <span class="tab-fact" id="tabFactLogs"></span>
         </button>
     </nav>
     <div class="tab-panel" id="panel-train" role="tabpanel" aria-labelledby="tab-train">
-        <section id="trainSection">
+        <section>
             <div class="pipeline-head">
                 <h2 id="trainTitle">make train</h2>
                 <span id="trainFacts" class="facts">loading...</span>

@@ -2,28 +2,26 @@
 // and createSentenceRenderer): the network worker posts each frame chunk to the render worker (a MessagePort) as it's
 // made, so the two run at once. One script, either role (in its first message):
 //
-// - {'role': 'network', lib, port, texts, voice, sampleRate} - speaks the texts sentence by sentence (as textBlocks), the
-//   frames to port; posts {'type': 'done', networkMs, loadMs}
+// - {'role': 'network', lib, port, texts, voice} - speaks the texts sentence by sentence (as textBlocks), the frames to
+//   port; posts {'type': 'done', networkMs}
 // - {'role': 'render', lib, port} - renders what comes on port; posts {'type': 'done', audio, renderMs, firstMs, wallMs}
 //
 // On the port: {'type': 'begin', eq, seed, pause}, {'type': 'chunk', frames (Float64Array rows, flat), count}, {'type':
 // 'end'}, {'type': 'finish'}.
 
 self.onmessage = async (event) => {
-    const {role, lib, port} = event.data;
+    const {role, lib, port, texts, voice} = event.data;
     const synthesis = await import(`${lib}/synthesis.js`);
     if (role === 'network') {
-        const loadStart = performance.now();
         const [lexicon, g2p, packaged, sentences, g2pModule, voiceModule] = await Promise.all(
             ['lexicon', 'g2p', 'package', 'sentences', 'models/g2pModel', 'models/voiceModel'].map((name) => import(`${lib}/${name}.js`))
         );
         lexicon.setPronouncer(await g2p.loadG2p(g2pModule.g2pModel));
         const model = await packaged.loadPackagedModel(voiceModule);
-        const loadMs = performance.now() - loadStart;
-        const speaker = synthesis.voiceSpeaker(model, event.data.voice ?? 'male');
+        const speaker = synthesis.voiceSpeaker(model, voice);
         let networkMs = 0;
         port.postMessage({'type': 'start'});
-        for (const text of event.data.texts) {
+        for (const text of texts) {
             for (const sentence of sentences.splitSentences(text)) {
                 const pause = sentence.paragraphStart ? synthesis.paragraphPause : synthesis.sentencePause;
                 let start = performance.now();
@@ -44,25 +42,24 @@ self.onmessage = async (event) => {
             }
         }
         port.postMessage({'type': 'finish'});
-        self.postMessage({'type': 'done', networkMs, loadMs});
+        self.postMessage({'type': 'done', networkMs});
     } else {
         let renderer = null;
         let audio = 0;
         let renderMs = 0;
         let firstMs = null;
         let wallStart = null;
-        const sampleRate = event.data.sampleRate ?? synthesis.defaultSampleRate;
         port.onmessage = ({data}) => {
             const start = performance.now();
             if (data.type === 'start') {
                 wallStart = start;
             } else if (data.type === 'begin') {
                 renderer = synthesis.createSentenceRenderer({'onBlock': (block) => {
-                    audio += block.length / sampleRate;
+                    audio += block.length / synthesis.defaultSampleRate;
                     if (firstMs === null && block.some((value) => value !== 0)) {
                         firstMs = performance.now() - wallStart;
                     }
-                }, 'eq': data.eq, 'seed': data.seed, 'pause': data.pause, sampleRate});
+                }, 'eq': data.eq, 'seed': data.seed, 'pause': data.pause});
             } else if (data.type === 'chunk') {
                 const width = data.frames.length / data.count;
                 const frames = Array.from({'length': data.count},

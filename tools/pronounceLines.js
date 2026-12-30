@@ -6,10 +6,10 @@
 //
 //     node tools/pronounceLines.js lib/models/g2pModel.js < words.txt > phones.txt
 
-import {Buffer} from 'node:buffer';
 import {loadG2p} from '../lib/g2p.js';
 import {pathToFileURL} from 'node:url';
 import process from 'node:process';
+import {text as readText} from 'node:stream/consumers';
 import {resolve} from 'node:path';
 
 
@@ -17,13 +17,7 @@ import {resolve} from 'node:path';
 export async function main([modulePath], {stdin, stdout} = process) {
     const {g2pModel} = await import(pathToFileURL(resolve(modulePath)).href);
     const pronounce = await loadG2p(g2pModel);
-
-    // Read standard input (asynchronously, after the awaits above)
-    const chunks = [];
-    for await (const chunk of stdin) {
-        chunks.push(chunk);
-    }
-    const words = Buffer.concat(chunks).toString('utf8').split('\n').filter((line) => line !== '');
+    const words = (await readText(stdin)).split('\n').filter((line) => line !== '');
     stdout.write(words.map((word) => `${pronounce(word).join(' ')}\n`).join(''));
 }
 

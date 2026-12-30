@@ -10,6 +10,7 @@
 //     node tools/pauses.js [-v voice] "text" ...
 
 import {modelLoader, textBlocks, voiceSpeaker, voiceTable} from '../lib/synthesis.js';
+import {concatBlocks} from '../lib/render.js';
 import process from 'node:process';
 
 
@@ -21,7 +22,7 @@ const gapHops = 20;
 
 // The silent gaps (ms) inside audio blocks - not the silence it starts with
 export function silentGaps(blocks) {
-    const samples = Float32Array.from(blocks.flatMap((block) => [...block]));
+    const samples = concatBlocks(blocks);
     const levels = [];
     for (let start = 0; start + levelHop <= samples.length; start += levelHop) {
         let sum = 0;

@@ -36,21 +36,13 @@ test('timing.runTiming', async () => {
 
 
 test('timing.runTiming, options', async (context) => {
-    // A stand-in lib with profiles, over the default texts - a frame a word, each a sample of 0.5 times the voice's gain
+    // A stand-in lib, over the default texts - a frame a word, each a sample of 0.5 times the voice's gain
     const directory = temporaryDirectory(context);
-    writeLib(join(directory, 'lib'), {
-        'render': 'export const render = (frames) => Float32Array.from(frames, ([level, gain]) => level * gain);\n' +
-            'export const createRenderer = ({onBlock}) => ({"push": (frames) => onBlock(render(frames)), "end": () => null});\n' +
-            'export const renderProfile = (reset) => ({"render": reset});\n',
-        'model': 'export const streamFrames = (model, text, {speaker}) => ({\n' +
-            '    "chunks": text.split(" ").map(() => [[0.5, speaker + 1]]), "eq": null\n});\n' +
-            'export const modelProfile = (reset) => ({"model": reset});\n'
-    });
+    writeLib(join(directory, 'lib'));
     const lib = pathToFileURL(join(directory, 'lib')).href;
     const result = await runTiming({lib, 'passes': 1, 'stream': false});
     assert.deepEqual(result.runs.map(({stages, ...run}) => [run, stages.audio]), defaultTexts.map((text, index) => [
-        {'pass': 0, 'voice': 'male', 'text': index, 'profile': {'render': true}, 'modelProfile': {'model': true}},
-        Math.round(100 * text.split(' ').length / 200) / 100
+        {'pass': 0, 'voice': 'male', 'text': index}, Math.round(100 * text.split(' ').length / 200) / 100
     ]));
 
     // The checksum - FNV-1a of the samples' bytes: one sample, 0.5 (00 00 00 3f)

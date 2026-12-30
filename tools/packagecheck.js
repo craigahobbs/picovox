@@ -41,11 +41,11 @@ async function main() {
     const moduleUrl = pathToFileURL(modulePath).href;
 
     // Fail any node: or bare import from the package (lib/) and the model module
-    const browserRoots = [new URL('../lib/', import.meta.url).href];
+    const packageRoot = new URL('../lib/', import.meta.url).href;
     registerHooks({
         resolve(specifier, context, nextResolve) {
             const parent = context.parentURL;
-            if ((browserRoots.some((root) => parent.startsWith(root)) || parent === moduleUrl) &&
+            if ((parent.startsWith(packageRoot) || parent === moduleUrl) &&
                 (specifier.startsWith('node:') || !/^[./]/u.test(specifier))) {
                 throw new Error(`${parent} imports ${specifier}`);
             }

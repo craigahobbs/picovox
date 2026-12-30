@@ -47,35 +47,30 @@ export function targetStages(manifest, target) {
 }
 
 
+// A JSON lines file's records - a line that isn't JSON (a blank one, or a partly written last one) is skipped
+export function jsonLines(text) {
+    return text.split('\n').flatMap((line) => {
+        try {
+            return [JSON.parse(line)];
+        } catch {
+            return [];
+        }
+    });
+}
+
+
 // The latest make target recorded in stages.jsonl ({"event": "target", ...} - make train or one of its targets) -
 // {target, time (ms)}, or null
 export function parseRunTarget(text) {
-    let latest = null;
-    for (const line of text.split('\n')) {
-        let record;
-        try {
-            record = JSON.parse(line);
-        } catch {
-            continue;
-        }
-        if (record.event === 'target') {
-            latest = {'target': record.target, 'time': record.time * 1000};
-        }
-    }
-    return latest;
+    const latest = jsonLines(text).findLast((record) => record.event === 'target');
+    return latest === undefined ? null : {'target': latest.target, 'time': latest.time * 1000};
 }
 
 
 // Parse stages.jsonl (tools/trainstage.sh) - Map stage -> {start, end, fail, failure} of its latest start (ms)
 export function parseStageEvents(text) {
     const stages = new Map();
-    for (const line of text.split('\n')) {
-        let record;
-        try {
-            record = JSON.parse(line);
-        } catch {
-            continue;
-        }
+    for (const record of jsonLines(text)) {
         const time = record.time * 1000;
         if (record.event === 'start') {
             stages.set(record.stage, {'start': time, 'end': null, 'fail': null, 'failure': null});
@@ -118,17 +113,14 @@ export function parseUtilLog(text) {
     for (const line of text.split('\n')) {
         const fields = line.trim().split(/\s+/);
         if (fields[0] === 'time') {
-            columns = fields;
+            columns = ['cpu_busy%', 'gpu%', 'mem_used%', 'system_w', 'power_in_w', 'thermal'].map((name) => fields.indexOf(name));
             continue;
         }
-        const header = columns;
-        const indexes = ['cpu_busy%', 'gpu%', 'mem_used%', 'system_w', 'power_in_w', 'thermal'].map((name) => header.indexOf(name));
-        const [cpu, gpu, mem, system, powerIn, thermal] = indexes.map((index) => (index === -1 ? NaN : Number(fields[index])));
+        const [cpu, gpu, mem, system, powerIn, thermal] = columns.map((index) => Number(fields[index]));
         const time = parseLocalTime(fields[0]);
-        if (!Number.isFinite(time) || !Number.isFinite(cpu)) {
-            continue;
+        if (Number.isFinite(time) && Number.isFinite(cpu)) {
+            samples.push({time, cpu, gpu, mem, system, powerIn, thermal});
         }
-        samples.push({time, cpu, gpu, mem, system, powerIn, thermal});
     }
     return samples;
 }
@@ -253,10 +245,9 @@ export function stageStates(manifest, run) {
         const name = stage.stage;
         // (an unfinished attempt from before the run's start is stale - a stage that failed or stopped in an earlier run)
         const recorded = run.events.get(name);
-        const event = recorded && run.started && recorded.start < run.started && (recorded.end === null || recorded.end < recorded.start) ?
-            undefined : recorded;
+        const event = recorded && run.started && recorded.start < run.started && recorded.end === null ? undefined : recorded;
         let state;
-        if (event && event.end !== null && event.end >= event.start) {
+        if (event && event.end !== null) {
             state = {'status': 'done', 'start': event.start, 'end': event.end};
         } else if (event && event.fail !== null) {
             state = {'status': 'failed', 'start': event.start, 'end': event.fail, 'failure': event.failure};
@@ -314,7 +305,7 @@ export function forecast(manifest, states, remaining, now) {
         }
     }
     const path = [];
-    for (let name = last; name !== null && name !== undefined; name = preceding.get(name)) {
+    for (let name = last; name !== null; name = preceding.get(name)) {
         path.unshift(name);
     }
     return {finishes, 'eta': last === null ? now : finishes.get(last), path};
@@ -334,7 +325,7 @@ export function listenModels(manifest, states, index) {
     const stages = manifest.stages.filter((stage) => stage.samples).toSorted((first, second) => rank(first.samples) - rank(second.samples));
     return stages.map(({samples: key, stage}) => {
         const samples = entries.filter((entry) => entry.stage === key);
-        const status = samples.length !== 0 ? 'done' : (states.get(stage)?.status ?? 'waiting');
+        const status = samples.length !== 0 ? 'done' : states.get(stage).status;
         return {key, stage, status, samples};
     }).filter((model) => model.status !== 'skipped');
 }

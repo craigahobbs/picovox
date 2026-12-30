@@ -32,11 +32,7 @@ async function importLib(directory) {
 // A lib's frames of a text - {frames, eq}
 function speak(lib, text, voice) {
     const {chunks, eq} = lib.model.streamFrames(lib.voice, text, {'speaker': lib.synthesis.voiceSpeaker(lib.voice, voice)});
-    const frames = [];
-    for (const chunk of chunks) {
-        frames.push(...chunk);
-    }
-    return {frames, eq};
+    return {'frames': [...chunks].flat(), eq};
 }
 
 

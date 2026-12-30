@@ -73,8 +73,8 @@ PicoShelf (a separate repository). (The first, rule-based formant synthesizer an
 - `tools/` - Node development tools on the package's modules (not part of the package): `speak.js` (text to WAV with an
   exported or packaged model - the listener panel's renderer), `pronounce.js` (texts as the package says them - the
   words spoken, their phones, the heteronyms marked), `pauses.js` (each voice's pauses in a text, as shipped and as the
-  model alone predicts them), `loadVoice.js` (a model's loader, for `speak.js` and
-  `trainsamples.js`), `unpack.js`, `packagecheck.js`, `pronounceLines.js` (for the Python checks), and `renderLines.js`
+  model alone predicts them), `loadVoice.js` (a model's loader, for `speak.js`,
+  `trainsamples.js`, and `trainab.js`), `unpack.js`, `packagecheck.js`, `pronounceLines.js` (for the Python checks), and `renderLines.js`
   (`picovox_train.quality`'s renderer), `serve.js` (the local servers' static files); the training dashboard (`dashboard/`), the performance lab (`perf/` - the playback pipeline timed on a
   phone, and without a JIT under Node and JavaScriptCore - `speed.js`, `--jsc`), the voice lab (`voicelab/` - the package synthesizing in a page with adjustable
   frame edits, for Claude's blind A/B questions in an artifact; `make voicelab` stages it with `lib/` in

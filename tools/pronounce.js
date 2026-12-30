@@ -13,21 +13,21 @@
 
 import {setPronouncer, textToPhrases} from '../lib/lexicon.js';
 import {speechText, splitSentences} from '../lib/sentences.js';
-import {Buffer} from 'node:buffer';
 import {loadG2p} from '../lib/g2p.js';
 import {pathToFileURL} from 'node:url';
 import process from 'node:process';
+import {text as readText} from 'node:stream/consumers';
 import {resolve} from 'node:path';
 
 
 // A text's lines - the text, then each of its sentences' phrases' words (word[phones], a heteronym marked) and its end
-function pronounceLines(text, ambiguous) {
+function pronounceLines(text, pronounce) {
     const lines = [text];
     const phrases = splitSentences(text).flatMap((sentence) => textToPhrases(speechText(sentence.text)));
     for (const phrase of phrases) {
         const words = phrase.words.map((word) => {
             const phones = word.phones.map((phone) => phone.ph + (phone.stress ?? '')).join(' ');
-            return `${word.text}${ambiguous(word.text) ? '*' : ''}[${phones}]`;
+            return `${word.text}${pronounce.ambiguous(word.text) ? '*' : ''}[${phones}]`;
         });
         lines.push(`    ${words.join(' ')} <${phrase.end}>`);
     }
@@ -41,16 +41,8 @@ export async function main(argv, {stdin, stdout} = process) {
     const {g2pModel} = await import(modulePath ? pathToFileURL(resolve(modulePath)).href : '../lib/models/g2pModel.js');
     const pronounce = await loadG2p(g2pModel);
     setPronouncer(pronounce);
-    let texts = args;
-    if (!texts.length) {
-        const chunks = [];
-        for await (const chunk of stdin) {
-            chunks.push(chunk);
-        }
-        texts = Buffer.concat(chunks).toString('utf8').split('\n').filter((line) => line.trim() !== '');
-    }
-    const ambiguous = (word) => pronounce.ambiguous?.(word.toLowerCase()) === true;
-    stdout.write(`${texts.flatMap((text) => pronounceLines(text, ambiguous)).join('\n')}\n`);
+    const texts = args.length ? args : (await readText(stdin)).split('\n').filter((line) => line.trim() !== '');
+    stdout.write(`${texts.flatMap((text) => pronounceLines(text, pronounce)).join('\n')}\n`);
 }
 
 

@@ -167,16 +167,9 @@ export async function main(args, {stdout = process.stdout, sets = regressionSets
     setPronouncer(await loadG2p(g2pModel));
     const items = sets.flatMap((path) => JSON.parse(readFileSync(path, 'utf8')));
     const {kinds, misses} = scoreHeteronyms(items);
-    const kindMinimums = {
-        'default': Number(option('--min-default', minimums.default)),
-        'context': Number(option('--min-context', minimums.context)),
-        'probe': Number(option('--min-probe', minimums.probe)),
-        'missing': Number(option('--min-missing', minimums.missing)),
-        'names': Number(option('--min-names', minimums.names)),
-        'acronym': Number(option('--min-acronym', minimums.acronym)),
-        'shouted': Number(option('--min-shouted', minimums.shouted)),
-        'exam': Number(option('--min-exam', minimums.exam))
-    };
+    const kindMinimums = Object.fromEntries(
+        Object.entries(minimums).map(([kind, minimum]) => [kind, Number(option(`--min-${kind}`, minimum))])
+    );
     const {line, failed} = resultLine(kinds, kindMinimums);
     stdout.write(`${line}\n`);
     if (args.includes('--show')) {
