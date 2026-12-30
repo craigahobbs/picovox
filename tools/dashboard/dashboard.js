@@ -73,6 +73,18 @@ async function fetchText(url) {
 }
 
 
+// A fetched file's text parsed by a function (with its options, an object) - once, until the file changes (fetchText's
+// result is the same until then)
+function parseFile(result, parse, options = null) {
+    const key = options ?? parse;
+    result.parsed ??= new Map();
+    if (!result.parsed.has(key)) {
+        result.parsed.set(key, parse(result.text, options));
+    }
+    return result.parsed.get(key);
+}
+
+
 // Parse a run's structured log - {train: [...], val: [...]}
 function parseJsonLog(text) {
     const entries = {'train': [], 'val': []};
@@ -459,13 +471,9 @@ function logHeading(file, result) {
 }
 
 
-// make train's logs (loadTrain's) - [{file, result, lines}], the most recently updated first
-function loadLogs(logFiles) {
-    const logs = [...logFiles].sort((first, second) => second.result.modified - first.result.modified);
-    for (const log of logs) {
-        log.lines = log.result.text.replace(/\r/g, '\n').split('\n').filter((line) => line.trim() !== '');
-    }
-    return logs;
+// A log's lines - not its blank ones
+function logLines(text) {
+    return text.replace(/\r/g, '\n').split('\n').filter((line) => line.trim() !== '');
 }
 
 
@@ -553,7 +561,7 @@ function renderLogs(allLogs) {
         logsElement.replaceChildren(make('p', 'empty', empty));
         return;
     }
-    logsElement.replaceChildren(...logs.map(({file, result, lines}) => {
+    logsElement.replaceChildren(...logs.map(({file, result}) => {
         const expanded = expandedLogs.has(file.path);
         const wrap = make('div', expanded ? 'log expanded' : 'log');
         const head = make('h3');
@@ -566,7 +574,7 @@ function renderLogs(allLogs) {
         button.addEventListener('click', () => toggleLog(file.path));
         head.append(title, button);
         wrap.append(head);
-        const pre = make('pre', '', lines.slice(expanded ? -expandedLines : -tailLines).join('\n'));
+        const pre = make('pre', '', logLines(result.text).slice(expanded ? -expandedLines : -tailLines).join('\n'));
         logPres.set(file.path, pre);
         wrap.append(pre);
         const scroll = scrolls.get(file.path) ?? null;
@@ -730,6 +738,12 @@ function lastMatch(text, pattern) {
 }
 
 
+// Whether a GPU stage waits for the GPU lock - its log's last gpulock line is "waiting"
+function isQueued(text) {
+    return /^gpulock: waiting/.test(lastMatch(text, /^gpulock: /) || '');
+}
+
+
 // Load make train's state - {dir, manifest, recipe, states, plan, samples, alive, start, end, status, gates, logFiles,
 // now, progress} or null (no stage manifest)
 async function loadTrain() {
@@ -782,15 +796,12 @@ async function loadTrain() {
     const progress = new Map();
     await Promise.all(manifest.stages.filter((stage) => stage.progress && stageLogs.has(stage.stage)).map(async (stage) => {
         const result = stage.progress.phases ? stageLogs.get(stage.stage) : await fetchText(new URL(stage.progress.log, dirUrl));
-        const counted = result === null ? null : trainModel.logProgress(result.text, stage.progress);
+        const counted = result === null ? null : parseFile(result, trainModel.logProgress, stage.progress);
         if (counted !== null) {
             progress.set(stage.stage, counted);
         }
     }));
-    // (a GPU stage waiting for the GPU lock - its last gpulock line is "waiting")
-    const queued = new Set([...stageLogs].filter(([, result]) => (
-        /^gpulock: waiting/.test(lastMatch(result.text, /^gpulock: /) || '')
-    )).map(([name]) => name));
+    const queued = new Set([...stageLogs].filter(([, result]) => parseFile(result, isQueued)).map(([name]) => name));
     // (make runs while its utilization sampler writes - make train starts it, and so does any stage's start)
     const alive = utilResult !== null && Date.now() - utilResult.modified < 90000;
     // (the run's target and start - make train and its targets record them in stages.jsonl; the run starts no earlier
@@ -808,13 +819,13 @@ async function loadTrain() {
     for (const stage of manifest.stages.filter((item) => item.run)) {
         const jsonLog = await fetchText(new URL(`runs/${encodeURIComponent(stage.run)}/log.jsonl`, dirUrl));
         const textLog = stageLogs.get(stage.stage) ?? null;
-        const info = textLog === null ? {} : parseTextLog(textLog.text);
+        const info = textLog === null ? {} : {...parseFile(textLog, parseTextLog)};
         const stop = stage.recipe ? recipeStop(recipe, stage.recipe) : null;
         if (stop !== null) {
             info.targetSteps = Math.min(stop, info.targetSteps ?? Infinity);
         }
         const waiting = jsonLog === null && textLog === null;
-        const entries = jsonLog === null ? {'train': [], 'val': []} : parseJsonLog(jsonLog.text);
+        const entries = jsonLog === null ? {'train': [], 'val': []} : parseFile(jsonLog, parseJsonLog);
         const {train} = entries;
         const last = train[train.length - 1] ?? null;
         const secondsPerStep = median(train.slice(-20).map((entry) => entry.secondsPerStep).filter(Number.isFinite));
@@ -861,7 +872,7 @@ async function loadTrain() {
         status = 'stopped';
     }
     // (the run's samples - from its start)
-    const samples = utilResult === null ? [] : trainModel.parseUtilLog(utilResult.text).
+    const samples = utilResult === null ? [] : parseFile(utilResult, trainModel.parseUtilLog).
         filter((sample) => !Number.isFinite(start) || sample.time >= start);
     // (the run's end - a finished run's last stage's, a stopped or failed run's last activity: its stages' last event or
     // its last utilization sample; a running run has none)
@@ -934,9 +945,10 @@ for (const [id, key] of [['trainTitle', 'summary'], ['utilTitle', 'util'], ['sta
 }
 
 
-// A time of day (HH:MM)
+// A time of day (HH:MM) - one formatter for them all (a Date's toLocaleTimeString makes a new one each call)
+const clockFormat = new Intl.DateTimeFormat([], {'hour': 'numeric', 'minute': '2-digit'});
 function clockTime(time) {
-    return new Date(time).toLocaleTimeString([], {'hour': 'numeric', 'minute': '2-digit'});
+    return clockFormat.format(time);
 }
 
 
@@ -1552,9 +1564,8 @@ async function refresh() {
         }
         firstRefresh = false;
         renderTrain();
-        const logs = loadLogs(trainData?.logFiles ?? []);
-        lastLogs = logs;
-        renderLogs(logs);
+        lastLogs = (trainData?.logFiles ?? []).toSorted((first, second) => second.result.modified - first.result.modified);
+        renderLogs(lastLogs);
         await renderTrainSamples();
         updatedElement.textContent = `Updated ${new Date().toLocaleTimeString()} · every second`;
     } finally {
