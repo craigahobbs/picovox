@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.0.15 (2026-12-30)
+
+- [e5e46a7](https://github.com/craigahobbs/picovox/commit/e5e46a7) - Roman numerals as they are said: a ruler's is an ordinal \("Henry VIII" as Henry the eighth, "Charles I of England", "Pope John XXIII" - not "Henry eight"\), an old book's period after one doesn't end the sentence \("Louis XVIII. was king", "Charles X., in 1829"\), a range of them is one \("XII–XIV" as twelve to fourteen\), and an IV, an XL shirt, a CV, the CLI, CI, DVI, MX, and MCI are letters \("his CV" was "his one hundred five"\); an ordinal takes a possessive \("the 8th's"\); tools/heteronyms.js speaks its sentences as the package does
+
+- [aee6e4f](https://github.com/craigahobbs/picovox/commit/aee6e4f) - picovox_train.unseen - the unseen texts' measure in the repository: the two texts nobody labeled, the blind readers' verdicts of what the modules say in them, the wrong words per 1,000, and the sheet of what has no verdict yet \(tools/pronounceTokens.js says the texts\); 77 of 2.0.12's words were never judged - it has 48 wrong of 22,867, not 34, so 2.0.13's labels did help \(36\), on the words they cover \(the paper's Section 9.17, corrected\)
+
+- [df6b423](https://github.com/craigahobbs/picovox/commit/df6b423) - the training dashboard keeps its runs' cards across refreshes - a focused card keeps the keyboard's focus, and a click across a refresh isn't lost - and its tabs fill their row; tools/perf/speed.js's entry module is a .js file
+
+- [73bdc9f](https://github.com/craigahobbs/picovox/commit/73bdc9f) - tools/: simplified, 180 fewer lines - standard input and request bodies are read by node:stream/consumers, the voice lab and the A/B load their models by modelLoader and loadVoice, the perf lab's workers are asked by one function, and the dashboard's JSON lines are parsed by one; gone are the timing's profile hooks and the pipeline's load time, which nothing used
+
+- [a939f01](https://github.com/craigahobbs/picovox/commit/a939f01) - the training dashboard's refresh is 64% faster: a fetched log is parsed once, until its file changes, a log is split into lines only when it's drawn, and the times share one formatter
+
+- [7bdbc9a](https://github.com/craigahobbs/picovox/commit/7bdbc9a) - testPerfSend.js: the stand-in backend listens on 127.0.0.1, as the lab's server does \(IPv4\) - on localhost it listened on ::1, which Node 26's connections don't look up \(ADDRCONFIG\) where the network has no IPv6 address, as in Docker
+
 ## 2.0.14 (2026-12-28)
 
 - [b9459ce](https://github.com/craigahobbs/picovox/commit/b9459ce) - make cover covers tools/, too, with tests of each tool and page - and fixes: a bad answer doesn't stop the A/B's server, a reloaded perf lab page gets its next command at once, and the dashboard drops a training run that's gone
